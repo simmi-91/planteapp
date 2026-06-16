@@ -1,0 +1,116 @@
+name: Deploy Planteapp
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Next.js app
+        run: pnpm build
+
+      - name: Deploy build artifacts to server
+        uses: appleboy/scp-action@master
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: ".next/,public/,package.json,pnpm-lock.yaml,pnpm-workspace.yaml,next.config.ts"
+          target: "/tmp/planteapp-deploy"
+          rm: true
+
+      - name: Deploy rollback script to server
+        uses: appleboy/scp-action@master
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: "scripts/rollback.sh"
+          target: "/tmp/planteapp-infra"
+          rm: true
+
+      - name: Execute deployment on server
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            cd /var/www/planteapp/
+
+            # Rotate: keep app_old until health check passes
+            [ -d "app_old" ] && sudo rm -rf app_old
+            [ -d "app" ] && sudo mv app app_old
+            sudo mv /tmp/planteapp-deploy app
+
+            # Link .env (stored outside app/ so it survives rotations)
+            sudo ln -sf /var/www/planteapp/.env /var/www/planteapp/app/.env
+
+            # Link persistent data directory (plants, tasks, images)
+            sudo mkdir -p /var/www/planteapp/data/images
+            sudo ln -sf /var/www/planteapp/data /var/www/planteapp/app/data
+
+            cd app
+
+            # Install production dependencies (builds native modules for this server)
+            sudo npm install -g pnpm@10 --silent 2>/dev/null || true
+            sudo pnpm install --prod --frozen-lockfile
+
+            sudo chmod -R 755 /var/www/planteapp/app
+
+            # Rollback script
+            sudo mv /tmp/planteapp-infra/scripts/rollback.sh /var/www/planteapp/rollback.sh
+            sudo chmod +x /var/www/planteapp/rollback.sh
+
+            # Restart app
+            DEPLOY_USER=${{ secrets.DEPLOY_RUN_AS_USER }}
+            sudo -u $DEPLOY_USER pm2 restart planteapp \
+              || sudo -u $DEPLOY_USER pm2 start npm --name planteapp --cwd /var/www/planteapp/app -- start -- -p 8031
+
+            # Health check
+            echo "Running health check..."
+            HEALTHY=false
+            for i in $(seq 1 10); do
+              STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8031/ || echo "000")
+              if [ "$STATUS" = "200" ]; then
+                HEALTHY=true
+                break
+              fi
+              echo "Attempt $i/10 — got $STATUS, retrying in 5s..."
+              sleep 5
+            done
+
+            if [ "$HEALTHY" = "true" ]; then
+              echo "Deploy successful."
+              sudo -u $DEPLOY_USER pm2 status
+            else
+              echo "Health check failed! Rolling back to previous version..."
+              sudo -u $DEPLOY_USER pm2 stop planteapp
+              sudo rm -rf /var/www/planteapp/app
+              sudo mv /var/www/planteapp/app_old /var/www/planteapp/app
+              sudo -u $DEPLOY_USER pm2 restart planteapp \
+                || sudo -u $DEPLOY_USER pm2 start npm --name planteapp --cwd /var/www/planteapp/app -- start -- -p 8031
+              echo "Rollback complete. Deploy marked as failed."
+              exit 1
+            fi

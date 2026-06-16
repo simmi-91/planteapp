@@ -1,65 +1,330 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useState } from 'react';
+import Link from 'next/link';
+import { Leaf, Plus } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { TaskSection } from '@/components/tasks/TaskSection';
+import { PotFertilizingGroup } from '@/components/tasks/PotFertilizingGroup';
+import { usePlantsStore } from '@/lib/store/plantsStore';
+import { useTasksStore } from '@/lib/store/tasksStore';
+import { useSettingsStore } from '@/lib/store/settingsStore';
+import { toISODate, addDays, fromISODate, formatDayLabel } from '@/lib/utils/dates';
+import { CareTask, Plant, TaskType } from '@/lib/types';
+import { TaskCard } from '@/components/tasks/TaskCard';
+
+type Tab = 'idag' | 'kommende';
+
+type TaskWithPlant = CareTask & {
+  plant: Plant;
+  locationName: string;
+  zoneName: string;
+  potName?: string;
+};
+
+export default function HjemPage() {
+  const [activeTab, setActiveTab] = useState<Tab>('idag');
+
+  const plants = usePlantsStore((s) => s.plants);
+  const { tasks, completeTask, snoozeTask, uncompleteTask } = useTasksStore();
+  const { locations, pots, fertilizers, settings } = useSettingsStore();
+
+  const today = new Date();
+  const todayISO = toISODate(today);
+
+  function resolveTask(task: CareTask): TaskWithPlant | null {
+    const plant = plants.find((p) => p.id === task.plantId);
+    if (!plant) return null;
+    const location = locations.find((l) => l.id === plant.locationId);
+    const zone = location?.zones.find((z) => z.id === plant.zoneId);
+    const pot = plant.potId ? pots.find((p) => p.id === plant.potId) : undefined;
+    return {
+      ...task,
+      plant,
+      locationName: location?.name ?? '',
+      zoneName: zone?.name ?? '',
+      potName: pot?.name,
+    };
+  }
+
+  // Today's tasks: due today (incl. overdue), not snoozed, OR completed today
+  // Sorted: uncompleted first, then location → zone → pot within each group
+  const todayTasks: TaskWithPlant[] = tasks
+    .filter((t) => {
+      if (t.snoozedUntil && t.snoozedUntil > todayISO) return false;
+      if (t.completedAt) return t.completedAt.slice(0, 10) === todayISO;
+      return t.dueDate <= todayISO;
+    })
+    .map(resolveTask)
+    .filter((t): t is TaskWithPlant => t !== null)
+    .sort((a, b) => {
+      const aComp = a.completedAt ? 1 : 0;
+      const bComp = b.completedAt ? 1 : 0;
+      if (aComp !== bComp) return aComp - bComp;
+      const loc = a.locationName.localeCompare(b.locationName, 'nb');
+      if (loc !== 0) return loc;
+      const zone = a.zoneName.localeCompare(b.zoneName, 'nb');
+      if (zone !== 0) return zone;
+      return (a.potName ?? '').localeCompare(b.potName ?? '', 'nb');
+    });
+
+  const allFertilizingTasks = todayTasks.filter((t) => t.type === 'gjødsling');
+  const wateringTasks = todayTasks.filter((t) => t.type === 'vanning');
+  const otherTasks = todayTasks.filter(
+    (t) => t.type !== 'gjødsling' && t.type !== 'vanning'
+  );
+
+  // Group uncompleted fertilizing tasks by potId for multi-plant pot cards
+  const uncompletedFertilizing = allFertilizingTasks.filter((t) => !t.completedAt);
+  const completedFertilizing = allFertilizingTasks.filter((t) => !!t.completedAt);
+
+  // Build pot groups: potId → tasks (only pots with 2+ plants get grouped)
+  const potGroups = new Map<string, typeof uncompletedFertilizing>();
+  const soloFertilizing: typeof uncompletedFertilizing = [];
+
+  for (const task of uncompletedFertilizing) {
+    const pid = task.plant.potId;
+    if (!pid) {
+      soloFertilizing.push(task);
+      continue;
+    }
+    if (!potGroups.has(pid)) potGroups.set(pid, []);
+    potGroups.get(pid)!.push(task);
+  }
+
+  // Move single-plant pots out of groups into solos
+  for (const [pid, groupTasks] of potGroups) {
+    if (groupTasks.length < 2) {
+      soloFertilizing.push(...groupTasks);
+      potGroups.delete(pid);
+    }
+  }
+
+  // Sort solos same as todayTasks (already sorted, just filter)
+  // potGroups: sort by first task's location → zone → pot
+  const sortedPotGroups = [...potGroups.entries()].sort(([, a], [, b]) => {
+    const fa = a[0], fb = b[0];
+    const loc = fa.locationName.localeCompare(fb.locationName, 'nb');
+    if (loc !== 0) return loc;
+    const zone = fa.zoneName.localeCompare(fb.zoneName, 'nb');
+    if (zone !== 0) return zone;
+    return (fa.potName ?? '').localeCompare(fb.potName ?? '', 'nb');
+  });
+
+  function handleComplete(taskId: string, note?: string, fertilizerUsed?: string) {
+    const task = tasks.find((t) => t.id === taskId);
+    if (!task) return;
+    const plant = plants.find((p) => p.id === task.plantId);
+    if (!plant) return;
+    completeTask(taskId, plant, note, fertilizerUsed);
+  }
+
+  function handleSnooze(taskId: string, days: number, note?: string) {
+    snoozeTask(taskId, days, note);
+  }
+
+  function handleUncomplete(taskId: string) {
+    uncompleteTask(taskId);
+  }
+
+  // Upcoming tasks: next 7 days (excluding today), not completed, not snoozed
+  const upcomingDays: { date: string; label: string; tasks: TaskWithPlant[] }[] = [];
+  for (let i = 1; i <= 7; i++) {
+    const date = toISODate(addDays(today, i));
+    const dayTasks = tasks
+      .filter((t) => {
+        if (t.completedAt) return false;
+        if (t.snoozedUntil && t.snoozedUntil > date) return false;
+        const effectiveDate = t.snoozedUntil && t.snoozedUntil > t.dueDate ? t.snoozedUntil : t.dueDate;
+        return effectiveDate === date;
+      })
+      .map(resolveTask)
+      .filter((t): t is TaskWithPlant => t !== null);
+
+    if (dayTasks.length > 0) {
+      const dateObj = fromISODate(date);
+      upcomingDays.push({
+        date,
+        label: formatDayLabel(dateObj, today),
+        tasks: dayTasks,
+      });
+    }
+  }
+
+  const TASK_LABELS: Record<TaskType, string> = {
+    vanning: 'Vanning',
+    gjødsling: 'Gjødsling',
+    ompotting: 'Ompotting',
+    herding: 'Herding',
+    stadiesjekk: 'Stadiesjekk',
+  };
+
+  const TASK_BADGE_STYLES: Record<TaskType, string> = {
+    vanning: 'bg-blue-100 text-blue-700',
+    gjødsling: 'bg-yellow-100 text-yellow-700',
+    ompotting: 'bg-orange-100 text-orange-700',
+    herding: 'bg-purple-100 text-purple-700',
+    stadiesjekk: 'bg-green-100 text-green-700',
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <>
+      <PageHeader title="Hjem" />
+
+      <div className="px-4 pt-4 pb-24">
+        {/* Tab switcher */}
+        <div className="flex gap-1 bg-[#E8F0E0] rounded-full p-1 mb-4">
+          {(['idag', 'kommende'] as Tab[]).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`flex-1 py-1.5 text-sm font-medium rounded-full transition-colors ${
+                activeTab === tab
+                  ? 'bg-[#2D5016] text-white'
+                  : 'text-[#8FA882] hover:text-[#2D5016]'
+              }`}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              {tab === 'idag' ? 'I dag' : 'Kommende'}
+            </button>
+          ))}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+
+        {activeTab === 'idag' && (
+          <>
+            {todayTasks.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 gap-3">
+                <Leaf size={40} className="text-[#7BAE4F]" />
+                <p className="text-[#8FA882] text-center">Ingen gjøremål for i dag</p>
+              </div>
+            ) : (
+              <>
+                {(sortedPotGroups.length > 0 || soloFertilizing.length > 0 || completedFertilizing.length > 0) && (
+                  <div className="mb-4">
+                    <h2 className="text-sm font-bold text-[#2D5016] mb-2 px-1">Gjødsling</h2>
+                    <div className="flex flex-col gap-2">
+                      {sortedPotGroups.map(([potId, groupTasks]) => (
+                        <PotFertilizingGroup
+                          key={potId}
+                          tasks={groupTasks}
+                          fertilizers={fertilizers}
+                          snoozeDefaultDays={settings.snoozeDefaultDays}
+                          onComplete={handleComplete}
+                          onSnooze={handleSnooze}
+                        />
+                      ))}
+                      {soloFertilizing.map((t) => (
+                        <TaskCard
+                          key={t.id}
+                          task={t}
+                          plant={t.plant}
+                          locationName={t.locationName}
+                          zoneName={t.zoneName}
+                          potName={t.potName}
+                          fertilizers={fertilizers}
+                          snoozeDefaultDays={settings.snoozeDefaultDays}
+                          hideBadge
+                          onComplete={handleComplete}
+                          onSnooze={handleSnooze}
+                          onUncomplete={handleUncomplete}
+                        />
+                      ))}
+                      {completedFertilizing.map((t) => (
+                        <TaskCard
+                          key={t.id}
+                          task={t}
+                          plant={t.plant}
+                          locationName={t.locationName}
+                          zoneName={t.zoneName}
+                          potName={t.potName}
+                          fertilizers={fertilizers}
+                          snoozeDefaultDays={settings.snoozeDefaultDays}
+                          hideBadge
+                          onComplete={handleComplete}
+                          onSnooze={handleSnooze}
+                          onUncomplete={handleUncomplete}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <TaskSection
+                  title="Vanning"
+                  tasks={wateringTasks}
+                  fertilizers={fertilizers}
+                  snoozeDefaultDays={settings.snoozeDefaultDays}
+                  hideBadge
+                  onComplete={handleComplete}
+                  onSnooze={handleSnooze}
+                  onUncomplete={handleUncomplete}
+                />
+                <TaskSection
+                  title="Annet"
+                  tasks={otherTasks}
+                  fertilizers={fertilizers}
+                  snoozeDefaultDays={settings.snoozeDefaultDays}
+                  onComplete={handleComplete}
+                  onSnooze={handleSnooze}
+                  onUncomplete={handleUncomplete}
+                />
+              </>
+            )}
+          </>
+        )}
+
+        {activeTab === 'kommende' && (
+          <>
+            {upcomingDays.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 gap-3">
+                <Leaf size={40} className="text-[#7BAE4F]" />
+                <p className="text-[#8FA882] text-center">Ingen kommende gjøremål de neste 7 dagene</p>
+              </div>
+            ) : (
+              upcomingDays.map(({ date, label, tasks: dayTasks }) => (
+                <div key={date} className="mb-5">
+                  <h2 className="text-sm font-bold text-[#2D5016] mb-2 px-1">{label}</h2>
+                  <div className="flex flex-col gap-2">
+                    {dayTasks.map((t) => (
+                      <div
+                        key={t.id}
+                        className="flex items-center gap-3 bg-white rounded-xl border border-[#D4E0CC] px-3 py-2.5"
+                      >
+                        <div className="flex-shrink-0 w-8 h-8 rounded-full overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
+                          {t.plant.photo ? (
+                            <img
+                              src={t.plant.photo}
+                              alt={t.plant.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Leaf size={16} className="text-[#7BAE4F]" />
+                          )}
+                        </div>
+                        <p className="flex-1 text-sm font-medium text-[#2D5016] truncate">
+                          {t.plant.name}
+                        </p>
+                        <span
+                          className={`text-xs px-2 py-0.5 rounded-full font-medium ${TASK_BADGE_STYLES[t.type]}`}
+                        >
+                          {TASK_LABELS[t.type]}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+          </>
+        )}
+      </div>
+
+      {/* FAB */}
+      <Link
+        href="/planter/ny"
+        className="fixed bottom-20 right-4 w-14 h-14 bg-[#2D5016] text-white rounded-full flex items-center justify-center shadow-lg hover:bg-[#2D5016]/80 transition-colors z-40"
+        aria-label="Legg til ny plante"
+      >
+        <Plus size={24} />
+      </Link>
+    </>
   );
 }

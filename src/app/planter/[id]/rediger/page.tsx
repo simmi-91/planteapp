@@ -1,0 +1,368 @@
+'use client';
+
+import { use, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Sparkles, Loader2 } from 'lucide-react';
+import { useToast } from '@/lib/hooks/useToast';
+import { Toast } from '@/components/ui/toast';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { StageSelector } from '@/components/plants/StageSelector';
+import { PotSelector } from '@/components/plants/PotSelector';
+import { GeminiPlanDisplay } from '@/components/plants/GeminiPlanDisplay';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { usePlantsStore } from '@/lib/store/plantsStore';
+import { useTasksStore } from '@/lib/store/tasksStore';
+import { useSettingsStore } from '@/lib/store/settingsStore';
+import { callGemini } from '@/lib/gemini/client';
+import { buildCarePlanPrompt } from '@/lib/gemini/prompts';
+import { parseGeminiJSON, GeminiCarePlanResponse } from '@/lib/gemini/types';
+import { GrowthStage, GeminiPlan } from '@/lib/types';
+import { formatNorwegianDate } from '@/lib/utils/dates';
+
+export default function RedigerPlantePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  const router = useRouter();
+
+  const plants = usePlantsStore((s) => s.plants);
+  const { updatePlant } = usePlantsStore();
+  const { deleteTasksForPlant, generateTasksForPlant } = useTasksStore();
+  const { locations, pots, fertilizers, settings } = useSettingsStore();
+
+  const plant = plants.find((p) => p.id === id);
+
+  const [name, setName] = useState(plant?.name ?? '');
+  const [commonName, setCommonName] = useState(plant?.commonName ?? '');
+  const [latinName, setLatinName] = useState(plant?.latinName ?? '');
+  const [plantType, setPlantType] = useState<'staude' | 'ettårig'>(plant?.type ?? 'ettårig');
+  const [stage, setStage] = useState<GrowthStage>(plant?.growthStage ?? 'frø');
+  const [locationId, setLocationId] = useState(plant?.locationId ?? '');
+  const [zoneId, setZoneId] = useState(plant?.zoneId ?? '');
+  const [potId, setPotId] = useState<string | undefined>(plant?.potId);
+  const [photoUrl, setPhotoUrl] = useState<string | undefined>(plant?.photo);
+  const [newPhotoFile, setNewPhotoFile] = useState<File | undefined>();
+  const [notes, setNotes] = useState(plant?.notes ?? '');
+  const [geminiPlan, setGeminiPlan] = useState<GeminiPlan | undefined>(plant?.geminiPlan);
+  const [geminiLoading, setGeminiLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const { toast, showToast, dismissToast } = useToast();
+
+  if (!plant) {
+    return (
+      <>
+        <PageHeader title="Rediger plante" backHref="/planter" />
+        <div className="p-4 text-center text-[#8FA882]">Planten ble ikke funnet.</div>
+      </>
+    );
+  }
+
+  const selectedLocation = locations.find((l) => l.id === locationId);
+  const availableZones = selectedLocation?.zones ?? [];
+  const isOutdoor = selectedLocation?.isOutdoor ?? false;
+
+  async function handleGeneratePlan() {
+    const location = locations.find((l) => l.id === locationId);
+    const zone = location?.zones.find((z) => z.id === zoneId);
+    const pot = pots.find((p) => p.id === potId);
+
+    setGeminiLoading(true);
+    try {
+      const today = new Date();
+      const prompt = buildCarePlanPrompt({
+        name: name.trim(),
+        latinName: latinName || undefined,
+        type: plantType,
+        stage,
+        today: formatNorwegianDate(today),
+        locationDesc: location?.description ?? location?.name ?? '',
+        zoneDesc: zone?.description ?? zone?.name ?? '',
+        lightCondition: zone?.lightCondition ?? 'halvskygge',
+        isRainExposed: zone?.isRainExposed ?? false,
+        potSizeLiters: pot?.sizeLiters,
+        city: settings.city,
+        fertilizers,
+      });
+
+      const text = await callGemini(prompt, settings.geminiModel);
+      const response = parseGeminiJSON<GeminiCarePlanResponse>(text);
+
+      const plan: GeminiPlan = {
+        generatedAt: new Date().toISOString(),
+        stage,
+        wateringIntervalDays: response.wateringIntervalDays,
+        wateringNotes: response.wateringNotes,
+        fertilizingIntervalDays: response.fertilizingIntervalDays,
+        fertilizingRecommendedType: response.fertilizingRecommendedType,
+        fertilizingDosageNote: response.fertilizingDosageNote,
+        repottingDates: response.repottingDates,
+        hardeningSchedule: response.hardeningSchedule,
+        annualPlan: response.annualPlan,
+        generalNotes: response.generalNotes,
+        seasonalAdjustments: response.seasonalAdjustments,
+      };
+      setGeminiPlan(plan);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Noe gikk galt med Gemini.');
+    } finally {
+      setGeminiLoading(false);
+    }
+  }
+
+  function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setNewPhotoFile(file);
+    setPhotoUrl(URL.createObjectURL(file));
+  }
+
+  async function handleSave() {
+    if (!name.trim() || !locationId || !zoneId) return;
+    setSaving(true);
+    try {
+      let finalPhotoUrl = photoUrl;
+
+      if (newPhotoFile) {
+        const fd = new FormData();
+        fd.append('photo', newPhotoFile);
+        const photoRes = await fetch(`/api/plants/${id}/photo`, {
+          method: 'POST',
+          body: fd,
+        });
+        if (photoRes.ok) {
+          const data = await photoRes.json();
+          finalPhotoUrl = data.photo;
+        }
+      }
+
+      await updatePlant(id, {
+        name: name.trim(),
+        commonName: commonName.trim() || undefined,
+        latinName: latinName.trim() || undefined,
+        type: plantType,
+        growthStage: stage,
+        locationId,
+        zoneId,
+        potId,
+        photo: finalPhotoUrl,
+        geminiPlan,
+        notes: notes.trim() || undefined,
+      });
+
+      const p = plant!;
+      if (
+        geminiPlan !== p.geminiPlan ||
+        stage !== p.growthStage ||
+        locationId !== p.locationId ||
+        zoneId !== p.zoneId
+      ) {
+        await deleteTasksForPlant(id);
+        await generateTasksForPlant({ ...p, geminiPlan, growthStage: stage, locationId, zoneId });
+      }
+
+      router.push(`/planter/${id}`);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Kunne ikke lagre endringer.');
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title="Rediger plante" backHref={`/planter/${id}`} />
+
+      <div className="px-4 py-4 pb-24 flex flex-col gap-4 max-w-lg mx-auto">
+        {/* Plant name */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Plantenavn *</label>
+          <Input
+            placeholder="F.eks. Tomat, Basilikum…"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="h-10"
+          />
+        </div>
+
+        {/* Common name */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Visningsnavn</label>
+          <Input
+            placeholder="Hva vil du kalle den?"
+            value={commonName}
+            onChange={(e) => setCommonName(e.target.value)}
+            className="h-10"
+          />
+        </div>
+
+        {/* Latin name */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Latinsk navn</label>
+          <Input
+            placeholder="Latinsk navn (valgfritt)"
+            value={latinName}
+            onChange={(e) => setLatinName(e.target.value)}
+            className="h-10"
+          />
+        </div>
+
+        {/* Stage selector */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Vekststadium</label>
+          <StageSelector value={stage} onChange={setStage} />
+        </div>
+
+        {/* Plant type */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Plantetype</label>
+          <div className="flex gap-2">
+            {(['ettårig', 'staude'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setPlantType(t)}
+                className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                  plantType === t
+                    ? 'bg-[#2D5016] text-white border-[#2D5016]'
+                    : 'bg-white text-[#2D5016] border-[#D4E0CC] hover:bg-[#F0F4EC]'
+                }`}
+              >
+                {t.charAt(0).toUpperCase() + t.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Location */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Lokasjon</label>
+          <Select
+            value={locationId}
+            onValueChange={(v) => {
+              setLocationId(v ?? '');
+              setZoneId('');
+              setPotId(undefined);
+            }}
+          >
+            <SelectTrigger className="w-full h-10">
+              <SelectValue placeholder="Velg lokasjon…" />
+            </SelectTrigger>
+            <SelectContent>
+              {locations.map((l) => (
+                <SelectItem key={l.id} value={l.id}>
+                  {l.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Pot selector (outdoor only) — comes before zone, auto-fills zone */}
+        {locationId && isOutdoor && (
+          <PotSelector
+            locationId={locationId}
+            zones={availableZones}
+            value={potId}
+            onChange={(pid, zid) => {
+              setPotId(pid);
+              setZoneId(zid ?? '');
+            }}
+            pots={pots}
+          />
+        )}
+
+        {/* Zone — only shown if no pot selected (pot auto-fills zone) */}
+        {locationId && !potId && (
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-[#2D5016]">Sone</label>
+            <Select
+              value={zoneId}
+              onValueChange={(v) => setZoneId(v ?? '')}
+            >
+              <SelectTrigger className="w-full h-10">
+                <SelectValue placeholder="Velg sone…" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableZones.map((z) => (
+                  <SelectItem key={z.id} value={z.id}>
+                    {z.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
+        {/* Photo */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Bilde (valgfritt)</label>
+          {photoUrl && (
+            <img
+              src={photoUrl}
+              alt="Plantefoto"
+              className="w-24 h-24 rounded-xl object-cover border border-[#D4E0CC]"
+            />
+          )}
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handlePhotoChange}
+            className="text-sm text-[#8FA882] file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-[#F0F4EC] file:text-[#2D5016] hover:file:bg-[#D4E0CC]"
+          />
+        </div>
+
+        {/* Notes */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Notater (valgfritt)</label>
+          <Textarea
+            placeholder="Egne merknader om planten…"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className="min-h-20 resize-none"
+          />
+        </div>
+
+        {/* Gemini plan button */}
+        <Button
+          type="button"
+          onClick={handleGeneratePlan}
+          disabled={geminiLoading}
+          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-10 gap-2 w-full"
+        >
+          {geminiLoading ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <Sparkles size={16} />
+          )}
+          {geminiLoading ? 'Genererer…' : 'Regenerer pleieplan med Gemini'}
+        </Button>
+
+        <GeminiPlanDisplay plan={geminiPlan} isLoading={geminiLoading} />
+
+        {/* Save button */}
+        <Button
+          type="button"
+          onClick={handleSave}
+          disabled={!name.trim() || saving}
+          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-11 w-full font-semibold"
+        >
+          {saving ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
+          {saving ? 'Lagrer…' : 'Lagre endringer'}
+        </Button>
+      </div>
+
+      <Toast toast={toast} onDismiss={dismissToast} />
+    </>
+  );
+}

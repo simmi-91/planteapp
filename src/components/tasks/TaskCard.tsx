@@ -1,0 +1,189 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Leaf, BellMinus, Check } from 'lucide-react';
+import { CareTask, Plant, Fertilizer, TaskType } from '@/lib/types';
+import { CheckInDialog } from './CheckInDialog';
+import { SnoozeDialog } from './SnoozeDialog';
+import { useLongPress } from '@/lib/hooks/useLongPress';
+
+const TASK_BADGE_STYLES: Record<TaskType, string> = {
+  vanning: 'bg-blue-100 text-blue-700',
+  gjødsling: 'bg-yellow-100 text-yellow-700',
+  ompotting: 'bg-orange-100 text-orange-700',
+  herding: 'bg-purple-100 text-purple-700',
+  stadiesjekk: 'bg-green-100 text-green-700',
+};
+
+const TASK_LABELS: Record<TaskType, string> = {
+  vanning: 'Vanning',
+  gjødsling: 'Gjødsling',
+  ompotting: 'Ompotting',
+  herding: 'Herding',
+  stadiesjekk: 'Stadiesjekk',
+};
+
+interface TaskCardProps {
+  task: CareTask;
+  plant: Plant;
+  locationName: string;
+  zoneName: string;
+  potName?: string;
+  fertilizers: Fertilizer[];
+  snoozeDefaultDays: number;
+  hideBadge?: boolean;
+  onComplete: (taskId: string, note?: string, fertilizerUsed?: string) => void;
+  onSnooze: (taskId: string, days: number, note?: string) => void;
+  onUncomplete: (taskId: string) => void;
+}
+
+export function TaskCard({
+  task,
+  plant,
+  locationName,
+  zoneName,
+  potName,
+  fertilizers,
+  snoozeDefaultDays,
+  hideBadge = false,
+  onComplete,
+  onSnooze,
+  onUncomplete,
+}: TaskCardProps) {
+  const router = useRouter();
+  const completed = !!task.completedAt;
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  const hasFertInfo = task.type === 'gjødsling' && !!plant.geminiPlan?.fertilizingRecommendedType;
+  const hasWaterInfo = task.type === 'vanning' && !!plant.geminiPlan?.wateringNotes;
+  const hasExpandableInfo = hasFertInfo || hasWaterInfo;
+
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const daysOverdue = !task.completedAt && task.dueDate < todayISO
+    ? Math.round((new Date(todayISO).getTime() - new Date(task.dueDate).getTime()) / 86_400_000)
+    : 0;
+
+  const checkInPress = useLongPress({
+    onShortPress: () => onComplete(task.id),
+    onLongPress: () => setCheckInOpen(true),
+  });
+
+  const photoPress = useLongPress({
+    onShortPress: () => {},
+    onLongPress: () => router.push(`/planter/${plant.id}`),
+  });
+
+  return (
+    <>
+      <div className={`flex items-center gap-3 bg-white rounded-xl border px-3 shadow-sm transition-opacity ${completed ? 'py-1.5 opacity-50' : 'py-3'} border-[#D4E0CC]`}>
+        {/* Plant photo — long press to navigate to plant page */}
+        <button
+          {...photoPress}
+          className={`relative flex-shrink-0 active:opacity-60 transition-all select-none ${completed ? 'w-7 h-7' : 'w-12 h-12'}`}
+          aria-label={`Gå til ${plant.name}`}
+        >
+          <div className="w-full h-full rounded-full overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
+            {plant.photo ? (
+              <img
+                src={plant.photo}
+                alt={plant.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <Leaf size={22} className="text-[#7BAE4F]" />
+            )}
+          </div>
+          {daysOverdue > 0 && (
+            <span className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/4 bg-red-500 text-white text-[9px] font-bold px-1.5 py-px rounded-full whitespace-nowrap leading-tight">
+              {daysOverdue}d sent
+            </span>
+          )}
+        </button>
+
+        {/* Middle section — tappable to expand fertilizer info */}
+        <div
+          className={`flex-1 min-w-0 ${hasExpandableInfo ? 'cursor-pointer' : ''}`}
+          onClick={hasExpandableInfo ? () => setExpanded((v) => !v) : undefined}
+        >
+          <p className={`font-semibold text-sm truncate ${completed ? 'line-through text-[#8FA882]' : 'text-[#2D5016]'}`}>
+            {plant.name}
+          </p>
+          {!completed && (
+            <>
+              <p className="text-xs text-[#8FA882] truncate">
+                {locationName} · {zoneName}{potName ? ` · ${potName}` : ''}
+              </p>
+              {!hideBadge && (
+                <span
+                  className={`inline-block mt-1 text-xs px-2 py-0.5 rounded-full font-medium ${TASK_BADGE_STYLES[task.type]}`}
+                >
+                  {TASK_LABELS[task.type]}
+                </span>
+              )}
+              {hasFertInfo && (
+                <p className={`text-xs text-[#8FA882] mt-0.5 ${expanded ? '' : 'truncate'}`}>
+                  {plant.geminiPlan!.fertilizingRecommendedType}
+                  {plant.geminiPlan!.fertilizingDosageNote ? ` · ${plant.geminiPlan!.fertilizingDosageNote}` : ''}
+                </p>
+              )}
+              {hasWaterInfo && (
+                <p className={`text-xs text-[#8FA882] mt-0.5 ${expanded ? '' : 'truncate'}`}>
+                  {plant.geminiPlan!.wateringNotes}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Right section: snooze + checkbox */}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {!completed && (
+            <button
+              onClick={() => setSnoozeOpen(true)}
+              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#F0F4EC] transition-colors"
+              aria-label="Utsett oppgave"
+            >
+              <BellMinus size={18} className="text-[#8FA882]" />
+            </button>
+          )}
+
+          {completed ? (
+            <button
+              onClick={() => onUncomplete(task.id)}
+              className="w-8 h-8 flex items-center justify-center rounded-full bg-[#2D5016] hover:bg-[#2D5016]/70 transition-colors select-none"
+              aria-label="Angre fullføring"
+            >
+              <Check size={16} className="text-white" />
+            </button>
+          ) : (
+            <button
+              {...checkInPress}
+              className="w-8 h-8 flex items-center justify-center rounded-full border-2 border-[#D4E0CC] hover:border-[#2D5016] hover:bg-[#F0F4EC] active:bg-[#D4E0CC] active:scale-90 transition-all select-none"
+              aria-label="Merk som fullført (hold for notat)"
+            />
+          )}
+        </div>
+      </div>
+
+      <CheckInDialog
+        open={checkInOpen}
+        onClose={() => setCheckInOpen(false)}
+        taskType={task.type}
+        fertilizers={task.type === 'gjødsling' ? fertilizers : undefined}
+        onConfirm={(note, fertilizerUsed) =>
+          onComplete(task.id, note, fertilizerUsed)
+        }
+      />
+
+      <SnoozeDialog
+        open={snoozeOpen}
+        onClose={() => setSnoozeOpen(false)}
+        snoozeDefaultDays={snoozeDefaultDays}
+        onConfirm={(days, note) => onSnooze(task.id, days, note)}
+      />
+    </>
+  );
+}
