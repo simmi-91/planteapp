@@ -40,5 +40,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# backup files
+*.bak
+
 # app data (JSON + images, device-local)
 /data
