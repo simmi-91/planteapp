@@ -16,6 +16,7 @@ export async function POST(req: NextRequest) {
     id: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
     photoHistory: [],
+    lifecycleHistory: body.lifecycleHistory ?? [],
   };
 
   plants.push(newPlant);

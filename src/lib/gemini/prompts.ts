@@ -1,4 +1,5 @@
-import { GrowthStage, Fertilizer } from '@/lib/types';
+import { GrowthStage, Fertilizer, PlantLifecycleEvent, LIFECYCLE_EVENT_LABELS } from '@/lib/types';
+import { formatLifecycleDate } from '@/lib/utils/dates';
 
 interface CarePlanParams {
   name: string;
@@ -13,6 +14,7 @@ interface CarePlanParams {
   potSizeLiters?: number;
   city: string;
   fertilizers?: Fertilizer[];
+  lifecycleHistory?: PlantLifecycleEvent[];
 }
 
 export function buildCarePlanPrompt(params: CarePlanParams): string {
@@ -29,12 +31,23 @@ export function buildCarePlanPrompt(params: CarePlanParams): string {
     potSizeLiters,
     city,
     fertilizers,
+    lifecycleHistory,
   } = params;
 
   const latinPart = latinName ? ` (${latinName})` : '';
   const potPart = potSizeLiters
     ? `Pottestørrelse: ${potSizeLiters} liter.`
     : 'Ingen potte (i jord eller ukjent).';
+
+  const sortedHistory = [...(lifecycleHistory ?? [])].sort((a, b) => a.date.localeCompare(b.date));
+  const historyPart = sortedHistory.length > 0
+    ? `\nPlantehistorikk:\n${sortedHistory.map((e) => {
+        const dateStr = formatLifecycleDate(e.date, e.datePrecision);
+        const label = LIFECYCLE_EVENT_LABELS[e.type];
+        const note = e.notes ? ` (${e.notes})` : '';
+        return `- ${dateStr}: ${label}${note}`;
+      }).join('\n')}`
+    : '';
 
   const activeFertilizers = fertilizers?.filter((f) => f.active) ?? [];
   const fertilizerNames = activeFertilizers.map((f) => `"${f.name}"`).join(', ');
@@ -62,7 +75,7 @@ Regler for gjødselvalg (følg disse nøyaktig):
 
 Plante: ${name}${latinPart}
 Type: ${type}
-Vekststadium: ${stage}
+Vekststadium: ${stage}${historyPart}
 Dato i dag: ${today}
 By: ${city}
 Lokasjon: ${locationDesc}
@@ -79,6 +92,7 @@ Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal væ
   "fertilizingRecommendedType": "<anbefalt gjødseltype>",
   "fertilizingDosageNote": "<dosering og bruksveiledning>",
   "repottingDates": ["<ISO-dato>", ...],
+  "hyppingDates": ["<ISO-dato>, kun for planter der hypping er aktuelt (f.eks. potet) — ellers tom liste eller utelat"],
   "hardeningSchedule": "<herdingsplan som tekst, eller null>",
   "annualPlan": [{"month": <1-12>, "action": "<handling>", "notes": "<valgfritt>"}],
   "generalNotes": "<generelle råd>",
@@ -192,7 +206,7 @@ Svar KUN med JSON (ingen markdown):
 }
 
 export function buildPlantIdentifyPrompt(today: string, city: string): string {
-  return `Du er en norsk planteekspert. Se på bildet og identifiser planten.
+  return `Du er en norsk planteekspert. Se på bildet og identifiser planten. Bildet kan være av en levende plante eller en frøpose — les tekst på emballasjen hvis det er en frøpose.
 
 Dato i dag: ${today}
 By: ${city}
@@ -203,9 +217,27 @@ Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal væ
   "latinName": "<latinsk navn>",
   "type": "staude" eller "ettårig",
   "suggestedStage": "<ett av: frø, spire, ungplante, voksen, blomstring, frøsetting>",
-  "suggestedPlacement": "<anbefalt plassering>",
   "notes": "<nyttige merknader>"
 }`;
+}
+
+export function buildSeasonalTipPrompt({
+  date,
+  season,
+  week,
+  city,
+  plantSummary,
+}: {
+  date: string;
+  season: string;
+  week: number;
+  city?: string;
+  plantSummary?: string;
+}): string {
+  const location = city ? ` i ${city}` : '';
+  const plantPart = plantSummary ? `\n\nKontekst (kun for å forstå hagetypen – ikke nevn enkeltplanter i svaret):\n${plantSummary}` : '';
+  return `Du er en hjelpsom planteekspert. Skriv nøyaktig 2 korte, generelle setninger på norsk om hva som er viktig å tenke på akkurat nå i ${season.toLowerCase()}${location} (uke ${week}, ${date}).${plantPart}
+Rådet skal gjelde den aktuelle perioden generelt – ikke nevn spesifikke planter ved navn. Svar kun med de 2 setningene – ingen overskrift, ingen innledning, ingen JSON.`;
 }
 
 export function buildQuickInfoPrompt(plantName: string): string {

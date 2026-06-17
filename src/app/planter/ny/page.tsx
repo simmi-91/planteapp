@@ -2,12 +2,13 @@
 
 import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Sparkles, Loader2, Camera } from 'lucide-react';
 import { useToast } from '@/lib/hooks/useToast';
 import { Toast } from '@/components/ui/toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { StageSelector } from '@/components/plants/StageSelector';
 import { PotSelector } from '@/components/plants/PotSelector';
+import { LifecycleHistoryEditor } from '@/components/plants/LifecycleHistoryEditor';
 import { GeminiPlanDisplay } from '@/components/plants/GeminiPlanDisplay';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,13 +23,14 @@ import {
 import { usePlantsStore } from '@/lib/store/plantsStore';
 import { useTasksStore } from '@/lib/store/tasksStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
-import { callGemini } from '@/lib/gemini/client';
+import { callGemini, callGeminiWithImage } from '@/lib/gemini/client';
 import {
   buildCarePlanPrompt,
   buildQuickInfoPrompt,
+  buildPlantIdentifyPrompt,
 } from '@/lib/gemini/prompts';
-import { parseGeminiJSON, GeminiCarePlanResponse, GeminiPlantInfoResponse } from '@/lib/gemini/types';
-import { GrowthStage, GeminiPlan } from '@/lib/types';
+import { parseGeminiJSON, GeminiCarePlanResponse, GeminiPlantInfoResponse, GeminiIdentifyResponse } from '@/lib/gemini/types';
+import { GrowthStage, GeminiPlan, PlantLifecycleEvent } from '@/lib/types';
 import { formatNorwegianDate } from '@/lib/utils/dates';
 
 export default function NyPlantePage() {
@@ -48,11 +50,14 @@ export default function NyPlantePage() {
   const [photoFile, setPhotoFile] = useState<File | undefined>();
   const [photoPreview, setPhotoPreview] = useState<string | undefined>();
   const [notes, setNotes] = useState('');
+  const [lifecycleHistory, setLifecycleHistory] = useState<PlantLifecycleEvent[]>([]);
   const [geminiPlan, setGeminiPlan] = useState<GeminiPlan | undefined>();
   const [geminiLoading, setGeminiLoading] = useState(false);
   const [geminiSuggestedStage, setGeminiSuggestedStage] = useState<GrowthStage | undefined>();
   const [quickInfoLoading, setQuickInfoLoading] = useState(false);
+  const [identifyLoading, setIdentifyLoading] = useState(false);
   const lastFetchedName = useRef('');
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const { toast, showToast, dismissToast } = useToast();
 
@@ -76,7 +81,7 @@ export default function NyPlantePage() {
         setGeminiSuggestedStage(info.suggestedStage);
         setStage(info.suggestedStage);
       }
-      if (!commonName && name.trim()) setCommonName(name.trim());
+      if (!commonName && name.trim()) setCommonName(name.trim().charAt(0).toUpperCase() + name.trim().slice(1));
     } catch (e) {
       console.error('Quick info feil:', e);
     } finally {
@@ -110,6 +115,7 @@ export default function NyPlantePage() {
         potSizeLiters: pot?.sizeLiters,
         city: settings.city,
         fertilizers,
+        lifecycleHistory,
       });
 
       const text = await callGemini(prompt, settings.geminiModel);
@@ -124,6 +130,7 @@ export default function NyPlantePage() {
         fertilizingRecommendedType: response.fertilizingRecommendedType,
         fertilizingDosageNote: response.fertilizingDosageNote,
         repottingDates: response.repottingDates,
+        hyppingDates: response.hyppingDates,
         hardeningSchedule: response.hardeningSchedule,
         annualPlan: response.annualPlan,
         generalNotes: response.generalNotes,
@@ -137,15 +144,48 @@ export default function NyPlantePage() {
     }
   }
 
-  function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setPhotoFile(file);
     setPhotoPreview(URL.createObjectURL(file));
+
+    setIdentifyLoading(true);
+    try {
+      const prompt = buildPlantIdentifyPrompt(
+        formatNorwegianDate(new Date()),
+        settings.city
+      );
+      const text = await callGeminiWithImage(prompt, file, settings.geminiModel);
+      const info = parseGeminiJSON<GeminiIdentifyResponse>(text);
+      if (info.name && !name.trim()) {
+        setName(info.name);
+        lastFetchedName.current = info.name.toLowerCase();
+      }
+      if (info.latinName) setLatinName(info.latinName);
+      if (info.type) setPlantType(info.type);
+      if (info.suggestedStage) {
+        setGeminiSuggestedStage(info.suggestedStage);
+        setStage(info.suggestedStage);
+      }
+      if (info.notes && !notes.trim()) setNotes(info.notes);
+      if (!commonName && info.name) setCommonName(info.name.charAt(0).toUpperCase() + info.name.slice(1));
+    } catch (e) {
+      console.error('Bildeidentifisering feilet:', e);
+    } finally {
+      setIdentifyLoading(false);
+    }
   }
 
   async function handleSave() {
-    if (!name.trim() || !locationId || !zoneId) return;
+    const missing: string[] = [];
+    if (!name.trim()) missing.push('plantenavn');
+    if (!locationId) missing.push('lokasjon');
+    if (!zoneId) missing.push('sone');
+    if (missing.length > 0) {
+      showToast(`Mangler: ${missing.join(', ')}.`);
+      return;
+    }
     setSaving(true);
     try {
       const newPlant = await addPlant({
@@ -158,6 +198,7 @@ export default function NyPlantePage() {
         zoneId,
         potId,
         photo: undefined,
+        lifecycleHistory,
         geminiPlan,
         notes: notes.trim() || undefined,
       });
@@ -188,6 +229,48 @@ export default function NyPlantePage() {
       <PageHeader title="Legg til plante" backHref="/planter" />
 
       <div className="px-4 py-4 pb-24 flex flex-col gap-4 max-w-lg mx-auto">
+        {/* Photo — top of form, tap to pick */}
+        <div className="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={() => photoInputRef.current?.click()}
+            className="relative w-32 h-32 rounded-2xl overflow-hidden border-2 border-dashed border-[#D4E0CC] bg-[#F0F4EC] flex flex-col items-center justify-center gap-1 hover:bg-[#E8F0E0] transition-colors active:scale-95 select-none"
+          >
+            {photoPreview ? (
+              <img src={photoPreview} alt="Plantefoto" className="w-full h-full object-cover" />
+            ) : (
+              <>
+                <Camera size={28} className="text-[#7BAE4F]" />
+                <span className="text-xs text-[#8FA882] text-center px-2">Bilde av plante eller frøpose</span>
+              </>
+            )}
+            {identifyLoading && (
+              <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                <Loader2 size={24} className="text-white animate-spin" />
+              </div>
+            )}
+          </button>
+          {photoPreview && !identifyLoading && (
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              className="text-xs text-[#7BAE4F] underline"
+            >
+              Bytt bilde
+            </button>
+          )}
+          {identifyLoading && (
+            <p className="text-xs text-[#7BAE4F]">Identifiserer med Gemini…</p>
+          )}
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handlePhotoChange}
+            className="hidden"
+          />
+        </div>
+
         {/* Plant name */}
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-medium text-[#2D5016]">Plantenavn *</label>
@@ -270,6 +353,7 @@ export default function NyPlantePage() {
               setZoneId('');
               setPotId(undefined);
             }}
+            items={Object.fromEntries(locations.map((l) => [l.id, l.name]))}
           >
             <SelectTrigger className="w-full h-10">
               <SelectValue placeholder="Velg lokasjon…" />
@@ -305,6 +389,7 @@ export default function NyPlantePage() {
             <Select
               value={zoneId}
               onValueChange={(v) => setZoneId(v ?? '')}
+              items={Object.fromEntries(availableZones.map((z) => [z.id, z.name]))}
             >
               <SelectTrigger className="w-full h-10">
                 <SelectValue placeholder="Velg sone…" />
@@ -320,25 +405,6 @@ export default function NyPlantePage() {
           </div>
         )}
 
-        {/* Photo */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[#2D5016]">Bilde (valgfritt)</label>
-          {photoPreview && (
-            <img
-              src={photoPreview}
-              alt="Plantefoto"
-              className="w-24 h-24 rounded-xl object-cover border border-[#D4E0CC]"
-            />
-          )}
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handlePhotoChange}
-            className="text-sm text-[#8FA882] file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-[#F0F4EC] file:text-[#2D5016] hover:file:bg-[#D4E0CC]"
-          />
-        </div>
-
         {/* Notes */}
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-medium text-[#2D5016]">Notater (valgfritt)</label>
@@ -348,6 +414,12 @@ export default function NyPlantePage() {
             onChange={(e) => setNotes(e.target.value)}
             className="min-h-20 resize-none"
           />
+        </div>
+
+        {/* Lifecycle history */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Historikk (valgfritt)</label>
+          <LifecycleHistoryEditor value={lifecycleHistory} onChange={setLifecycleHistory} />
         </div>
 
         {/* Gemini plan button */}
@@ -371,7 +443,7 @@ export default function NyPlantePage() {
         <Button
           type="button"
           onClick={handleSave}
-          disabled={!name.trim() || saving}
+          disabled={saving}
           className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-11 w-full font-semibold"
         >
           {saving ? <Loader2 size={16} className="animate-spin mr-2" /> : null}

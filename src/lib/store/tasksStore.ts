@@ -220,6 +220,14 @@ export const useTasksStore = create<TasksState>()((set, get) => ({
           }
         }
       }
+
+      if (plant.geminiPlan.hyppingDates) {
+        for (const dateStr of plant.geminiPlan.hyppingDates) {
+          if (dateStr >= today) {
+            newTasks.push({ plantId: plant.id, type: 'hypping', dueDate: dateStr });
+          }
+        }
+      }
     } else {
       newTasks.push({ plantId: plant.id, type: 'vanning', dueDate: today });
     }

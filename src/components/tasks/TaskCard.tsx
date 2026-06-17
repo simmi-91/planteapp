@@ -14,6 +14,7 @@ const TASK_BADGE_STYLES: Record<TaskType, string> = {
   ompotting: 'bg-orange-100 text-orange-700',
   herding: 'bg-purple-100 text-purple-700',
   stadiesjekk: 'bg-green-100 text-green-700',
+  hypping: 'bg-amber-100 text-amber-700',
 };
 
 const TASK_LABELS: Record<TaskType, string> = {
@@ -22,6 +23,7 @@ const TASK_LABELS: Record<TaskType, string> = {
   ompotting: 'Ompotting',
   herding: 'Herding',
   stadiesjekk: 'Stadiesjekk',
+  hypping: 'Hypping',
 };
 
 interface TaskCardProps {
@@ -109,7 +111,7 @@ export function TaskCard({
           onClick={hasExpandableInfo ? () => setExpanded((v) => !v) : undefined}
         >
           <p className={`font-semibold text-sm truncate ${completed ? 'line-through text-[#8FA882]' : 'text-[#2D5016]'}`}>
-            {plant.name}
+            {plant.commonName ?? plant.name}
           </p>
           {!completed && (
             <>

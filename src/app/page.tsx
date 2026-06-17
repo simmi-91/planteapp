@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Leaf, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -9,7 +9,9 @@ import { PotFertilizingGroup } from '@/components/tasks/PotFertilizingGroup';
 import { usePlantsStore } from '@/lib/store/plantsStore';
 import { useTasksStore } from '@/lib/store/tasksStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
-import { toISODate, addDays, fromISODate, formatDayLabel } from '@/lib/utils/dates';
+import { toISODate, addDays, fromISODate, formatDayLabel, formatFullNorwegianDate, getNorwegianSeason, getISOWeek } from '@/lib/utils/dates';
+import { callGemini } from '@/lib/gemini/client';
+import { buildSeasonalTipPrompt } from '@/lib/gemini/prompts';
 import { CareTask, Plant, TaskType } from '@/lib/types';
 import { TaskCard } from '@/components/tasks/TaskCard';
 
@@ -24,6 +26,7 @@ type TaskWithPlant = CareTask & {
 
 export default function HjemPage() {
   const [activeTab, setActiveTab] = useState<Tab>('idag');
+  const [seasonalTip, setSeasonalTip] = useState<string | null>(null);
 
   const plants = usePlantsStore((s) => s.plants);
   const { tasks, completeTask, snoozeTask, uncompleteTask } = useTasksStore();
@@ -31,6 +34,45 @@ export default function HjemPage() {
 
   const today = new Date();
   const todayISO = toISODate(today);
+  const seasonKey = `seasonal-tip-${today.getFullYear()}-${getNorwegianSeason(today).toLowerCase().replace(/\s+/g, '-')}`;
+
+  useEffect(() => {
+    if (!settings.geminiModel || !plants.length) return;
+    const cached = localStorage.getItem(seasonKey);
+    if (cached) {
+      setSeasonalTip(cached);
+      return;
+    }
+
+    const outdoor = plants.filter((p) => locations.find((l) => l.id === p.locationId)?.isOutdoor);
+    const indoor = plants.filter((p) => !locations.find((l) => l.id === p.locationId)?.isOutdoor);
+    const summarize = (ps: Plant[]) =>
+      ps.map((p) => p.commonName ?? p.name).join(', ');
+    const plantSummary = [
+      outdoor.length ? `Ute: ${summarize(outdoor)}` : '',
+      indoor.length ? `Inne: ${summarize(indoor)}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    callGemini(
+      buildSeasonalTipPrompt({
+        date: formatFullNorwegianDate(today),
+        season: getNorwegianSeason(today),
+        week: getISOWeek(today),
+        city: settings.city,
+        plantSummary,
+      }),
+      settings.geminiModel
+    )
+      .then((text) => {
+        const tip = text.trim();
+        localStorage.setItem(seasonKey, tip);
+        setSeasonalTip(tip);
+      })
+      .catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seasonKey, settings.geminiModel, settings.city, plants.length]);
 
   function resolveTask(task: CareTask): TaskWithPlant | null {
     const plant = plants.find((p) => p.id === task.plantId);
@@ -157,6 +199,7 @@ export default function HjemPage() {
     ompotting: 'Ompotting',
     herding: 'Herding',
     stadiesjekk: 'Stadiesjekk',
+    hypping: 'Hypping',
   };
 
   const TASK_BADGE_STYLES: Record<TaskType, string> = {
@@ -165,6 +208,7 @@ export default function HjemPage() {
     ompotting: 'bg-orange-100 text-orange-700',
     herding: 'bg-purple-100 text-purple-700',
     stadiesjekk: 'bg-green-100 text-green-700',
+    hypping: 'bg-amber-100 text-amber-700',
   };
 
   return (
@@ -172,6 +216,18 @@ export default function HjemPage() {
       <PageHeader title="Hjem" />
 
       <div className="px-4 pt-4 pb-24">
+        {/* Date + season + AI seasonal tip */}
+        <div className="mb-4 text-center">
+          <p className="text-xs text-[#8FA882]">
+            {formatFullNorwegianDate(today)} · uke {getISOWeek(today)} · {getNorwegianSeason(today)}
+          </p>
+          {seasonalTip && (
+            <p className="text-xs text-[#8FA882] italic mt-1 max-w-xs mx-auto leading-relaxed">
+              {seasonalTip}
+            </p>
+          )}
+        </div>
+
         {/* Tab switcher */}
         <div className="flex gap-1 bg-[#E8F0E0] rounded-full p-1 mb-4">
           {(['idag', 'kommende'] as Tab[]).map((tab) => (
@@ -300,7 +356,7 @@ export default function HjemPage() {
                           )}
                         </div>
                         <p className="flex-1 text-sm font-medium text-[#2D5016] truncate">
-                          {t.plant.name}
+                          {t.plant.commonName ?? t.plant.name}
                         </p>
                         <span
                           className={`text-xs px-2 py-0.5 rounded-full font-medium ${TASK_BADGE_STYLES[t.type]}`}

@@ -1,5 +1,47 @@
 export type GrowthStage = 'frø' | 'spire' | 'ungplante' | 'voksen' | 'blomstring' | 'frøsetting';
 
+export type PlantLifecycleEventType =
+  | 'sådd-inn'
+  | 'sådd-ute'
+  | 'kjøpt'
+  | 'stikling'
+  | 'deling'
+  | 'avlegger'
+  | 'plantet-ut'
+  | 'priklet'
+  | 'ompottet'
+  | 'spire'
+  | 'ungplante'
+  | 'voksen'
+  | 'blomstring'
+  | 'frøsetting'
+  | 'annet';
+
+export const LIFECYCLE_EVENT_LABELS: Record<PlantLifecycleEventType, string> = {
+  'sådd-inn': 'Sådd inne',
+  'sådd-ute': 'Sådd ute (direktesåing)',
+  kjøpt: 'Kjøpt',
+  stikling: 'Stikling tatt',
+  deling: 'Delt fra morplante',
+  avlegger: 'Avlegger / utløper',
+  'plantet-ut': 'Plantet ut',
+  priklet: 'Priklet / tynnet',
+  ompottet: 'Ompottet',
+  spire: 'Spirte',
+  ungplante: 'Ble ungplante',
+  voksen: 'Ble voksen plante',
+  blomstring: 'Blomstring startet',
+  frøsetting: 'Frøsetting',
+  annet: 'Annet',
+};
+
+export interface PlantLifecycleEvent {
+  type: PlantLifecycleEventType;
+  date: string;
+  datePrecision: 'day' | 'month';
+  notes?: string;
+}
+
 export const GROWTH_STAGES: { value: GrowthStage; label: string }[] = [
   { value: 'frø', label: 'Frø' },
   { value: 'spire', label: 'Spire' },
@@ -14,7 +56,7 @@ export type FertilizerType = 'granulat' | 'flytende' | 'annet';
 export type Composition = 'organisk' | 'mineralsk' | 'hjemmelaget';
 export type ReleaseSpeed = 'rask' | 'langsom' | 'svært langsom';
 export type Role = 'hovednæring' | 'biostimulant' | 'jordforbedrer' | 'supplement' | 'kalsiumkilde';
-export type TaskType = 'vanning' | 'gjødsling' | 'ompotting' | 'herding' | 'stadiesjekk';
+export type TaskType = 'vanning' | 'gjødsling' | 'ompotting' | 'herding' | 'stadiesjekk' | 'hypping';
 
 export interface Zone {
   id: string;
@@ -82,6 +124,7 @@ export interface GeminiPlan {
   fertilizingRecommendedType: string;
   fertilizingDosageNote: string;
   repottingDates?: string[];
+  hyppingDates?: string[];
   hardeningSchedule?: string;
   annualPlan?: AnnualPlanEntry[];
   generalNotes: string;
@@ -106,6 +149,7 @@ export interface Plant {
   potId?: string;
   photo?: string;
   photoHistory: PhotoEntry[];
+  lifecycleHistory: PlantLifecycleEvent[];
   geminiPlan?: GeminiPlan;
   createdAt: string;
   notes?: string;

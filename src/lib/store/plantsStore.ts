@@ -1,8 +1,16 @@
 'use client';
 
 import { create } from 'zustand';
-import { Plant, GrowthStage } from '@/lib/types';
+import { Plant, GrowthStage, PlantLifecycleEventType } from '@/lib/types';
 import { toISODate } from '@/lib/utils/dates';
+
+const STAGE_TO_LIFECYCLE: Partial<Record<GrowthStage, PlantLifecycleEventType>> = {
+  spire: 'spire',
+  ungplante: 'ungplante',
+  voksen: 'voksen',
+  blomstring: 'blomstring',
+  frøsetting: 'frøsetting',
+};
 
 interface PlantsState {
   plants: Plant[];
@@ -65,7 +73,15 @@ export const usePlantsStore = create<PlantsState>()((set, get) => ({
       await fetch(`/api/plants/${id}/photo`, { method: 'DELETE' }).catch(() => {});
     }
 
-    const updates = { growthStage: newStage, photo: undefined, photoHistory };
+    const lifecycleEventType = STAGE_TO_LIFECYCLE[newStage];
+    const lifecycleHistory = lifecycleEventType
+      ? [
+          ...(plant.lifecycleHistory ?? []),
+          { type: lifecycleEventType, date: toISODate(new Date()), datePrecision: 'day' as const },
+        ]
+      : (plant.lifecycleHistory ?? []);
+
+    const updates = { growthStage: newStage, photo: undefined, photoHistory, lifecycleHistory };
     const res = await fetch(`/api/plants/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },

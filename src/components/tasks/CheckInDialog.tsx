@@ -25,6 +25,7 @@ const TASK_LABELS: Record<TaskType, string> = {
   ompotting: 'ompotting',
   herding: 'herding',
   stadiesjekk: 'stadiesjekk',
+  hypping: 'hypping',
 };
 
 interface CheckInDialogProps {

@@ -244,6 +244,7 @@ const SEED_PLANTS: Plant[] = [
     zoneId: 'balkong-ost',
     potId: 'plantekasse-metall',
     photoHistory: [],
+    lifecycleHistory: [],
     createdAt: '2026-06-16T00:00:00.000Z',
   },
 ];

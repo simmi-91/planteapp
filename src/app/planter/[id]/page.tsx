@@ -18,8 +18,8 @@ import { usePlantsStore } from '@/lib/store/plantsStore';
 import { useTasksStore } from '@/lib/store/tasksStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
 import { stageLabel, nextStage } from '@/lib/utils/stages';
-import { toISODate } from '@/lib/utils/dates';
-import { TaskType } from '@/lib/types';
+import { toISODate, formatLifecycleDate } from '@/lib/utils/dates';
+import { TaskType, LIFECYCLE_EVENT_LABELS } from '@/lib/types';
 
 const TASK_LABELS: Record<TaskType, string> = {
   vanning: 'Vanning',
@@ -27,6 +27,7 @@ const TASK_LABELS: Record<TaskType, string> = {
   ompotting: 'Ompotting',
   herding: 'Herding',
   stadiesjekk: 'Stadiesjekk',
+  hypping: 'Hypping',
 };
 
 const TASK_BADGE_STYLES: Record<TaskType, string> = {
@@ -35,6 +36,7 @@ const TASK_BADGE_STYLES: Record<TaskType, string> = {
   ompotting: 'bg-orange-100 text-orange-700',
   herding: 'bg-purple-100 text-purple-700',
   stadiesjekk: 'bg-green-100 text-green-700',
+  hypping: 'bg-amber-100 text-amber-700',
 };
 
 export default function PlanteDetaljPage({
@@ -205,6 +207,38 @@ export default function PlanteDetaljPage({
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* Lifecycle history */}
+          {plant.lifecycleHistory?.length > 0 && (
+            <div>
+              <h2 className="text-sm font-bold text-[#2D5016] mb-2">Historikk</h2>
+              <ul className="flex flex-col gap-1.5">
+                {[...plant.lifecycleHistory]
+                  .sort((a, b) => a.date.localeCompare(b.date))
+                  .map((event, i) => (
+                    <li key={i} className="flex items-start gap-3">
+                      <div className="flex flex-col items-center shrink-0 mt-1">
+                        <div className="w-2 h-2 rounded-full bg-[#7BAE4F]" />
+                        {i < plant.lifecycleHistory.length - 1 && (
+                          <div className="w-px flex-1 bg-[#D4E0CC] mt-1 min-h-4" />
+                        )}
+                      </div>
+                      <div className="flex flex-col gap-0.5 pb-2">
+                        <span className="text-sm font-medium text-[#2D5016]">
+                          {LIFECYCLE_EVENT_LABELS[event.type]}
+                        </span>
+                        <span className="text-xs text-[#8FA882]">
+                          {formatLifecycleDate(event.date, event.datePrecision)}
+                        </span>
+                        {event.notes && (
+                          <span className="text-xs text-[#5A7A40] italic">{event.notes}</span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+              </ul>
             </div>
           )}
 

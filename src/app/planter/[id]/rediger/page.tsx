@@ -8,6 +8,7 @@ import { Toast } from '@/components/ui/toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { StageSelector } from '@/components/plants/StageSelector';
 import { PotSelector } from '@/components/plants/PotSelector';
+import { LifecycleHistoryEditor } from '@/components/plants/LifecycleHistoryEditor';
 import { GeminiPlanDisplay } from '@/components/plants/GeminiPlanDisplay';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,7 +26,7 @@ import { useSettingsStore } from '@/lib/store/settingsStore';
 import { callGemini } from '@/lib/gemini/client';
 import { buildCarePlanPrompt } from '@/lib/gemini/prompts';
 import { parseGeminiJSON, GeminiCarePlanResponse } from '@/lib/gemini/types';
-import { GrowthStage, GeminiPlan } from '@/lib/types';
+import { GrowthStage, GeminiPlan, PlantLifecycleEvent } from '@/lib/types';
 import { formatNorwegianDate } from '@/lib/utils/dates';
 
 export default function RedigerPlantePage({
@@ -54,10 +55,25 @@ export default function RedigerPlantePage({
   const [photoUrl, setPhotoUrl] = useState<string | undefined>(plant?.photo);
   const [newPhotoFile, setNewPhotoFile] = useState<File | undefined>();
   const [notes, setNotes] = useState(plant?.notes ?? '');
+  const [lifecycleHistory, setLifecycleHistory] = useState<PlantLifecycleEvent[]>(plant?.lifecycleHistory ?? []);
   const [geminiPlan, setGeminiPlan] = useState<GeminiPlan | undefined>(plant?.geminiPlan);
   const [geminiLoading, setGeminiLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const { toast, showToast, dismissToast } = useToast();
+
+  const isDirty =
+    name.trim() !== (plant?.name ?? '') ||
+    commonName.trim() !== (plant?.commonName ?? '') ||
+    latinName.trim() !== (plant?.latinName ?? '') ||
+    plantType !== plant?.type ||
+    stage !== plant?.growthStage ||
+    locationId !== plant?.locationId ||
+    zoneId !== plant?.zoneId ||
+    potId !== plant?.potId ||
+    notes.trim() !== (plant?.notes ?? '') ||
+    geminiPlan !== plant?.geminiPlan ||
+    JSON.stringify(lifecycleHistory) !== JSON.stringify(plant?.lifecycleHistory ?? []) ||
+    !!newPhotoFile;
 
   if (!plant) {
     return (
@@ -93,6 +109,7 @@ export default function RedigerPlantePage({
         potSizeLiters: pot?.sizeLiters,
         city: settings.city,
         fertilizers,
+        lifecycleHistory,
       });
 
       const text = await callGemini(prompt, settings.geminiModel);
@@ -107,6 +124,7 @@ export default function RedigerPlantePage({
         fertilizingRecommendedType: response.fertilizingRecommendedType,
         fertilizingDosageNote: response.fertilizingDosageNote,
         repottingDates: response.repottingDates,
+        hyppingDates: response.hyppingDates,
         hardeningSchedule: response.hardeningSchedule,
         annualPlan: response.annualPlan,
         generalNotes: response.generalNotes,
@@ -128,7 +146,14 @@ export default function RedigerPlantePage({
   }
 
   async function handleSave() {
-    if (!name.trim() || !locationId || !zoneId) return;
+    const missing: string[] = [];
+    if (!name.trim()) missing.push('plantenavn');
+    if (!locationId) missing.push('lokasjon');
+    if (!zoneId) missing.push('sone');
+    if (missing.length > 0) {
+      showToast(`Mangler: ${missing.join(', ')}.`);
+      return;
+    }
     setSaving(true);
     try {
       let finalPhotoUrl = photoUrl;
@@ -156,6 +181,7 @@ export default function RedigerPlantePage({
         zoneId,
         potId,
         photo: finalPhotoUrl,
+        lifecycleHistory,
         geminiPlan,
         notes: notes.trim() || undefined,
       });
@@ -253,6 +279,7 @@ export default function RedigerPlantePage({
               setZoneId('');
               setPotId(undefined);
             }}
+            items={Object.fromEntries(locations.map((l) => [l.id, l.name]))}
           >
             <SelectTrigger className="w-full h-10">
               <SelectValue placeholder="Velg lokasjon…" />
@@ -288,6 +315,7 @@ export default function RedigerPlantePage({
             <Select
               value={zoneId}
               onValueChange={(v) => setZoneId(v ?? '')}
+              items={Object.fromEntries(availableZones.map((z) => [z.id, z.name]))}
             >
               <SelectTrigger className="w-full h-10">
                 <SelectValue placeholder="Velg sone…" />
@@ -333,6 +361,12 @@ export default function RedigerPlantePage({
           />
         </div>
 
+        {/* Lifecycle history */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Historikk</label>
+          <LifecycleHistoryEditor value={lifecycleHistory} onChange={setLifecycleHistory} />
+        </div>
+
         {/* Gemini plan button */}
         <Button
           type="button"
@@ -354,8 +388,8 @@ export default function RedigerPlantePage({
         <Button
           type="button"
           onClick={handleSave}
-          disabled={!name.trim() || saving}
-          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-11 w-full font-semibold"
+          disabled={!isDirty || saving}
+          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-11 w-full font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {saving ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
           {saving ? 'Lagrer…' : 'Lagre endringer'}

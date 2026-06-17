@@ -90,6 +90,22 @@ export function GeminiPlanDisplay({ plan, isLoading }: GeminiPlanDisplayProps) {
             </div>
           )}
 
+          {/* Hypping */}
+          {plan.hyppingDates && plan.hyppingDates.length > 0 && (
+            <div>
+              <h3 className="text-xs font-bold text-[#2D5016] uppercase tracking-wide mb-1">
+                Hypping
+              </h3>
+              <ul className="flex flex-col gap-0.5">
+                {plan.hyppingDates.map((d) => (
+                  <li key={d} className="text-sm text-[#2D5016]">
+                    {d}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Hardening */}
           {plan.hardeningSchedule && (
             <div>

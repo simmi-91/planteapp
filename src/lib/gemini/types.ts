@@ -7,6 +7,7 @@ export interface GeminiCarePlanResponse {
   fertilizingRecommendedType: string;
   fertilizingDosageNote: string;
   repottingDates?: string[];
+  hyppingDates?: string[];
   hardeningSchedule?: string;
   annualPlan?: { month: number; action: string; notes?: string }[];
   generalNotes: string;
