@@ -184,6 +184,7 @@ export default function PotterPage() {
               <Select
                 value={form.locationId}
                 onValueChange={(v) => setForm((f) => ({ ...f, locationId: v ?? '', zoneId: '' }))}
+                items={Object.fromEntries(locations.map((l) => [l.id, l.name]))}
               >
                 <SelectTrigger id="pot-location" className="w-full">
                   <SelectValue placeholder="Velg lokasjon" />
@@ -203,6 +204,7 @@ export default function PotterPage() {
                 value={form.zoneId}
                 onValueChange={(v) => setForm((f) => ({ ...f, zoneId: v ?? '' }))}
                 disabled={!form.locationId}
+                items={Object.fromEntries(zonesForLocation(form.locationId).map((z) => [z.id, z.name]))}
               >
                 <SelectTrigger id="pot-zone" className="w-full">
                   <SelectValue placeholder="Velg sone" />

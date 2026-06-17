@@ -4,7 +4,12 @@ import { readSettings } from '@/lib/data/db';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 export async function POST(req: NextRequest) {
-  const { prompt, model } = await req.json() as { prompt: string; model?: string };
+  const { prompt, model, imageBase64, mimeType } = await req.json() as {
+    prompt: string;
+    model?: string;
+    imageBase64?: string;
+    mimeType?: string;
+  };
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -15,10 +20,15 @@ export async function POST(req: NextRequest) {
   const modelId = model ?? settings.geminiModel ?? 'gemini-2.5-flash';
   const url = `${GEMINI_BASE}/${modelId}:generateContent?key=${apiKey}`;
 
+  const parts: unknown[] = [{ text: prompt }];
+  if (imageBase64 && mimeType) {
+    parts.push({ inlineData: { mimeType, data: imageBase64 } });
+  }
+
   const upstream = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+    body: JSON.stringify({ contents: [{ parts }] }),
   });
 
   if (!upstream.ok) {

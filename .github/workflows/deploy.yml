@@ -69,6 +69,7 @@ jobs:
 
             # Link persistent data directory (plants, tasks, images)
             sudo mkdir -p /var/www/planteapp/data/images
+            sudo chown -R $DEPLOY_USER /var/www/planteapp/data
             sudo ln -sf /var/www/planteapp/data /var/www/planteapp/app/data
 
             cd app

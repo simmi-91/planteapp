@@ -9,6 +9,7 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -18,20 +19,52 @@ import { stageLabel } from '@/lib/utils/stages';
 
 export default function PlanterPage() {
   const plants = usePlantsStore((s) => s.plants);
-  const { locations } = useSettingsStore();
+  const { locations, pots } = useSettingsStore();
   const [search, setSearch] = useState('');
   const [filterLocationId, setFilterLocationId] = useState('alle');
+  const [sortBy, setSortBy] = useState<'navn' | 'lokasjon' | 'nyest' | 'stadium'>('lokasjon');
 
-  const filtered = plants.filter((p) => {
-    const matchesSearch =
-      !search.trim() ||
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      (p.commonName ?? '').toLowerCase().includes(search.toLowerCase()) ||
-      (p.latinName ?? '').toLowerCase().includes(search.toLowerCase());
-    const matchesLocation =
-      filterLocationId === 'alle' || p.locationId === filterLocationId;
-    return matchesSearch && matchesLocation;
-  });
+  const filtered = plants
+    .filter((p) => {
+      const matchesSearch =
+        !search.trim() ||
+        p.name.toLowerCase().includes(search.toLowerCase()) ||
+        (p.commonName ?? '').toLowerCase().includes(search.toLowerCase()) ||
+        (p.latinName ?? '').toLowerCase().includes(search.toLowerCase());
+      const location = locations.find((l) => l.id === p.locationId);
+      const matchesLocation =
+        filterLocationId === 'alle' ||
+        (filterLocationId === 'inne' && !location?.isOutdoor) ||
+        (filterLocationId === 'ute' && location?.isOutdoor) ||
+        p.locationId === filterLocationId;
+      return matchesSearch && matchesLocation;
+    })
+    .slice()
+    .sort((a, b) => {
+      if (sortBy === 'navn') {
+        return (a.commonName ?? a.name).localeCompare(b.commonName ?? b.name, 'nb');
+      }
+      if (sortBy === 'nyest') {
+        return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+      }
+      if (sortBy === 'stadium') {
+        const order = ['frø', 'spire', 'ungplante', 'voksen', 'blomstring', 'frøsetting'];
+        return order.indexOf(a.growthStage) - order.indexOf(b.growthStage);
+      }
+      // lokasjon: location → zone → pot → name
+      const locA = locations.find((l) => l.id === a.locationId);
+      const locB = locations.find((l) => l.id === b.locationId);
+      const zoneA = locA?.zones.find((z) => z.id === a.zoneId);
+      const zoneB = locB?.zones.find((z) => z.id === b.zoneId);
+      const potA = a.potId ? pots.find((p) => p.id === a.potId) : undefined;
+      const potB = b.potId ? pots.find((p) => p.id === b.potId) : undefined;
+      return (
+        (locA?.name ?? '').localeCompare(locB?.name ?? '', 'nb') ||
+        (zoneA?.name ?? '').localeCompare(zoneB?.name ?? '', 'nb') ||
+        (potA?.name ?? '').localeCompare(potB?.name ?? '', 'nb') ||
+        (a.commonName ?? a.name).localeCompare(b.commonName ?? b.name, 'nb')
+      );
+    });
 
   return (
     <>
@@ -46,20 +79,49 @@ export default function PlanterPage() {
           className="h-10"
         />
 
-        {/* Location filter */}
-        <Select value={filterLocationId} onValueChange={(v) => setFilterLocationId(v ?? '')}>
-          <SelectTrigger className="w-full h-9">
-            <SelectValue placeholder="Filtrer på lokasjon" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="alle">Alle lokasjoner</SelectItem>
-            {locations.map((l) => (
-              <SelectItem key={l.id} value={l.id}>
-                {l.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {/* Location filter + sort */}
+        <div className="flex gap-2">
+          <Select
+            value={filterLocationId}
+            onValueChange={(v) => setFilterLocationId(v ?? '')}
+            items={{
+              alle: 'Alle lokasjoner',
+              inne: 'Inne',
+              ute: 'Ute',
+              ...Object.fromEntries(locations.map((l) => [l.id, l.name])),
+            }}
+          >
+            <SelectTrigger className="flex-1 h-9">
+              <SelectValue placeholder="Filtrer på lokasjon" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="alle">Alle lokasjoner</SelectItem>
+              <SelectItem value="inne">Inne</SelectItem>
+              <SelectItem value="ute">Ute</SelectItem>
+              {locations.length > 0 && <SelectSeparator />}
+              {locations.map((l) => (
+                <SelectItem key={l.id} value={l.id}>
+                  {l.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={sortBy}
+            onValueChange={(v) => setSortBy(v as typeof sortBy)}
+            items={{ lokasjon: 'Lokasjon', navn: 'Navn A–Å', stadium: 'Stadium', nyest: 'Nyest først' }}
+          >
+            <SelectTrigger className="w-36 h-9">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="lokasjon">Lokasjon</SelectItem>
+              <SelectItem value="navn">Navn A–Å</SelectItem>
+              <SelectItem value="stadium">Stadium</SelectItem>
+              <SelectItem value="nyest">Nyest først</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
         {/* Plant list */}
         {filtered.length === 0 ? (
@@ -76,6 +138,7 @@ export default function PlanterPage() {
             {filtered.map((plant) => {
               const location = locations.find((l) => l.id === plant.locationId);
               const zone = location?.zones.find((z) => z.id === plant.zoneId);
+              const pot = plant.potId ? pots.find((p) => p.id === plant.potId) : undefined;
               return (
                 <Link
                   key={plant.id}
@@ -102,7 +165,7 @@ export default function PlanterPage() {
                     </p>
                     {location && zone && (
                       <p className="text-xs text-[#8FA882] truncate">
-                        {location.name} · {zone.name}
+                        {location.name} · {zone.name}{pot ? ` · ${pot.name}` : ''}
                       </p>
                     )}
                     <div className="flex flex-wrap gap-1 mt-1">

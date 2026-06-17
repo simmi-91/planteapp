@@ -103,9 +103,10 @@ export function PotFertilizingGroup({
         )
         .map((t) => ({
           date: t.completedAt!.slice(0, 10),
-          plantName: tasks.find((tt) => tt.plantId === t.plantId)?.plant.commonName
-            ?? tasks.find((tt) => tt.plantId === t.plantId)?.plant.name
-            ?? '',
+          plantName: (() => {
+            const p = tasks.find((tt) => tt.plantId === t.plantId)?.plant;
+            return p ? (p.commonName ?? p.name) : '';
+          })(),
           fertilizerName: t.fertilizerUsed
             ? (allFertilizers.find((f) => f.id === t.fertilizerUsed)?.name ?? t.fertilizerUsed)
             : undefined,
