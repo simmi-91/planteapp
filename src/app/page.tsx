@@ -12,6 +12,7 @@ import { useSettingsStore } from '@/lib/store/settingsStore';
 import { toISODate, addDays, fromISODate, formatDayLabel, formatFullNorwegianDate, getNorwegianSeason, getISOWeek } from '@/lib/utils/dates';
 import { callGemini } from '@/lib/gemini/client';
 import { buildSeasonalTipPrompt } from '@/lib/gemini/prompts';
+import { fetchWeatherForecast, weatherEmoji, DayForecast } from '@/lib/weather/client';
 import { CareTask, Plant, TaskType } from '@/lib/types';
 import { TaskCard } from '@/components/tasks/TaskCard';
 
@@ -27,6 +28,7 @@ type TaskWithPlant = CareTask & {
 export default function HjemPage() {
   const [activeTab, setActiveTab] = useState<Tab>('idag');
   const [seasonalTip, setSeasonalTip] = useState<string | null>(null);
+  const [weather, setWeather] = useState<DayForecast[] | null>(null);
 
   const plants = usePlantsStore((s) => s.plants);
   const { tasks, completeTask, snoozeTask, uncompleteTask } = useTasksStore();
@@ -35,6 +37,24 @@ export default function HjemPage() {
   const today = new Date();
   const todayISO = toISODate(today);
   const seasonKey = `seasonal-tip-${today.getFullYear()}-${getNorwegianSeason(today).toLowerCase().replace(/\s+/g, '-')}`;
+
+  const weatherCacheKey = `weather-forecast-${settings.city}-${todayISO}`;
+
+  useEffect(() => {
+    if (!settings.city) return;
+    const cachedWeather = localStorage.getItem(weatherCacheKey);
+    if (cachedWeather) {
+      try { setWeather(JSON.parse(cachedWeather)); } catch { /* ignore */ }
+      return;
+    }
+    fetchWeatherForecast(settings.city)
+      .then((days) => {
+        localStorage.setItem(weatherCacheKey, JSON.stringify(days));
+        setWeather(days);
+      })
+      .catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weatherCacheKey, settings.city]);
 
   useEffect(() => {
     if (!settings.geminiModel || !plants.length) return;
@@ -55,6 +75,21 @@ export default function HjemPage() {
       .filter(Boolean)
       .join('\n');
 
+    const cachedWeatherRaw = localStorage.getItem(weatherCacheKey);
+    let weatherForecast: string | undefined;
+    if (cachedWeatherRaw) {
+      try {
+        const days: DayForecast[] = JSON.parse(cachedWeatherRaw);
+        const DAY_ABBR = ['sø', 'ma', 'ti', 'on', 'to', 'fr', 'lø'];
+        weatherForecast = days
+          .map((d) => {
+            const abbr = DAY_ABBR[new Date(d.date).getDay()];
+            return `${abbr} ${weatherEmoji(d.weatherCode)} ${d.tempMax}°`;
+          })
+          .join(', ');
+      } catch { /* ignore */ }
+    }
+
     callGemini(
       buildSeasonalTipPrompt({
         date: formatFullNorwegianDate(today),
@@ -62,6 +97,7 @@ export default function HjemPage() {
         week: getISOWeek(today),
         city: settings.city,
         plantSummary,
+        weatherForecast,
       }),
       settings.geminiModel
     )
@@ -197,18 +233,18 @@ export default function HjemPage() {
     vanning: 'Vanning',
     gjødsling: 'Gjødsling',
     ompotting: 'Ompotting',
-    herding: 'Herding',
-    stadiesjekk: 'Stadiesjekk',
     hypping: 'Hypping',
+    sprøyting: 'Sprøyting',
+    beskjæring: 'Beskjæring',
   };
 
   const TASK_BADGE_STYLES: Record<TaskType, string> = {
     vanning: 'bg-blue-100 text-blue-700',
     gjødsling: 'bg-yellow-100 text-yellow-700',
     ompotting: 'bg-orange-100 text-orange-700',
-    herding: 'bg-purple-100 text-purple-700',
-    stadiesjekk: 'bg-green-100 text-green-700',
     hypping: 'bg-amber-100 text-amber-700',
+    sprøyting: 'bg-cyan-100 text-cyan-700',
+    beskjæring: 'bg-lime-100 text-lime-700',
   };
 
   return (
@@ -216,13 +252,29 @@ export default function HjemPage() {
       <PageHeader title="Hjem" />
 
       <div className="px-4 pt-4 pb-24">
-        {/* Date + season + AI seasonal tip */}
+        {/* Date + season + weather row + AI seasonal tip */}
         <div className="mb-4 text-center">
           <p className="text-xs text-[#8FA882]">
             {formatFullNorwegianDate(today)} · uke {getISOWeek(today)} · {getNorwegianSeason(today)}
           </p>
+          {weather && weather.length > 0 && (() => {
+            const DAY_ABBR = ['sø', 'ma', 'ti', 'on', 'to', 'fr', 'lø'];
+            return (
+              <div className="mt-2 flex justify-center gap-0">
+                {weather.map((d) => (
+                  <div key={d.date} className="flex flex-col items-center w-9">
+                    <span className="text-[10px] text-[#8FA882] leading-tight">
+                      {DAY_ABBR[new Date(d.date).getDay()]}
+                    </span>
+                    <span className="text-base leading-tight">{weatherEmoji(d.weatherCode)}</span>
+                    <span className="text-[10px] text-[#8FA882] leading-tight">{d.tempMax}°</span>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
           {seasonalTip && (
-            <p className="text-xs text-[#8FA882] italic mt-1 max-w-xs mx-auto leading-relaxed">
+            <p className="text-xs text-[#8FA882] italic mt-2 max-w-xs mx-auto leading-relaxed">
               {seasonalTip}
             </p>
           )}
@@ -340,9 +392,10 @@ export default function HjemPage() {
                   <h2 className="text-sm font-bold text-[#2D5016] mb-2 px-1">{label}</h2>
                   <div className="flex flex-col gap-2">
                     {dayTasks.map((t) => (
-                      <div
+                      <Link
                         key={t.id}
-                        className="flex items-center gap-3 bg-white rounded-xl border border-[#D4E0CC] px-3 py-2.5"
+                        href={`/planter/${t.plant.id}`}
+                        className="flex items-center gap-3 bg-white rounded-xl border border-[#D4E0CC] px-3 py-2.5 active:bg-[#E8F0E0] transition-colors"
                       >
                         <div className="flex-shrink-0 w-8 h-8 rounded-full overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
                           {t.plant.photo ? (
@@ -363,7 +416,7 @@ export default function HjemPage() {
                         >
                           {TASK_LABELS[t.type]}
                         </span>
-                      </div>
+                      </Link>
                     ))}
                   </div>
                 </div>

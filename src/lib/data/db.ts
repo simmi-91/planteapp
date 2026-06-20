@@ -239,7 +239,7 @@ const SEED_PLANTS: Plant[] = [
     name: 'klatrevillvin',
     commonName: 'Klatrevillvin',
     type: 'staude',
-    growthStage: 'voksen',
+    status: 'aktiv',
     locationId: 'balkong',
     zoneId: 'balkong-ost',
     potId: 'plantekasse-metall',
@@ -250,7 +250,14 @@ const SEED_PLANTS: Plant[] = [
 ];
 
 export async function readPlants(): Promise<Plant[]> {
-  return readFile<Plant[]>('plants.json', SEED_PLANTS);
+  const data = await readFile<any[]>('plants.json', SEED_PLANTS);
+  return data.map((p: any) => {
+    if ('growthStage' in p && !('status' in p)) {
+      const { growthStage, ...rest } = p;
+      return { ...rest, status: 'aktiv' as const };
+    }
+    return p as Plant;
+  });
 }
 
 export async function writePlants(plants: Plant[]): Promise<void> {

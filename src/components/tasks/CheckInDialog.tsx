@@ -23,9 +23,9 @@ const TASK_LABELS: Record<TaskType, string> = {
   vanning: 'vanning',
   gjødsling: 'gjødsling',
   ompotting: 'ompotting',
-  herding: 'herding',
-  stadiesjekk: 'stadiesjekk',
   hypping: 'hypping',
+  sprøyting: 'sprøyting av blader',
+  beskjæring: 'beskjæring',
 };
 
 interface CheckInDialogProps {
@@ -44,18 +44,18 @@ export function CheckInDialog({
   onConfirm,
 }: CheckInDialogProps) {
   const [note, setNote] = useState('');
-  const [fertilizerUsed, setFertilizerUsed] = useState<string | undefined>(undefined);
+  const [fertilizerUsed, setFertilizerUsed] = useState('');
 
   function handleConfirm() {
-    onConfirm(note.trim() || undefined, fertilizerUsed);
+    onConfirm(note.trim() || undefined, fertilizerUsed || undefined);
     setNote('');
-    setFertilizerUsed(undefined);
+    setFertilizerUsed('');
     onClose();
   }
 
   function handleClose() {
     setNote('');
-    setFertilizerUsed(undefined);
+    setFertilizerUsed('');
     onClose();
   }
 
@@ -77,7 +77,7 @@ export function CheckInDialog({
           {taskType === 'gjødsling' && fertilizers && fertilizers.length > 0 && (
             <div className="flex flex-col gap-1.5">
               <label className="text-sm text-[#2D5016] font-medium">Gjødsel brukt (valgfritt)</label>
-              <Select value={fertilizerUsed} onValueChange={(v) => setFertilizerUsed(v ?? undefined)}>
+              <Select value={fertilizerUsed} onValueChange={(v) => setFertilizerUsed(v ?? '')}>
                 <SelectTrigger className="w-full h-9">
                   <SelectValue placeholder="Velg gjødsel…" />
                 </SelectTrigger>

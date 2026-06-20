@@ -1,12 +1,13 @@
 import { PageHeader } from '@/components/layout/PageHeader';
 import Link from 'next/link';
-import { MapPin, Sprout, Flower2, Settings } from 'lucide-react';
+import { MapPin, Sprout, Flower2, Settings, Thermometer } from 'lucide-react';
 
 const links = [
   { href: '/innstillinger/lokasjoner', label: 'Lokasjoner og soner', icon: MapPin },
   { href: '/innstillinger/potter', label: 'Potter', icon: Sprout },
   { href: '/innstillinger/gjodsel', label: 'Gjødsel', icon: Flower2 },
   { href: '/innstillinger/app', label: 'App-innstillinger', icon: Settings },
+  { href: '/innstillinger/netatmo', label: 'Netatmo', icon: Thermometer },
 ];
 
 export default function InnstillingerPage() {

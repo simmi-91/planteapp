@@ -1,16 +1,8 @@
 'use client';
 
 import { create } from 'zustand';
-import { Plant, GrowthStage, PlantLifecycleEventType } from '@/lib/types';
+import { Plant, PlantStatus, PlantLifecycleEvent } from '@/lib/types';
 import { toISODate } from '@/lib/utils/dates';
-
-const STAGE_TO_LIFECYCLE: Partial<Record<GrowthStage, PlantLifecycleEventType>> = {
-  spire: 'spire',
-  ungplante: 'ungplante',
-  voksen: 'voksen',
-  blomstring: 'blomstring',
-  frøsetting: 'frøsetting',
-};
 
 interface PlantsState {
   plants: Plant[];
@@ -18,7 +10,9 @@ interface PlantsState {
   addPlant: (plant: Omit<Plant, 'id' | 'createdAt' | 'photoHistory'>) => Promise<Plant>;
   updatePlant: (id: string, updates: Partial<Omit<Plant, 'id'>>) => Promise<void>;
   deletePlant: (id: string) => Promise<void>;
-  updatePlantStage: (id: string, newStage: GrowthStage) => Promise<void>;
+  updatePlantStatus: (id: string, newStatus: PlantStatus) => Promise<void>;
+  archivePlant: (id: string, note?: string) => Promise<void>;
+  restorePlant: (id: string) => Promise<void>;
 }
 
 export const usePlantsStore = create<PlantsState>()((set, get) => ({
@@ -57,37 +51,63 @@ export const usePlantsStore = create<PlantsState>()((set, get) => ({
     set((state) => ({ plants: state.plants.filter((p) => p.id !== id) }));
   },
 
-  updatePlantStage: async (id, newStage) => {
+  archivePlant: async (id, note) => {
     const plant = get().plants.find((p) => p.id === id);
     if (!plant) return;
-
-    const photoHistory = plant.photo
-      ? [
-          ...plant.photoHistory,
-          { photo: plant.photo, date: toISODate(new Date()), stage: plant.growthStage },
-        ]
-      : plant.photoHistory;
-
-    // Delete old photo from server
-    if (plant.photo) {
-      await fetch(`/api/plants/${id}/photo`, { method: 'DELETE' }).catch(() => {});
-    }
-
-    const lifecycleEventType = STAGE_TO_LIFECYCLE[newStage];
-    const lifecycleHistory = lifecycleEventType
-      ? [
-          ...(plant.lifecycleHistory ?? []),
-          { type: lifecycleEventType, date: toISODate(new Date()), datePrecision: 'day' as const },
-        ]
-      : (plant.lifecycleHistory ?? []);
-
-    const updates = { growthStage: newStage, photo: undefined, photoHistory, lifecycleHistory };
+    const today = toISODate(new Date());
+    const ferdigEvent: PlantLifecycleEvent = {
+      type: 'ferdig',
+      date: today,
+      datePrecision: 'day',
+      notes: note || undefined,
+    };
+    const updates = {
+      archivedAt: today,
+      lifecycleHistory: [...(plant.lifecycleHistory ?? []), ferdigEvent],
+    };
     const res = await fetch(`/api/plants/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates),
     });
-    if (!res.ok) throw new Error('Kunne ikke oppdatere stadium');
+    if (!res.ok) throw new Error('Kunne ikke arkivere plante');
+    const updated: Plant = await res.json();
+    set((state) => ({
+      plants: state.plants.map((p) => (p.id === id ? updated : p)),
+    }));
+  },
+
+  restorePlant: async (id) => {
+    const updates = { archivedAt: null };
+    const res = await fetch(`/api/plants/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates),
+    });
+    if (!res.ok) throw new Error('Kunne ikke gjenopprette plante');
+    const updated: Plant = await res.json();
+    set((state) => ({
+      plants: state.plants.map((p) => (p.id === id ? updated : p)),
+    }));
+  },
+
+  updatePlantStatus: async (id, newStatus) => {
+    const plant = get().plants.find((p) => p.id === id);
+    if (!plant) return;
+
+    const lifecycleEventType = newStatus === 'dvale' ? 'dvale' : 'vekststart';
+    const lifecycleHistory = [
+      ...(plant.lifecycleHistory ?? []),
+      { type: lifecycleEventType, date: toISODate(new Date()), datePrecision: 'day' as const },
+    ];
+
+    const updates = { status: newStatus, lifecycleHistory };
+    const res = await fetch(`/api/plants/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates),
+    });
+    if (!res.ok) throw new Error('Kunne ikke oppdatere status');
     const updated: Plant = await res.json();
     set((state) => ({
       plants: state.plants.map((p) => (p.id === id ? updated : p)),

@@ -12,18 +12,18 @@ const TASK_BADGE_STYLES: Record<TaskType, string> = {
   vanning: 'bg-blue-100 text-blue-700',
   gjødsling: 'bg-yellow-100 text-yellow-700',
   ompotting: 'bg-orange-100 text-orange-700',
-  herding: 'bg-purple-100 text-purple-700',
-  stadiesjekk: 'bg-green-100 text-green-700',
   hypping: 'bg-amber-100 text-amber-700',
+  sprøyting: 'bg-cyan-100 text-cyan-700',
+  beskjæring: 'bg-lime-100 text-lime-700',
 };
 
 const TASK_LABELS: Record<TaskType, string> = {
   vanning: 'Vanning',
   gjødsling: 'Gjødsling',
   ompotting: 'Ompotting',
-  herding: 'Herding',
-  stadiesjekk: 'Stadiesjekk',
   hypping: 'Hypping',
+  sprøyting: 'Sprøyting',
+  beskjæring: 'Beskjæring',
 };
 
 interface TaskCardProps {

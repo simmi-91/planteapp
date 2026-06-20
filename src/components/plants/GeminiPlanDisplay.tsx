@@ -106,6 +106,30 @@ export function GeminiPlanDisplay({ plan, isLoading }: GeminiPlanDisplayProps) {
             </div>
           )}
 
+          {/* Misting */}
+          {plan.mistingIntervalDays && (
+            <div>
+              <h3 className="text-xs font-bold text-[#2D5016] uppercase tracking-wide mb-1">
+                Sprøyting av blader
+              </h3>
+              <p className="text-sm text-[#2D5016]">Hver {plan.mistingIntervalDays}. dag</p>
+            </div>
+          )}
+
+          {/* Pruning */}
+          {plan.pruningDates && plan.pruningDates.length > 0 && (
+            <div>
+              <h3 className="text-xs font-bold text-[#2D5016] uppercase tracking-wide mb-1">
+                Beskjæring
+              </h3>
+              <ul className="flex flex-col gap-0.5">
+                {plan.pruningDates.map((d) => (
+                  <li key={d} className="text-sm text-[#2D5016]">{d}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Hardening */}
           {plan.hardeningSchedule && (
             <div>

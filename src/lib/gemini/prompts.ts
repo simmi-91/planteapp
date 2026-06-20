@@ -1,11 +1,11 @@
-import { GrowthStage, Fertilizer, PlantLifecycleEvent, LIFECYCLE_EVENT_LABELS } from '@/lib/types';
+import { PlantStatus, Fertilizer, PlantLifecycleEvent, LIFECYCLE_EVENT_LABELS } from '@/lib/types';
 import { formatLifecycleDate } from '@/lib/utils/dates';
 
 interface CarePlanParams {
   name: string;
   latinName?: string;
   type: 'staude' | 'ettårig';
-  stage: GrowthStage;
+  status: PlantStatus;
   today: string;
   locationDesc: string;
   zoneDesc: string;
@@ -15,6 +15,25 @@ interface CarePlanParams {
   city: string;
   fertilizers?: Fertilizer[];
   lifecycleHistory?: PlantLifecycleEvent[];
+  luxSummer?: number;
+  luxWinter?: number;
+  windowDirection?: string;
+  distanceToWindowM?: number;
+  tempSummerAvg?: number;
+  tempWinterAvg?: number;
+}
+
+function buildLightDescription(params: Pick<CarePlanParams, 'lightCondition' | 'luxSummer' | 'luxWinter' | 'windowDirection' | 'distanceToWindowM'>): string {
+  if (params.luxSummer || params.luxWinter) {
+    const parts: string[] = [];
+    if (params.luxSummer) parts.push(`~${params.luxSummer} lux sommer`);
+    if (params.luxWinter) parts.push(`~${params.luxWinter} lux vinter`);
+    if (params.windowDirection) parts.push(`${params.windowDirection}-vendt`);
+    if (params.distanceToWindowM) parts.push(`${params.distanceToWindowM} m fra vindu`);
+    return parts.join(', ');
+  }
+  const labels: Record<string, string> = { 'full-sol': 'Full sol', halvskygge: 'Halvskygge', skygge: 'Skygge' };
+  return labels[params.lightCondition] ?? params.lightCondition;
 }
 
 export function buildCarePlanPrompt(params: CarePlanParams): string {
@@ -22,7 +41,7 @@ export function buildCarePlanPrompt(params: CarePlanParams): string {
     name,
     latinName,
     type,
-    stage,
+    status,
     today,
     locationDesc,
     zoneDesc,
@@ -32,7 +51,17 @@ export function buildCarePlanPrompt(params: CarePlanParams): string {
     city,
     fertilizers,
     lifecycleHistory,
+    luxSummer,
+    luxWinter,
+    windowDirection,
+    distanceToWindowM,
+    tempSummerAvg,
+    tempWinterAvg,
   } = params;
+
+  const tempPart = (tempSummerAvg != null || tempWinterAvg != null)
+    ? `\nTemperatur: ${[tempSummerAvg != null ? `~${tempSummerAvg}°C sommer` : null, tempWinterAvg != null ? `~${tempWinterAvg}°C vinter` : null].filter(Boolean).join(' / ')}`
+    : '';
 
   const latinPart = latinName ? ` (${latinName})` : '';
   const potPart = potSizeLiters
@@ -71,16 +100,18 @@ Regler for gjødselvalg (følg disse nøyaktig):
 4. Respekter "Advarsel"-feltene — særlig mengdebegrensninger.`
     : '';
 
+  const lightDesc = buildLightDescription({ lightCondition, luxSummer, luxWinter, windowDirection, distanceToWindowM });
+
   return `Du er en norsk hageekspert. Lag en detaljert pleieplan for følgende plante.
 
 Plante: ${name}${latinPart}
 Type: ${type}
-Vekststadium: ${stage}${historyPart}
+Status: ${status === 'dvale' ? 'I dvale / vinterhvile' : 'Aktiv / i vekst'}${historyPart}
 Dato i dag: ${today}
 By: ${city}
 Lokasjon: ${locationDesc}
 Sone: ${zoneDesc}
-Lysforhold: ${lightCondition}
+Lysforhold: ${lightDesc}${tempPart}
 Regnutsatt: ${isRainExposed ? 'Ja' : 'Nei'}
 ${potPart}${fertPart}
 
@@ -93,6 +124,8 @@ Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal væ
   "fertilizingDosageNote": "<dosering og bruksveiledning>",
   "repottingDates": ["<ISO-dato>", ...],
   "hyppingDates": ["<ISO-dato>, kun for planter der hypping er aktuelt (f.eks. potet) — ellers tom liste eller utelat"],
+  "pruningDates": ["<ISO-dato>, kun hvis beskjæring er aktuelt — ellers utelat"],
+  "mistingIntervalDays": <heltall, kun for planter der bladsprøyting er aktuelt — ellers utelat>,
   "hardeningSchedule": "<herdingsplan som tekst, eller null>",
   "annualPlan": [{"month": <1-12>, "action": "<handling>", "notes": "<valgfritt>"}],
   "generalNotes": "<generelle råd>",
@@ -216,7 +249,7 @@ Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal væ
   "name": "<norsk plantenavn>",
   "latinName": "<latinsk navn>",
   "type": "staude" eller "ettårig",
-  "suggestedStage": "<ett av: frø, spire, ungplante, voksen, blomstring, frøsetting>",
+  "suggestedStage": "<kort beskrivelse av plantefasen>",
   "notes": "<nyttige merknader>"
 }`;
 }
@@ -227,16 +260,19 @@ export function buildSeasonalTipPrompt({
   week,
   city,
   plantSummary,
+  weatherForecast,
 }: {
   date: string;
   season: string;
   week: number;
   city?: string;
   plantSummary?: string;
+  weatherForecast?: string;
 }): string {
   const location = city ? ` i ${city}` : '';
   const plantPart = plantSummary ? `\n\nKontekst (kun for å forstå hagetypen – ikke nevn enkeltplanter i svaret):\n${plantSummary}` : '';
-  return `Du er en hjelpsom planteekspert. Skriv nøyaktig 2 korte, generelle setninger på norsk om hva som er viktig å tenke på akkurat nå i ${season.toLowerCase()}${location} (uke ${week}, ${date}).${plantPart}
+  const weatherPart = weatherForecast ? `\nVærvarsel denne uken: ${weatherForecast}` : '';
+  return `Du er en hjelpsom planteekspert. Skriv nøyaktig 2 korte, generelle setninger på norsk om hva som er viktig å tenke på akkurat nå i ${season.toLowerCase()}${location} (uke ${week}, ${date}).${weatherPart}${plantPart}
 Rådet skal gjelde den aktuelle perioden generelt – ikke nevn spesifikke planter ved navn. Svar kun med de 2 setningene – ingen overskrift, ingen innledning, ingen JSON.`;
 }
 
@@ -247,7 +283,99 @@ Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal væ
 {
   "latinName": "<latinsk navn>",
   "type": "staude" eller "ettårig",
-  "suggestedStage": "<ett av: frø, spire, ungplante, voksen, blomstring, frøsetting>",
+  "suggestedStage": "<kort beskrivelse av plantefasen>",
   "notes": "<kort nyttig informasjon>"
+}`;
+}
+
+interface ZoneRecommendationsParams {
+  zoneName: string;
+  locationName: string;
+  isOutdoor: boolean;
+  lightCondition: string;
+  luxSummer?: number;
+  luxWinter?: number;
+  windowDirection?: string;
+  distanceToWindowM?: number;
+  hasGrowLight: boolean;
+  hasHeatMat: boolean;
+  isRainExposed: boolean;
+  city: string;
+  today: string;
+  tempSummerAvg?: number;
+  tempWinterAvg?: number;
+}
+
+export function buildZoneRecommendationsPrompt(params: ZoneRecommendationsParams): string {
+  const {
+    zoneName,
+    locationName,
+    isOutdoor,
+    lightCondition,
+    luxSummer,
+    luxWinter,
+    windowDirection,
+    distanceToWindowM,
+    hasGrowLight,
+    hasHeatMat,
+    isRainExposed,
+    city,
+    today,
+    tempSummerAvg,
+    tempWinterAvg,
+  } = params;
+
+  const lightDesc = buildLightDescription({ lightCondition, luxSummer, luxWinter, windowDirection, distanceToWindowM });
+
+  const tempPart = (tempSummerAvg != null || tempWinterAvg != null)
+    ? `\nTemperatur: ${[tempSummerAvg != null ? `~${tempSummerAvg}°C sommer` : null, tempWinterAvg != null ? `~${tempWinterAvg}°C vinter` : null].filter(Boolean).join(' / ')}`
+    : '';
+
+  const extras: string[] = [];
+  if (hasGrowLight) extras.push('grolys');
+  if (hasHeatMat) extras.push('varmematte');
+  if (isRainExposed) extras.push('regnutsatt');
+  const extrasPart = extras.length > 0 ? `\nEkstra: ${extras.join(', ')}` : '';
+
+  return `Du er en norsk hageekspert. Anbefal 5–8 planter som trives godt i denne sonen.
+
+Dato i dag: ${today}
+By: ${city}
+Lokasjon: ${locationName} (${isOutdoor ? 'utendørs' : 'innendørs'})
+Sone: ${zoneName}
+Lysforhold: ${lightDesc}${tempPart}${extrasPart}
+
+Tenk på klima i ${city}, årstid, og sonens spesifikke forhold. Bland gjerne stauder og ettårige.
+
+Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal være:
+{
+  "recommendations": [
+    {
+      "name": "<norsk plantenavn>",
+      "latinName": "<latinsk navn>",
+      "type": "staude" eller "ettårig",
+      "why": "<kort forklaring på hvorfor den passer akkurat her>"
+    }
+  ],
+  "notes": "<generelle råd for sonen>"
+}`;
+}
+
+export function buildDiagnosePrompt(today: string, city: string): string {
+  return `Du er en norsk planteekspert og plantedoktor. Se nøye på bildet og diagnostiser problemet med planten.
+
+Dato i dag: ${today}
+By: ${city}
+
+Analyser bildet og returner en diagnose. Vurder sykdommer, skadedyr, næringsmangel, overvannings- eller tørkeskader, og andre vanlige planteplager.
+
+Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal være:
+{
+  "plantGuess": "<norsk navn på planten du ser på bildet>",
+  "diagnosis": "<kort navn på problemet, f.eks. 'Bladminerflue', 'Gråskimmel', 'Kvelstoffmangel'>",
+  "cause": "<kort forklaring på årsaken til problemet>",
+  "treatment": ["<behandlingssteg 1>", "<behandlingssteg 2>", "<eventuelt flere>"],
+  "prevention": "<konkrete råd for å forebygge problemet fremover>",
+  "severity": "<én av: mild, moderat, alvorlig>"
 }`;
 }

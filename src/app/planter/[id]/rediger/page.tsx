@@ -1,14 +1,12 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Sparkles, Loader2, Camera, ImageIcon } from 'lucide-react';
 import { useToast } from '@/lib/hooks/useToast';
 import { Toast } from '@/components/ui/toast';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { StageSelector } from '@/components/plants/StageSelector';
 import { PotSelector } from '@/components/plants/PotSelector';
-import { LifecycleHistoryEditor } from '@/components/plants/LifecycleHistoryEditor';
 import { GeminiPlanDisplay } from '@/components/plants/GeminiPlanDisplay';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,7 +24,7 @@ import { useSettingsStore } from '@/lib/store/settingsStore';
 import { callGemini } from '@/lib/gemini/client';
 import { buildCarePlanPrompt } from '@/lib/gemini/prompts';
 import { parseGeminiJSON, GeminiCarePlanResponse } from '@/lib/gemini/types';
-import { GrowthStage, GeminiPlan, PlantLifecycleEvent } from '@/lib/types';
+import { PlantStatus, GeminiPlan } from '@/lib/types';
 import { formatNorwegianDate } from '@/lib/utils/dates';
 
 export default function RedigerPlantePage({
@@ -48,17 +46,18 @@ export default function RedigerPlantePage({
   const [commonName, setCommonName] = useState(plant?.commonName ?? '');
   const [latinName, setLatinName] = useState(plant?.latinName ?? '');
   const [plantType, setPlantType] = useState<'staude' | 'ettårig'>(plant?.type ?? 'ettårig');
-  const [stage, setStage] = useState<GrowthStage>(plant?.growthStage ?? 'frø');
+  const [status, setStatus] = useState<PlantStatus>(plant?.status ?? 'aktiv');
   const [locationId, setLocationId] = useState(plant?.locationId ?? '');
   const [zoneId, setZoneId] = useState(plant?.zoneId ?? '');
   const [potId, setPotId] = useState<string | undefined>(plant?.potId);
   const [photoUrl, setPhotoUrl] = useState<string | undefined>(plant?.photo);
   const [newPhotoFile, setNewPhotoFile] = useState<File | undefined>();
   const [notes, setNotes] = useState(plant?.notes ?? '');
-  const [lifecycleHistory, setLifecycleHistory] = useState<PlantLifecycleEvent[]>(plant?.lifecycleHistory ?? []);
   const [geminiPlan, setGeminiPlan] = useState<GeminiPlan | undefined>(plant?.geminiPlan);
   const [geminiLoading, setGeminiLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
   const { toast, showToast, dismissToast } = useToast();
 
   const isDirty =
@@ -66,13 +65,12 @@ export default function RedigerPlantePage({
     commonName.trim() !== (plant?.commonName ?? '') ||
     latinName.trim() !== (plant?.latinName ?? '') ||
     plantType !== plant?.type ||
-    stage !== plant?.growthStage ||
+    status !== plant?.status ||
     locationId !== plant?.locationId ||
     zoneId !== plant?.zoneId ||
     potId !== plant?.potId ||
     notes.trim() !== (plant?.notes ?? '') ||
     geminiPlan !== plant?.geminiPlan ||
-    JSON.stringify(lifecycleHistory) !== JSON.stringify(plant?.lifecycleHistory ?? []) ||
     !!newPhotoFile;
 
   if (!plant) {
@@ -100,7 +98,7 @@ export default function RedigerPlantePage({
         name: name.trim(),
         latinName: latinName || undefined,
         type: plantType,
-        stage,
+        status,
         today: formatNorwegianDate(today),
         locationDesc: location?.description ?? location?.name ?? '',
         zoneDesc: zone?.description ?? zone?.name ?? '',
@@ -109,7 +107,13 @@ export default function RedigerPlantePage({
         potSizeLiters: pot?.sizeLiters,
         city: settings.city,
         fertilizers,
-        lifecycleHistory,
+        lifecycleHistory: plant?.lifecycleHistory,
+        luxSummer: zone?.luxSummer,
+        luxWinter: zone?.luxWinter,
+        windowDirection: zone?.windowDirection,
+        distanceToWindowM: zone?.distanceToWindowM,
+        tempSummerAvg: location?.tempSummerAvg,
+        tempWinterAvg: location?.tempWinterAvg,
       });
 
       const text = await callGemini(prompt, settings.geminiModel);
@@ -117,7 +121,7 @@ export default function RedigerPlantePage({
 
       const plan: GeminiPlan = {
         generatedAt: new Date().toISOString(),
-        stage,
+        generatedAtStage: status,
         wateringIntervalDays: response.wateringIntervalDays,
         wateringNotes: response.wateringNotes,
         fertilizingIntervalDays: response.fertilizingIntervalDays,
@@ -125,6 +129,8 @@ export default function RedigerPlantePage({
         fertilizingDosageNote: response.fertilizingDosageNote,
         repottingDates: response.repottingDates,
         hyppingDates: response.hyppingDates,
+        pruningDates: response.pruningDates,
+        mistingIntervalDays: response.mistingIntervalDays,
         hardeningSchedule: response.hardeningSchedule,
         annualPlan: response.annualPlan,
         generalNotes: response.generalNotes,
@@ -141,6 +147,7 @@ export default function RedigerPlantePage({
   function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = '';
     setNewPhotoFile(file);
     setPhotoUrl(URL.createObjectURL(file));
   }
@@ -176,12 +183,12 @@ export default function RedigerPlantePage({
         commonName: commonName.trim() || undefined,
         latinName: latinName.trim() || undefined,
         type: plantType,
-        growthStage: stage,
+        status,
         locationId,
         zoneId,
         potId,
         photo: finalPhotoUrl,
-        lifecycleHistory,
+        lifecycleHistory: plant!.lifecycleHistory,
         geminiPlan,
         notes: notes.trim() || undefined,
       });
@@ -189,12 +196,11 @@ export default function RedigerPlantePage({
       const p = plant!;
       if (
         geminiPlan !== p.geminiPlan ||
-        stage !== p.growthStage ||
         locationId !== p.locationId ||
         zoneId !== p.zoneId
       ) {
         await deleteTasksForPlant(id);
-        await generateTasksForPlant({ ...p, geminiPlan, growthStage: stage, locationId, zoneId });
+        await generateTasksForPlant({ ...p, geminiPlan, status, locationId, zoneId });
       }
 
       router.push(`/planter/${id}`);
@@ -242,12 +248,6 @@ export default function RedigerPlantePage({
           />
         </div>
 
-        {/* Stage selector */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[#2D5016]">Vekststadium</label>
-          <StageSelector value={stage} onChange={setStage} />
-        </div>
-
         {/* Plant type */}
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-medium text-[#2D5016]">Plantetype</label>
@@ -267,6 +267,40 @@ export default function RedigerPlantePage({
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Status toggle for stauder */}
+        {plantType === 'staude' && (
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-[#2D5016]">Status</label>
+            <div className="flex gap-2">
+              {(['aktiv', 'dvale'] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStatus(s)}
+                  className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                    status === s
+                      ? 'bg-[#2D5016] text-white border-[#2D5016]'
+                      : 'bg-white text-[#2D5016] border-[#D4E0CC] hover:bg-[#F0F4EC]'
+                  }`}
+                >
+                  {s === 'aktiv' ? 'Aktiv' : 'I dvale'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Notes */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Notater (valgfritt)</label>
+          <Textarea
+            placeholder="Egne merknader om planten…"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className="min-h-20 resize-none"
+          />
         </div>
 
         {/* Location */}
@@ -332,7 +366,7 @@ export default function RedigerPlantePage({
         )}
 
         {/* Photo */}
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <label className="text-sm font-medium text-[#2D5016]">Bilde (valgfritt)</label>
           {photoUrl && (
             <img
@@ -341,30 +375,39 @@ export default function RedigerPlantePage({
               className="w-24 h-24 rounded-xl object-cover border border-[#D4E0CC]"
             />
           )}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg border border-[#D4E0CC] bg-[#F0F4EC] text-sm text-[#2D5016] font-medium hover:bg-[#E8F0E0] transition-colors"
+            >
+              <Camera size={15} />
+              Ta bilde
+            </button>
+            <button
+              type="button"
+              onClick={() => galleryInputRef.current?.click()}
+              className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg border border-[#D4E0CC] bg-white text-sm text-[#2D5016] hover:bg-[#F0F4EC] transition-colors"
+            >
+              <ImageIcon size={15} />
+              Galleri
+            </button>
+          </div>
           <input
+            ref={cameraInputRef}
             type="file"
             accept="image/*"
             capture="environment"
             onChange={handlePhotoChange}
-            className="text-sm text-[#8FA882] file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-[#F0F4EC] file:text-[#2D5016] hover:file:bg-[#D4E0CC]"
+            className="hidden"
           />
-        </div>
-
-        {/* Notes */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[#2D5016]">Notater (valgfritt)</label>
-          <Textarea
-            placeholder="Egne merknader om planten…"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="min-h-20 resize-none"
+          <input
+            ref={galleryInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handlePhotoChange}
+            className="hidden"
           />
-        </div>
-
-        {/* Lifecycle history */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[#2D5016]">Historikk</label>
-          <LifecycleHistoryEditor value={lifecycleHistory} onChange={setLifecycleHistory} />
         </div>
 
         {/* Gemini plan button */}

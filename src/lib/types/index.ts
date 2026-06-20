@@ -1,4 +1,4 @@
-export type GrowthStage = 'frø' | 'spire' | 'ungplante' | 'voksen' | 'blomstring' | 'frøsetting';
+export type PlantStatus = 'aktiv' | 'dvale';
 
 export type PlantLifecycleEventType =
   | 'sådd-inn'
@@ -15,6 +15,11 @@ export type PlantLifecycleEventType =
   | 'voksen'
   | 'blomstring'
   | 'frøsetting'
+  | 'dvale'
+  | 'vekststart'
+  | 'herding-start'
+  | 'høstet'
+  | 'ferdig'
   | 'annet';
 
 export const LIFECYCLE_EVENT_LABELS: Record<PlantLifecycleEventType, string> = {
@@ -32,6 +37,11 @@ export const LIFECYCLE_EVENT_LABELS: Record<PlantLifecycleEventType, string> = {
   voksen: 'Ble voksen plante',
   blomstring: 'Blomstring startet',
   frøsetting: 'Frøsetting',
+  dvale: 'Gikk i dvale',
+  vekststart: 'Vekststart / ut av dvale',
+  'herding-start': 'Herding startet',
+  høstet: 'Høstet',
+  ferdig: 'Sesong ferdig',
   annet: 'Annet',
 };
 
@@ -42,21 +52,12 @@ export interface PlantLifecycleEvent {
   notes?: string;
 }
 
-export const GROWTH_STAGES: { value: GrowthStage; label: string }[] = [
-  { value: 'frø', label: 'Frø' },
-  { value: 'spire', label: 'Spire' },
-  { value: 'ungplante', label: 'Ungplante' },
-  { value: 'voksen', label: 'Voksen plante' },
-  { value: 'blomstring', label: 'Blomstring' },
-  { value: 'frøsetting', label: 'Frøsetting' },
-];
-
 export type LightCondition = 'full-sol' | 'halvskygge' | 'skygge';
 export type FertilizerType = 'granulat' | 'flytende' | 'annet';
 export type Composition = 'organisk' | 'mineralsk' | 'hjemmelaget';
 export type ReleaseSpeed = 'rask' | 'langsom' | 'svært langsom';
 export type Role = 'hovednæring' | 'biostimulant' | 'jordforbedrer' | 'supplement' | 'kalsiumkilde';
-export type TaskType = 'vanning' | 'gjødsling' | 'ompotting' | 'herding' | 'stadiesjekk' | 'hypping';
+export type TaskType = 'vanning' | 'gjødsling' | 'ompotting' | 'hypping' | 'sprøyting' | 'beskjæring';
 
 export interface Zone {
   id: string;
@@ -66,6 +67,10 @@ export interface Zone {
   hasGrowLight: boolean;
   hasHeatMat: boolean;
   description?: string;
+  windowDirection?: 'N' | 'NØ' | 'Ø' | 'SØ' | 'S' | 'SV' | 'V' | 'NV';
+  distanceToWindowM?: number;
+  luxSummer?: number;
+  luxWinter?: number;
 }
 
 export interface Location {
@@ -74,6 +79,9 @@ export interface Location {
   description: string;
   isOutdoor: boolean;
   zones: Zone[];
+  netatmoModuleId?: string;
+  tempSummerAvg?: number;
+  tempWinterAvg?: number;
 }
 
 export interface Pot {
@@ -117,7 +125,7 @@ export interface SeasonalAdjustment {
 
 export interface GeminiPlan {
   generatedAt: string;
-  stage: GrowthStage;
+  generatedAtStage?: string;
   wateringIntervalDays: number;
   wateringNotes: string;
   fertilizingIntervalDays: number;
@@ -125,6 +133,8 @@ export interface GeminiPlan {
   fertilizingDosageNote: string;
   repottingDates?: string[];
   hyppingDates?: string[];
+  pruningDates?: string[];
+  mistingIntervalDays?: number;
   hardeningSchedule?: string;
   annualPlan?: AnnualPlanEntry[];
   generalNotes: string;
@@ -134,7 +144,7 @@ export interface GeminiPlan {
 export interface PhotoEntry {
   photo: string;
   date: string;
-  stage: GrowthStage;
+  stage?: string;
 }
 
 export interface Plant {
@@ -143,7 +153,7 @@ export interface Plant {
   commonName?: string;
   latinName?: string;
   type: 'staude' | 'ettårig';
-  growthStage: GrowthStage;
+  status: PlantStatus;
   locationId: string;
   zoneId: string;
   potId?: string;
@@ -152,6 +162,7 @@ export interface Plant {
   lifecycleHistory: PlantLifecycleEvent[];
   geminiPlan?: GeminiPlan;
   createdAt: string;
+  archivedAt?: string;
   notes?: string;
 }
 
@@ -176,4 +187,7 @@ export interface AppSettings {
   snoozeDefaultDays: number;
   geminiModel: string;
   geminiModels: GeminiModelEntry[];
+  netatmoDeviceId?: string;
+  netatmoAccessToken?: string;
+  netatmoRefreshToken?: string;
 }

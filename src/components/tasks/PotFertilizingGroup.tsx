@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Leaf, BellMinus, Sparkles, Loader2, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { CareTask, Plant, Fertilizer } from '@/lib/types';
 import { SnoozeDialog } from './SnoozeDialog';
-import { useLongPress } from '@/lib/hooks/useLongPress';
+import { CheckInDialog } from './CheckInDialog';
 import { useSettingsStore } from '@/lib/store/settingsStore';
 import { useTasksStore } from '@/lib/store/tasksStore';
 import { usePlantsStore } from '@/lib/store/plantsStore';
@@ -12,7 +12,6 @@ import { callGemini } from '@/lib/gemini/client';
 import { buildPotFertilizingPrompt } from '@/lib/gemini/prompts';
 import { parseGeminiJSON } from '@/lib/gemini/types';
 import { formatNorwegianDate } from '@/lib/utils/dates';
-import { stageLabel } from '@/lib/utils/stages';
 
 type TaskWithPlant = CareTask & {
   plant: Plant;
@@ -44,6 +43,7 @@ export function PotFertilizingGroup({
   onSnooze,
 }: PotFertilizingGroupProps) {
   const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const [checkInOpen, setCheckInOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState<PotAiResponse | null>(null);
@@ -70,15 +70,10 @@ export function PotFertilizingGroup({
     return task ? [task.id] : [];
   });
 
-  function completeAll() {
-    tasks.forEach((t) => onComplete(t.id));
-    otherPotTaskIds.forEach((id) => onComplete(id));
+  function completeAll(note?: string, fertilizerUsed?: string) {
+    tasks.forEach((t) => onComplete(t.id, note, fertilizerUsed));
+    otherPotTaskIds.forEach((id) => onComplete(id, note, fertilizerUsed));
   }
-
-  const completeAllPress = useLongPress({
-    onShortPress: completeAll,
-    onLongPress: completeAll,
-  });
 
   async function handleAiAdvice() {
     if (aiResult) {
@@ -122,13 +117,13 @@ export function PotFertilizingGroup({
         today: formatNorwegianDate(new Date()),
         plants: tasks.map((t) => ({
           name: t.plant.commonName ?? t.plant.name,
-          stage: stageLabel(t.plant.growthStage),
+          stage: t.plant.status === 'dvale' ? 'I dvale / vinterhvile' : 'Aktiv / i vekst',
           fertilizingRecommendedType: t.plant.geminiPlan?.fertilizingRecommendedType,
           fertilizingDosageNote: t.plant.geminiPlan?.fertilizingDosageNote,
         })),
         otherPlantsInPot: otherPotPlants.map((p) => ({
           name: p.commonName ?? p.name,
-          stage: stageLabel(p.growthStage),
+          stage: p.status === 'dvale' ? 'I dvale / vinterhvile' : 'Aktiv / i vekst',
           fertilizingRecommendedType: p.geminiPlan?.fertilizingRecommendedType,
         })),
         recentLog,
@@ -182,9 +177,11 @@ export function PotFertilizingGroup({
                   <p className="text-sm text-[#2D5016] truncate">
                     {task.plant.commonName ?? task.plant.name}
                   </p>
-                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-green-100 text-green-700 font-medium shrink-0">
-                    {stageLabel(task.plant.growthStage)}
-                  </span>
+                  {task.plant.status === 'dvale' && (
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium shrink-0">
+                      I dvale
+                    </span>
+                  )}
                 </div>
                 {task.plant.geminiPlan?.fertilizingRecommendedType && (
                   <p className="text-xs text-[#8FA882] mt-0.5">
@@ -257,7 +254,7 @@ export function PotFertilizingGroup({
               )}
             </button>
             <button
-              {...completeAllPress}
+              onClick={() => setCheckInOpen(true)}
               className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-[#2D5016] text-white hover:bg-[#2D5016]/80 active:scale-95 transition-all select-none"
             >
               <Check size={12} />
@@ -266,6 +263,14 @@ export function PotFertilizingGroup({
           </div>
         </div>
       </div>
+
+      <CheckInDialog
+        open={checkInOpen}
+        onClose={() => setCheckInOpen(false)}
+        taskType="gjødsling"
+        fertilizers={fertilizers}
+        onConfirm={(note, fertilizerUsed) => completeAll(note, fertilizerUsed)}
+      />
 
       <SnoozeDialog
         open={snoozeOpen}

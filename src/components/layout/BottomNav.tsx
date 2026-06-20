@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Leaf, History, Settings } from 'lucide-react';
+import { Home, Leaf, History, Settings, Stethoscope } from 'lucide-react';
 
 const tabs = [
   { href: '/', label: 'Hjem', icon: Home },
   { href: '/planter', label: 'Planter', icon: Leaf },
+  { href: '/diagnose', label: 'Diagnose', icon: Stethoscope },
   { href: '/logg', label: 'Logg', icon: History },
   { href: '/innstillinger', label: 'Innstillinger', icon: Settings },
 ];

@@ -19,6 +19,9 @@ function computeNextDueDate(plant: Plant, type: TaskType, fromDate: Date): strin
     const interval = seasonal?.fertilizingIntervalDays ?? plan.fertilizingIntervalDays;
     return toISODate(addDays(fromDate, interval));
   }
+  if (type === 'sprøyting' && plan.mistingIntervalDays) {
+    return toISODate(addDays(fromDate, plan.mistingIntervalDays));
+  }
   return toISODate(addDays(fromDate, 7));
 }
 
@@ -227,6 +230,22 @@ export const useTasksStore = create<TasksState>()((set, get) => ({
             newTasks.push({ plantId: plant.id, type: 'hypping', dueDate: dateStr });
           }
         }
+      }
+
+      if (plant.geminiPlan.pruningDates) {
+        for (const dateStr of plant.geminiPlan.pruningDates) {
+          if (dateStr >= today) {
+            newTasks.push({ plantId: plant.id, type: 'beskjæring', dueDate: dateStr });
+          }
+        }
+      }
+
+      if (plant.geminiPlan.mistingIntervalDays) {
+        newTasks.push({
+          plantId: plant.id,
+          type: 'sprøyting',
+          dueDate: toISODate(addDays(new Date(), plant.geminiPlan.mistingIntervalDays)),
+        });
       }
     } else {
       newTasks.push({ plantId: plant.id, type: 'vanning', dueDate: today });

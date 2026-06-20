@@ -13,9 +13,9 @@ const TASK_TYPE_LABELS: Record<TaskType, string> = {
   vanning: 'Vanning',
   gjødsling: 'Gjødsling',
   ompotting: 'Ompotting',
-  herding: 'Herding',
-  stadiesjekk: 'Stadiesjekk',
   hypping: 'Hypping',
+  sprøyting: 'Sprøyting',
+  beskjæring: 'Beskjæring',
 };
 
 type FilterType = 'alle' | 'vanning' | 'gjødsling' | 'annet';

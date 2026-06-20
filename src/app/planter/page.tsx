@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Plus, Leaf, Sparkles } from 'lucide-react';
+import { Plus, Leaf, Sparkles, Archive } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input } from '@/components/ui/input';
 import {
@@ -15,16 +15,18 @@ import {
 } from '@/components/ui/select';
 import { usePlantsStore } from '@/lib/store/plantsStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
-import { stageLabel } from '@/lib/utils/stages';
 
 export default function PlanterPage() {
   const plants = usePlantsStore((s) => s.plants);
   const { locations, pots } = useSettingsStore();
   const [search, setSearch] = useState('');
   const [filterLocationId, setFilterLocationId] = useState('alle');
-  const [sortBy, setSortBy] = useState<'navn' | 'lokasjon' | 'nyest' | 'stadium'>('lokasjon');
+  const [sortBy, setSortBy] = useState<'navn' | 'lokasjon' | 'nyest'>('lokasjon');
 
-  const filtered = plants
+  const activePlants = plants.filter((p) => !p.archivedAt);
+  const archivedCount = plants.length - activePlants.length;
+
+  const filtered = activePlants
     .filter((p) => {
       const matchesSearch =
         !search.trim() ||
@@ -46,10 +48,6 @@ export default function PlanterPage() {
       }
       if (sortBy === 'nyest') {
         return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
-      }
-      if (sortBy === 'stadium') {
-        const order = ['frø', 'spire', 'ungplante', 'voksen', 'blomstring', 'frøsetting'];
-        return order.indexOf(a.growthStage) - order.indexOf(b.growthStage);
       }
       // lokasjon: location → zone → pot → name
       const locA = locations.find((l) => l.id === a.locationId);
@@ -109,7 +107,7 @@ export default function PlanterPage() {
           <Select
             value={sortBy}
             onValueChange={(v) => setSortBy(v as typeof sortBy)}
-            items={{ lokasjon: 'Lokasjon', navn: 'Navn A–Å', stadium: 'Stadium', nyest: 'Nyest først' }}
+            items={{ lokasjon: 'Lokasjon', navn: 'Navn A–Å', nyest: 'Nyest først' }}
           >
             <SelectTrigger className="w-36 h-9">
               <SelectValue />
@@ -117,7 +115,6 @@ export default function PlanterPage() {
             <SelectContent>
               <SelectItem value="lokasjon">Lokasjon</SelectItem>
               <SelectItem value="navn">Navn A–Å</SelectItem>
-              <SelectItem value="stadium">Stadium</SelectItem>
               <SelectItem value="nyest">Nyest først</SelectItem>
             </SelectContent>
           </Select>
@@ -128,7 +125,7 @@ export default function PlanterPage() {
           <div className="flex flex-col items-center justify-center py-16 gap-3">
             <Leaf size={40} className="text-[#7BAE4F]" />
             <p className="text-[#8FA882] text-center">
-              {plants.length === 0
+              {activePlants.length === 0
                 ? 'Ingen planter ennå. Legg til din første plante!'
                 : 'Ingen planter matcher søket.'}
             </p>
@@ -169,9 +166,11 @@ export default function PlanterPage() {
                       </p>
                     )}
                     <div className="flex flex-wrap gap-1 mt-1">
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">
-                        {stageLabel(plant.growthStage)}
-                      </span>
+                      {plant.status === 'dvale' && (
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
+                          I dvale
+                        </span>
+                      )}
                       <span className="text-xs px-2 py-0.5 rounded-full bg-[#F0F4EC] text-[#8FA882] font-medium border border-[#D4E0CC]">
                         {plant.type.charAt(0).toUpperCase() + plant.type.slice(1)}
                       </span>
@@ -189,6 +188,19 @@ export default function PlanterPage() {
           </div>
         )}
       </div>
+
+      {/* Archive link */}
+      {archivedCount > 0 && (
+        <div className="px-4 pb-6 max-w-lg mx-auto">
+          <Link
+            href="/planter/arkiv"
+            className="flex items-center gap-2 text-sm text-[#8FA882] hover:text-[#2D5016] transition-colors"
+          >
+            <Archive size={14} />
+            {archivedCount} arkivert{archivedCount !== 1 ? 'e' : ''} plante{archivedCount !== 1 ? 'r' : ''} →
+          </Link>
+        </div>
+      )}
 
       {/* FAB */}
       <Link

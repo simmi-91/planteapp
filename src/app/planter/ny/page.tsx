@@ -6,7 +6,6 @@ import { Sparkles, Loader2, Camera } from 'lucide-react';
 import { useToast } from '@/lib/hooks/useToast';
 import { Toast } from '@/components/ui/toast';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { StageSelector } from '@/components/plants/StageSelector';
 import { PotSelector } from '@/components/plants/PotSelector';
 import { LifecycleHistoryEditor } from '@/components/plants/LifecycleHistoryEditor';
 import { GeminiPlanDisplay } from '@/components/plants/GeminiPlanDisplay';
@@ -30,7 +29,7 @@ import {
   buildPlantIdentifyPrompt,
 } from '@/lib/gemini/prompts';
 import { parseGeminiJSON, GeminiCarePlanResponse, GeminiPlantInfoResponse, GeminiIdentifyResponse } from '@/lib/gemini/types';
-import { GrowthStage, GeminiPlan, PlantLifecycleEvent } from '@/lib/types';
+import { GeminiPlan, PlantLifecycleEvent } from '@/lib/types';
 import { formatNorwegianDate } from '@/lib/utils/dates';
 
 export default function NyPlantePage() {
@@ -43,7 +42,6 @@ export default function NyPlantePage() {
   const [commonName, setCommonName] = useState('');
   const [latinName, setLatinName] = useState('');
   const [plantType, setPlantType] = useState<'staude' | 'ettårig'>('ettårig');
-  const [stage, setStage] = useState<GrowthStage>('frø');
   const [locationId, setLocationId] = useState('');
   const [zoneId, setZoneId] = useState('');
   const [potId, setPotId] = useState<string | undefined>();
@@ -53,11 +51,11 @@ export default function NyPlantePage() {
   const [lifecycleHistory, setLifecycleHistory] = useState<PlantLifecycleEvent[]>([]);
   const [geminiPlan, setGeminiPlan] = useState<GeminiPlan | undefined>();
   const [geminiLoading, setGeminiLoading] = useState(false);
-  const [geminiSuggestedStage, setGeminiSuggestedStage] = useState<GrowthStage | undefined>();
   const [quickInfoLoading, setQuickInfoLoading] = useState(false);
   const [identifyLoading, setIdentifyLoading] = useState(false);
   const lastFetchedName = useRef('');
-  const photoInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const { toast, showToast, dismissToast } = useToast();
 
@@ -77,10 +75,6 @@ export default function NyPlantePage() {
       const info = parseGeminiJSON<GeminiPlantInfoResponse>(text);
       if (info.latinName) setLatinName(info.latinName);
       if (info.type) setPlantType(info.type);
-      if (info.suggestedStage) {
-        setGeminiSuggestedStage(info.suggestedStage);
-        setStage(info.suggestedStage);
-      }
       if (!commonName && name.trim()) setCommonName(name.trim().charAt(0).toUpperCase() + name.trim().slice(1));
     } catch (e) {
       console.error('Quick info feil:', e);
@@ -106,7 +100,7 @@ export default function NyPlantePage() {
         name: name.trim(),
         latinName: latinName || undefined,
         type: plantType,
-        stage,
+        status: 'aktiv',
         today: formatNorwegianDate(today),
         locationDesc: location?.description ?? location?.name ?? '',
         zoneDesc: zone?.description ?? zone?.name ?? '',
@@ -116,6 +110,12 @@ export default function NyPlantePage() {
         city: settings.city,
         fertilizers,
         lifecycleHistory,
+        luxSummer: zone?.luxSummer,
+        luxWinter: zone?.luxWinter,
+        windowDirection: zone?.windowDirection,
+        distanceToWindowM: zone?.distanceToWindowM,
+        tempSummerAvg: location?.tempSummerAvg,
+        tempWinterAvg: location?.tempWinterAvg,
       });
 
       const text = await callGemini(prompt, settings.geminiModel);
@@ -123,7 +123,7 @@ export default function NyPlantePage() {
 
       const plan: GeminiPlan = {
         generatedAt: new Date().toISOString(),
-        stage,
+        generatedAtStage: 'aktiv',
         wateringIntervalDays: response.wateringIntervalDays,
         wateringNotes: response.wateringNotes,
         fertilizingIntervalDays: response.fertilizingIntervalDays,
@@ -131,6 +131,8 @@ export default function NyPlantePage() {
         fertilizingDosageNote: response.fertilizingDosageNote,
         repottingDates: response.repottingDates,
         hyppingDates: response.hyppingDates,
+        pruningDates: response.pruningDates,
+        mistingIntervalDays: response.mistingIntervalDays,
         hardeningSchedule: response.hardeningSchedule,
         annualPlan: response.annualPlan,
         generalNotes: response.generalNotes,
@@ -147,6 +149,7 @@ export default function NyPlantePage() {
   async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = '';
     setPhotoFile(file);
     setPhotoPreview(URL.createObjectURL(file));
 
@@ -164,10 +167,6 @@ export default function NyPlantePage() {
       }
       if (info.latinName) setLatinName(info.latinName);
       if (info.type) setPlantType(info.type);
-      if (info.suggestedStage) {
-        setGeminiSuggestedStage(info.suggestedStage);
-        setStage(info.suggestedStage);
-      }
       if (info.notes && !notes.trim()) setNotes(info.notes);
       if (!commonName && info.name) setCommonName(info.name.charAt(0).toUpperCase() + info.name.slice(1));
     } catch (e) {
@@ -193,7 +192,7 @@ export default function NyPlantePage() {
         commonName: commonName.trim() || undefined,
         latinName: latinName.trim() || undefined,
         type: plantType,
-        growthStage: stage,
+        status: 'aktiv',
         locationId,
         zoneId,
         potId,
@@ -233,7 +232,7 @@ export default function NyPlantePage() {
         <div className="flex flex-col items-center gap-2">
           <button
             type="button"
-            onClick={() => photoInputRef.current?.click()}
+            onClick={() => cameraInputRef.current?.click()}
             className="relative w-32 h-32 rounded-2xl overflow-hidden border-2 border-dashed border-[#D4E0CC] bg-[#F0F4EC] flex flex-col items-center justify-center gap-1 hover:bg-[#E8F0E0] transition-colors active:scale-95 select-none"
           >
             {photoPreview ? (
@@ -241,7 +240,7 @@ export default function NyPlantePage() {
             ) : (
               <>
                 <Camera size={28} className="text-[#7BAE4F]" />
-                <span className="text-xs text-[#8FA882] text-center px-2">Bilde av plante eller frøpose</span>
+                <span className="text-xs text-[#8FA882] text-center px-2">Ta bilde av plante eller frøpose</span>
               </>
             )}
             {identifyLoading && (
@@ -250,20 +249,28 @@ export default function NyPlantePage() {
               </div>
             )}
           </button>
-          {photoPreview && !identifyLoading && (
+          {!identifyLoading && (
             <button
               type="button"
-              onClick={() => photoInputRef.current?.click()}
+              onClick={() => galleryInputRef.current?.click()}
               className="text-xs text-[#7BAE4F] underline"
             >
-              Bytt bilde
+              {photoPreview ? 'Bytt bilde fra galleri' : 'Velg fra galleri'}
             </button>
           )}
           {identifyLoading && (
             <p className="text-xs text-[#7BAE4F]">Identifiserer med Gemini…</p>
           )}
           <input
-            ref={photoInputRef}
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handlePhotoChange}
+            className="hidden"
+          />
+          <input
+            ref={galleryInputRef}
             type="file"
             accept="image/*"
             onChange={handlePhotoChange}
@@ -309,16 +316,6 @@ export default function NyPlantePage() {
             value={latinName}
             onChange={(e) => setLatinName(e.target.value)}
             className="h-10"
-          />
-        </div>
-
-        {/* Stage selector */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[#2D5016]">Vekststadium</label>
-          <StageSelector
-            value={stage}
-            onChange={setStage}
-            geminiSuggested={geminiSuggestedStage}
           />
         </div>
 

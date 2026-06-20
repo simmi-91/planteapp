@@ -1,5 +1,3 @@
-import { GrowthStage } from '@/lib/types';
-
 export interface GeminiCarePlanResponse {
   wateringIntervalDays: number;
   wateringNotes: string;
@@ -8,6 +6,8 @@ export interface GeminiCarePlanResponse {
   fertilizingDosageNote: string;
   repottingDates?: string[];
   hyppingDates?: string[];
+  pruningDates?: string[];
+  mistingIntervalDays?: number;
   hardeningSchedule?: string;
   annualPlan?: { month: number; action: string; notes?: string }[];
   generalNotes: string;
@@ -21,13 +21,34 @@ export interface GeminiCarePlanResponse {
 export interface GeminiPlantInfoResponse {
   latinName?: string;
   type: 'staude' | 'ettårig';
-  suggestedStage: GrowthStage;
+  suggestedStage?: string;
   notes?: string;
 }
 
 export interface GeminiIdentifyResponse extends GeminiPlantInfoResponse {
   name: string;
   suggestedPlacement?: string;
+}
+
+export interface GeminiDiagnoseResponse {
+  plantGuess: string;
+  diagnosis: string;
+  cause: string;
+  treatment: string[];
+  prevention: string;
+  severity: 'mild' | 'moderat' | 'alvorlig';
+}
+
+export interface PlantRecommendation {
+  name: string;
+  latinName?: string;
+  type: 'staude' | 'ettårig';
+  why: string;
+}
+
+export interface ZoneRecommendationsResponse {
+  recommendations: PlantRecommendation[];
+  notes?: string;
 }
 
 export function parseGeminiJSON<T>(text: string): T {

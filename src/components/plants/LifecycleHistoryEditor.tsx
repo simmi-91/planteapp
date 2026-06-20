@@ -22,7 +22,8 @@ const EVENT_TYPE_ORDER: PlantLifecycleEventType[] = [
   'sådd-inn', 'sådd-ute', 'kjøpt', 'stikling', 'deling', 'avlegger',
   'plantet-ut', 'priklet', 'ompottet',
   'spire', 'ungplante', 'voksen', 'blomstring', 'frøsetting',
-  'annet',
+  'dvale', 'vekststart',
+  'høstet', 'annet',
 ];
 
 interface LifecycleHistoryEditorProps {
