@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Plus, Leaf, Sparkles, Archive } from 'lucide-react';
+import { Plus, Leaf, Sparkles, Archive, List, LayoutGrid, AlignJustify } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input } from '@/components/ui/input';
 import {
@@ -16,12 +16,27 @@ import {
 import { usePlantsStore } from '@/lib/store/plantsStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
 
+type ViewMode = 'liste' | 'tiles' | 'mini';
+
+const VIEW_KEY = 'plant-list-view';
+
 export default function PlanterPage() {
   const plants = usePlantsStore((s) => s.plants);
   const { locations, pots } = useSettingsStore();
   const [search, setSearch] = useState('');
   const [filterLocationId, setFilterLocationId] = useState('alle');
   const [sortBy, setSortBy] = useState<'navn' | 'lokasjon' | 'nyest'>('lokasjon');
+  const [view, setView] = useState<ViewMode>('liste');
+
+  useEffect(() => {
+    const saved = localStorage.getItem(VIEW_KEY) as ViewMode | null;
+    if (saved && ['liste', 'tiles', 'mini'].includes(saved)) setView(saved);
+  }, []);
+
+  function changeView(v: ViewMode) {
+    setView(v);
+    localStorage.setItem(VIEW_KEY, v);
+  }
 
   const activePlants = plants.filter((p) => !p.archivedAt);
   const archivedCount = plants.length - activePlants.length;
@@ -49,7 +64,6 @@ export default function PlanterPage() {
       if (sortBy === 'nyest') {
         return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
       }
-      // lokasjon: location → zone → pot → name
       const locA = locations.find((l) => l.id === a.locationId);
       const locB = locations.find((l) => l.id === b.locationId);
       const zoneA = locA?.zones.find((z) => z.id === a.zoneId);
@@ -64,6 +78,8 @@ export default function PlanterPage() {
       );
     });
 
+  const typeLabel = (type: string) => type.charAt(0).toUpperCase() + type.slice(1);
+
   return (
     <>
       <PageHeader title="Planter" />
@@ -77,7 +93,7 @@ export default function PlanterPage() {
           className="h-10"
         />
 
-        {/* Location filter + sort */}
+        {/* Filters + view toggle */}
         <div className="flex gap-2">
           <Select
             value={filterLocationId}
@@ -109,7 +125,7 @@ export default function PlanterPage() {
             onValueChange={(v) => setSortBy(v as typeof sortBy)}
             items={{ lokasjon: 'Lokasjon', navn: 'Navn A–Å', nyest: 'Nyest først' }}
           >
-            <SelectTrigger className="w-36 h-9">
+            <SelectTrigger className="w-32 h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -118,6 +134,28 @@ export default function PlanterPage() {
               <SelectItem value="nyest">Nyest først</SelectItem>
             </SelectContent>
           </Select>
+
+          {/* View toggle */}
+          <div className="flex items-center rounded-lg border border-[#D4E0CC] overflow-hidden h-9">
+            {([
+              { key: 'liste', Icon: List },
+              { key: 'tiles', Icon: LayoutGrid },
+              { key: 'mini', Icon: AlignJustify },
+            ] as { key: ViewMode; Icon: React.ElementType }[]).map(({ key, Icon }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => changeView(key)}
+                className={`flex items-center justify-center w-9 h-full transition-colors ${
+                  view === key
+                    ? 'bg-[#2D5016] text-white'
+                    : 'text-[#8FA882] hover:bg-[#F0F4EC]'
+                }`}
+              >
+                <Icon size={15} />
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Plant list */}
@@ -130,7 +168,8 @@ export default function PlanterPage() {
                 : 'Ingen planter matcher søket.'}
             </p>
           </div>
-        ) : (
+        ) : view === 'liste' ? (
+          /* ── Stor liste ── */
           <div className="flex flex-col gap-2">
             {filtered.map((plant) => {
               const location = locations.find((l) => l.id === plant.locationId);
@@ -142,26 +181,20 @@ export default function PlanterPage() {
                   href={`/planter/${plant.id}`}
                   className="flex items-center gap-3 bg-white rounded-xl border border-[#D4E0CC] px-3 py-3 hover:bg-[#F0F4EC] transition-colors"
                 >
-                  {/* Photo */}
                   <div className="flex-shrink-0 w-16 h-16 rounded-full overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
                     {plant.photo ? (
-                      <img
-                        src={plant.photo}
-                        alt={plant.name}
-                        className="w-full h-full object-cover"
-                      />
+                      <img src={plant.photo} alt={plant.name} className="w-full h-full object-cover" />
                     ) : (
                       <Leaf size={26} className="text-[#7BAE4F]" />
                     )}
                   </div>
-
-                  {/* Info */}
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-[#2D5016] truncate">
                       {plant.commonName ?? plant.name}
+                      <span className="font-normal text-[#8FA882] ml-1.5">· {typeLabel(plant.type)}</span>
                     </p>
                     {location && zone && (
-                      <p className="text-xs text-[#8FA882] truncate">
+                      <p className="text-xs text-[#8FA882] truncate mt-0.5">
                         {location.name} · {zone.name}{pot ? ` · ${pot.name}` : ''}
                       </p>
                     )}
@@ -171,17 +204,101 @@ export default function PlanterPage() {
                           I dvale
                         </span>
                       )}
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-[#F0F4EC] text-[#8FA882] font-medium border border-[#D4E0CC]">
-                        {plant.type.charAt(0).toUpperCase() + plant.type.slice(1)}
-                      </span>
                       {!plant.geminiPlan && (
                         <span className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-500 border border-amber-200 font-medium">
-                          <Sparkles size={10} />
-                          Mangler pleieplan
+                          <Sparkles size={10} /> Mangler pleieplan
                         </span>
                       )}
                     </div>
                   </div>
+                </Link>
+              );
+            })}
+          </div>
+        ) : view === 'tiles' ? (
+          /* ── Tiles ── */
+          <div className="grid grid-cols-2 gap-2">
+            {filtered.map((plant) => {
+              const location = locations.find((l) => l.id === plant.locationId);
+              const zone = location?.zones.find((z) => z.id === plant.zoneId);
+              return (
+                <Link
+                  key={plant.id}
+                  href={`/planter/${plant.id}`}
+                  className="flex flex-col bg-white rounded-xl border border-[#D4E0CC] overflow-hidden hover:bg-[#F0F4EC] transition-colors"
+                >
+                  <div className="w-full aspect-square bg-[#F0F4EC] flex items-center justify-center overflow-hidden">
+                    {plant.photo ? (
+                      <img src={plant.photo} alt={plant.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <Leaf size={32} className="text-[#7BAE4F]" />
+                    )}
+                  </div>
+                  <div className="px-2.5 py-2">
+                    <p className="font-semibold text-sm text-[#2D5016] truncate">
+                      {plant.commonName ?? plant.name}
+                    </p>
+                    <p className="text-xs text-[#8FA882] truncate">
+                      {typeLabel(plant.type)}{location ? ` · ${location.name}` : ''}
+                    </p>
+                    {(plant.status === 'dvale' || !plant.geminiPlan) && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {plant.status === 'dvale' && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
+                            Dvale
+                          </span>
+                        )}
+                        {!plant.geminiPlan && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-500 border border-amber-200 font-medium">
+                            Ingen plan
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          /* ── Mini liste ── */
+          <div className="bg-white rounded-xl border border-[#D4E0CC] overflow-hidden">
+            {filtered.map((plant, i) => {
+              const location = locations.find((l) => l.id === plant.locationId);
+              const zone = location?.zones.find((z) => z.id === plant.zoneId);
+              const pot = plant.potId ? pots.find((p) => p.id === plant.potId) : undefined;
+              return (
+                <Link
+                  key={plant.id}
+                  href={`/planter/${plant.id}`}
+                  className={`flex items-center gap-2.5 px-3 py-2 hover:bg-[#F0F4EC] transition-colors ${
+                    i < filtered.length - 1 ? 'border-b border-[#D4E0CC]' : ''
+                  }`}
+                >
+                  <div className="flex-shrink-0 w-8 h-8 rounded-lg overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
+                    {plant.photo ? (
+                      <img src={plant.photo} alt={plant.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <Leaf size={14} className="text-[#7BAE4F]" />
+                    )}
+                  </div>
+                  <p className="flex-1 min-w-0 text-sm font-medium text-[#2D5016] truncate">
+                    {plant.commonName ?? plant.name}
+                  </p>
+                  <span className="text-xs text-[#8FA882] shrink-0">{typeLabel(plant.type)}</span>
+                  {location && (
+                    <span className="text-xs text-[#8FA882] shrink-0 hidden xs:inline truncate max-w-24">
+                      {location.name}{zone ? ` · ${zone.name}` : ''}{pot ? ` · ${pot.name}` : ''}
+                    </span>
+                  )}
+                  {plant.status === 'dvale' && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium shrink-0">
+                      Dvale
+                    </span>
+                  )}
+                  {!plant.geminiPlan && (
+                    <Sparkles size={12} className="text-amber-400 shrink-0" />
+                  )}
                 </Link>
               );
             })}
