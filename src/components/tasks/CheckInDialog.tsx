@@ -9,6 +9,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
@@ -18,6 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { TaskType, Fertilizer } from '@/lib/types';
+import { toISODate } from '@/lib/utils/dates';
 
 const TASK_LABELS: Record<TaskType, string> = {
   vanning: 'vanning',
@@ -33,7 +35,7 @@ interface CheckInDialogProps {
   onClose: () => void;
   taskType: TaskType;
   fertilizers?: Fertilizer[];
-  onConfirm: (note?: string, fertilizerUsed?: string) => void;
+  onConfirm: (note?: string, fertilizerUsed?: string, date?: string) => void;
 }
 
 export function CheckInDialog({
@@ -45,17 +47,21 @@ export function CheckInDialog({
 }: CheckInDialogProps) {
   const [note, setNote] = useState('');
   const [fertilizerUsed, setFertilizerUsed] = useState('');
+  const [date, setDate] = useState(() => toISODate(new Date()));
 
   function handleConfirm() {
-    onConfirm(note.trim() || undefined, fertilizerUsed || undefined);
+    const todayISO = toISODate(new Date());
+    onConfirm(note.trim() || undefined, fertilizerUsed || undefined, date !== todayISO ? date : undefined);
     setNote('');
     setFertilizerUsed('');
+    setDate(toISODate(new Date()));
     onClose();
   }
 
   function handleClose() {
     setNote('');
     setFertilizerUsed('');
+    setDate(toISODate(new Date()));
     onClose();
   }
 
@@ -67,6 +73,16 @@ export function CheckInDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-3 py-1">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm text-[#2D5016] font-medium">Dato</label>
+            <Input
+              type="date"
+              value={date}
+              max={toISODate(new Date())}
+              onChange={(e) => setDate(e.target.value)}
+              className="h-9"
+            />
+          </div>
           <Textarea
             placeholder="Legg til et notat (valgfritt)…"
             value={note}

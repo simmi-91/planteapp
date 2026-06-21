@@ -3,7 +3,7 @@
 import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Leaf, Pencil, Trash2, Archive, Plus } from 'lucide-react';
+import { Leaf, Pencil, Trash2, Archive, Plus, Undo2 } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -57,7 +57,7 @@ export default function PlanteDetaljPage({
   const router = useRouter();
 
   const { plants, updatePlant, updatePlantStatus, deletePlant, archivePlant } = usePlantsStore();
-  const { tasks, deleteTasksForPlant, completeTask, setTasks } = useTasksStore();
+  const { tasks, deleteTasksForPlant, completeTask, uncompleteTask, setTasks } = useTasksStore();
   const { locations, fertilizers } = useSettingsStore();
 
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -103,21 +103,22 @@ export default function PlanteDetaljPage({
     router.push('/planter');
   }
 
-  async function handleDoNow(note?: string, fertilizerUsed?: string) {
+  async function handleDoNow(note?: string, fertilizerUsed?: string, date?: string) {
     const existing = tasks.find(
       (t) => t.plantId === plant!.id && t.type === doNowType && !t.completedAt
     );
     if (existing) {
-      await completeTask(existing.id, plant!, note, fertilizerUsed);
+      await completeTask(existing.id, plant!, note, fertilizerUsed, date);
     } else {
+      const dueDate = date ?? toISODate(new Date());
       const res = await fetch('/api/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plantId: plant!.id, type: doNowType, dueDate: toISODate(new Date()) }),
+        body: JSON.stringify({ plantId: plant!.id, type: doNowType, dueDate }),
       });
       const newTask: CareTask = await res.json();
       setTasks([...tasks, newTask]);
-      await completeTask(newTask.id, plant!, note, fertilizerUsed);
+      await completeTask(newTask.id, plant!, note, fertilizerUsed, date);
     }
   }
 
@@ -246,34 +247,6 @@ export default function PlanteDetaljPage({
             </div>
           )}
 
-          {/* Gjør nå */}
-          <div className="bg-white border border-[#D4E0CC] rounded-xl p-3 flex flex-col gap-2">
-            <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">Gjør nå</p>
-            <div className="flex gap-2">
-              <Select
-                value={doNowType}
-                onValueChange={(v) => setDoNowType(v as TaskType)}
-              >
-                <SelectTrigger className="flex-1 h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(TASK_LABELS) as TaskType[]).map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {TASK_LABELS[type]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-9 px-4"
-                onClick={() => setDoNowOpen(true)}
-              >
-                Gjør nå
-              </Button>
-            </div>
-          </div>
-
           {/* Notes */}
           {plant.notes && (
             <div>
@@ -324,14 +297,14 @@ export default function PlanteDetaljPage({
                 {[...plant.lifecycleHistory]
                   .sort((a, b) => a.date.localeCompare(b.date))
                   .map((event, i) => (
-                    <li key={i} className="flex items-start gap-3">
+                    <li key={i} className="flex items-start gap-3 group">
                       <div className="flex flex-col items-center shrink-0 mt-1">
                         <div className="w-2 h-2 rounded-full bg-[#7BAE4F]" />
                         {i < plant.lifecycleHistory.length - 1 && (
                           <div className="w-px flex-1 bg-[#D4E0CC] mt-1 min-h-4" />
                         )}
                       </div>
-                      <div className="flex flex-col gap-0.5 pb-2">
+                      <div className="flex-1 flex flex-col gap-0.5 pb-2">
                         <span className="text-sm font-medium text-[#2D5016]">
                           {LIFECYCLE_EVENT_LABELS[event.type]}
                         </span>
@@ -342,12 +315,52 @@ export default function PlanteDetaljPage({
                           <span className="text-xs text-[#5A7A40] italic">{event.notes}</span>
                         )}
                       </div>
+                      <button
+                        onClick={() => {
+                          const updated = plant.lifecycleHistory.filter(
+                            (e) => !(e.date === event.date && e.type === event.type && e.notes === event.notes)
+                          );
+                          updatePlant(plant.id, { lifecycleHistory: updated });
+                        }}
+                        className="shrink-0 p-1 text-[#D4E0CC] hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                        aria-label="Slett hendelse"
+                      >
+                        <Trash2 size={13} />
+                      </button>
                     </li>
                   ))}
               </ul>
             ) : (
               <p className="text-sm text-[#8FA882]">Ingen hendelser logget ennå.</p>
             )}
+          </div>
+
+          {/* Gjør nå */}
+          <div className="bg-white border border-[#D4E0CC] rounded-xl p-3 flex flex-col gap-2">
+            <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">Gjør nå</p>
+            <div className="flex gap-2">
+              <Select
+                value={doNowType}
+                onValueChange={(v) => setDoNowType(v as TaskType)}
+              >
+                <SelectTrigger className="flex-1 h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(TASK_LABELS) as TaskType[]).map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {TASK_LABELS[type]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-9 px-4"
+                onClick={() => setDoNowOpen(true)}
+              >
+                Gjør nå
+              </Button>
+            </div>
           </div>
 
           {/* Logg */}
@@ -366,6 +379,7 @@ export default function PlanteDetaljPage({
                         <th className="text-left px-3 py-2 text-xs font-medium text-[#8FA882]">Dato</th>
                         <th className="text-left px-3 py-2 text-xs font-medium text-[#8FA882]">Gjøremål</th>
                         <th className="text-left px-3 py-2 text-xs font-medium text-[#8FA882]">Info</th>
+                        <th className="w-8" />
                       </tr>
                     </thead>
                     <tbody>
@@ -378,7 +392,7 @@ export default function PlanteDetaljPage({
                         });
                         const info = [fertName, t.note].filter(Boolean).join(' · ');
                         return (
-                          <tr key={t.id} className="border-b border-[#D4E0CC] last:border-b-0">
+                          <tr key={t.id} className="border-b border-[#D4E0CC] last:border-b-0 group">
                             <td className="px-3 py-2 text-xs text-[#8FA882] whitespace-nowrap">{dateStr}</td>
                             <td className="px-3 py-2 whitespace-nowrap">
                               <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TASK_BADGE_STYLES[t.type]}`}>
@@ -386,6 +400,16 @@ export default function PlanteDetaljPage({
                               </span>
                             </td>
                             <td className="px-3 py-2 text-xs text-[#5A7A40]">{info || '—'}</td>
+                            <td className="pr-2 text-right">
+                              <button
+                                onClick={() => uncompleteTask(t.id)}
+                                className="p-1 text-[#D4E0CC] hover:text-[#8FA882] transition-colors opacity-0 group-hover:opacity-100"
+                                aria-label="Angre"
+                                title="Angre"
+                              >
+                                <Undo2 size={13} />
+                              </button>
+                            </td>
                           </tr>
                         );
                       })}
@@ -407,7 +431,7 @@ export default function PlanteDetaljPage({
             </Button>
             <Button
               variant="outline"
-              className="flex-1 h-10 min-w-24 text-amber-700 border-amber-300 hover:bg-amber-50"
+              className="flex-1 h-10 min-w-28 text-amber-700 border-amber-300 hover:bg-amber-50"
               onClick={() => setArchiveOpen(true)}
             >
               <Archive size={14} className="mr-1" /> Avslutt sesong

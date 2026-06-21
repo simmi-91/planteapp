@@ -35,7 +35,7 @@ interface TaskCardProps {
   fertilizers: Fertilizer[];
   snoozeDefaultDays: number;
   hideBadge?: boolean;
-  onComplete: (taskId: string, note?: string, fertilizerUsed?: string) => void;
+  onComplete: (taskId: string, note?: string, fertilizerUsed?: string, date?: string) => void;
   onSnooze: (taskId: string, days: number, note?: string) => void;
   onUncomplete: (taskId: string) => void;
 }
@@ -175,8 +175,8 @@ export function TaskCard({
         onClose={() => setCheckInOpen(false)}
         taskType={task.type}
         fertilizers={task.type === 'gjødsling' ? fertilizers : undefined}
-        onConfirm={(note, fertilizerUsed) =>
-          onComplete(task.id, note, fertilizerUsed)
+        onConfirm={(note, fertilizerUsed, date) =>
+          onComplete(task.id, note, fertilizerUsed, date)
         }
       />
 

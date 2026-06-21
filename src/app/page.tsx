@@ -189,12 +189,12 @@ export default function HjemPage() {
     return (fa.potName ?? '').localeCompare(fb.potName ?? '', 'nb');
   });
 
-  function handleComplete(taskId: string, note?: string, fertilizerUsed?: string) {
+  function handleComplete(taskId: string, note?: string, fertilizerUsed?: string, date?: string) {
     const task = tasks.find((t) => t.id === taskId);
     if (!task) return;
     const plant = plants.find((p) => p.id === task.plantId);
     if (!plant) return;
-    completeTask(taskId, plant, note, fertilizerUsed);
+    completeTask(taskId, plant, note, fertilizerUsed, date);
   }
 
   function handleSnooze(taskId: string, days: number, note?: string) {

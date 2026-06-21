@@ -32,7 +32,7 @@ interface TasksState {
   updateTask: (id: string, updates: Partial<Omit<CareTask, 'id'>>) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
   deleteTasksForPlant: (plantId: string) => Promise<void>;
-  completeTask: (id: string, plant: Plant, note?: string, fertilizerUsed?: string) => Promise<void>;
+  completeTask: (id: string, plant: Plant, note?: string, fertilizerUsed?: string, completedDate?: string) => Promise<void>;
   snoozeTask: (id: string, days: number, note?: string) => Promise<void>;
   uncompleteTask: (id: string) => Promise<void>;
   getTasksForDate: (date: string) => CareTask[];
@@ -88,11 +88,11 @@ export const useTasksStore = create<TasksState>()((set, get) => ({
     }));
   },
 
-  completeTask: async (id, plant, note, fertilizerUsed) => {
+  completeTask: async (id, plant, note, fertilizerUsed, completedDate) => {
     const task = get().tasks.find((t) => t.id === id);
     if (!task) return;
 
-    const now = new Date();
+    const now = completedDate ? new Date(`${completedDate}T12:00:00`) : new Date();
     const nextDue = computeNextDueDate(plant, task.type, now);
 
     // Mark current task completed
