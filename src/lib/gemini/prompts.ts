@@ -1,6 +1,13 @@
 import { PlantStatus, Fertilizer, PlantLifecycleEvent, LIFECYCLE_EVENT_LABELS } from '@/lib/types';
 import { formatLifecycleDate } from '@/lib/utils/dates';
 
+interface CareLogEntry {
+  date: string;
+  taskType: string;
+  fertilizerName?: string;
+  note?: string;
+}
+
 interface CarePlanParams {
   name: string;
   latinName?: string;
@@ -15,6 +22,7 @@ interface CarePlanParams {
   city: string;
   fertilizers?: Fertilizer[];
   lifecycleHistory?: PlantLifecycleEvent[];
+  recentLog?: CareLogEntry[];
   luxSummer?: number;
   luxWinter?: number;
   windowDirection?: string;
@@ -51,6 +59,7 @@ export function buildCarePlanPrompt(params: CarePlanParams): string {
     city,
     fertilizers,
     lifecycleHistory,
+    recentLog,
     luxSummer,
     luxWinter,
     windowDirection,
@@ -75,6 +84,14 @@ export function buildCarePlanPrompt(params: CarePlanParams): string {
         const label = LIFECYCLE_EVENT_LABELS[e.type];
         const note = e.notes ? ` (${e.notes})` : '';
         return `- ${dateStr}: ${label}${note}`;
+      }).join('\n')}`
+    : '';
+
+  const logPart = recentLog && recentLog.length > 0
+    ? `\nPleielogg (siste 90 dager):\n${recentLog.map((e) => {
+        const fertStr = e.fertilizerName ? ` — ${e.fertilizerName}` : '';
+        const noteStr = e.note ? ` ("${e.note}")` : '';
+        return `- ${e.date}: ${e.taskType}${fertStr}${noteStr}`;
       }).join('\n')}`
     : '';
 
@@ -106,7 +123,7 @@ Regler for gjødselvalg (følg disse nøyaktig):
 
 Plante: ${name}${latinPart}
 Type: ${type}
-Status: ${status === 'dvale' ? 'I dvale / vinterhvile' : 'Aktiv / i vekst'}${historyPart}
+Status: ${status === 'dvale' ? 'I dvale / vinterhvile' : 'Aktiv / i vekst'}${historyPart}${logPart}
 Dato i dag: ${today}
 By: ${city}
 Lokasjon: ${locationDesc}

@@ -37,7 +37,7 @@ export default function RedigerPlantePage({
 
   const plants = usePlantsStore((s) => s.plants);
   const { updatePlant } = usePlantsStore();
-  const { deleteTasksForPlant, generateTasksForPlant } = useTasksStore();
+  const { tasks, deleteTasksForPlant, generateTasksForPlant } = useTasksStore();
   const { locations, pots, fertilizers, settings } = useSettingsStore();
 
   const plant = plants.find((p) => p.id === id);
@@ -94,6 +94,21 @@ export default function RedigerPlantePage({
     setGeminiLoading(true);
     try {
       const today = new Date();
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 90);
+      const cutoffISO = cutoff.toISOString();
+      const recentLog = tasks
+        .filter((t) => t.plantId === id && t.completedAt && t.completedAt >= cutoffISO)
+        .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))
+        .map((t) => ({
+          date: new Date(t.completedAt!).toLocaleDateString('nb-NO', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+          taskType: t.type.charAt(0).toUpperCase() + t.type.slice(1),
+          fertilizerName: t.fertilizerUsed
+            ? (fertilizers.find((f) => f.id === t.fertilizerUsed)?.name ?? undefined)
+            : undefined,
+          note: t.note,
+        }));
+
       const prompt = buildCarePlanPrompt({
         name: name.trim(),
         latinName: latinName || undefined,
@@ -108,6 +123,7 @@ export default function RedigerPlantePage({
         city: settings.city,
         fertilizers,
         lifecycleHistory: plant?.lifecycleHistory,
+        recentLog,
         luxSummer: zone?.luxSummer,
         luxWinter: zone?.luxWinter,
         windowDirection: zone?.windowDirection,
