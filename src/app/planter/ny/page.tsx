@@ -2,7 +2,7 @@
 
 import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Sparkles, Loader2, Camera } from 'lucide-react';
+import { Sparkles, Loader2, Camera, ImageIcon } from 'lucide-react';
 import { useToast } from '@/lib/hooks/useToast';
 import { Toast } from '@/components/ui/toast';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -45,6 +45,9 @@ export default function NyPlantePage() {
   const [locationId, setLocationId] = useState('');
   const [zoneId, setZoneId] = useState('');
   const [potId, setPotId] = useState<string | undefined>();
+  const [inGround, setInGround] = useState(false);
+  const [potDiameterCm, setPotDiameterCm] = useState('');
+  const [potHeightCm, setPotHeightCm] = useState('');
   const [photoFile, setPhotoFile] = useState<File | undefined>();
   const [photoPreview, setPhotoPreview] = useState<string | undefined>();
   const [notes, setNotes] = useState('');
@@ -107,6 +110,9 @@ export default function NyPlantePage() {
         lightCondition: zone?.lightCondition ?? 'halvskygge',
         isRainExposed: zone?.isRainExposed ?? false,
         potSizeLiters: pot?.sizeLiters,
+        inGround,
+        potDiameterCm: potDiameterCm ? Number(potDiameterCm) : undefined,
+        potHeightCm: potHeightCm ? Number(potHeightCm) : undefined,
         city: settings.city,
         fertilizers,
         lifecycleHistory,
@@ -130,9 +136,13 @@ export default function NyPlantePage() {
         fertilizingRecommendedType: response.fertilizingRecommendedType,
         fertilizingDosageNote: response.fertilizingDosageNote,
         repottingDates: response.repottingDates,
+        repottingNotes: response.repottingNotes,
         hyppingDates: response.hyppingDates,
+        hyppingNotes: response.hyppingNotes,
         pruningDates: response.pruningDates,
+        pruningNotes: response.pruningNotes,
         mistingIntervalDays: response.mistingIntervalDays,
+        mistingNotes: response.mistingNotes,
         hardeningSchedule: response.hardeningSchedule,
         annualPlan: response.annualPlan,
         generalNotes: response.generalNotes,
@@ -196,6 +206,9 @@ export default function NyPlantePage() {
         locationId,
         zoneId,
         potId,
+        inGround: inGround || undefined,
+        potDiameterCm: potDiameterCm ? Number(potDiameterCm) : undefined,
+        potHeightCm: potHeightCm ? Number(potHeightCm) : undefined,
         photo: undefined,
         lifecycleHistory,
         geminiPlan,
@@ -228,54 +241,45 @@ export default function NyPlantePage() {
       <PageHeader title="Legg til plante" backHref="/planter" />
 
       <div className="px-4 py-4 pb-24 flex flex-col gap-4 max-w-lg mx-auto">
-        {/* Photo — top of form, tap to pick */}
-        <div className="flex flex-col items-center gap-2">
-          <button
-            type="button"
-            onClick={() => cameraInputRef.current?.click()}
-            className="relative w-32 h-32 rounded-2xl overflow-hidden border-2 border-dashed border-[#D4E0CC] bg-[#F0F4EC] flex flex-col items-center justify-center gap-1 hover:bg-[#E8F0E0] transition-colors active:scale-95 select-none"
-          >
+        {/* Photo */}
+        <div className="flex gap-3 items-start">
+          <div className="relative w-24 h-24 rounded-xl overflow-hidden border border-[#D4E0CC] bg-[#F0F4EC] flex items-center justify-center shrink-0">
             {photoPreview ? (
               <img src={photoPreview} alt="Plantefoto" className="w-full h-full object-cover" />
             ) : (
-              <>
-                <Camera size={28} className="text-[#7BAE4F]" />
-                <span className="text-xs text-[#8FA882] text-center px-2">Ta bilde av plante eller frøpose</span>
-              </>
+              <Camera size={28} className="text-[#D4E0CC]" />
             )}
             {identifyLoading && (
               <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                <Loader2 size={24} className="text-white animate-spin" />
+                <Loader2 size={20} className="text-white animate-spin" />
               </div>
             )}
-          </button>
-          {!identifyLoading && (
+          </div>
+          <div className="flex flex-col gap-2 flex-1">
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              disabled={identifyLoading}
+              className="flex items-center justify-center gap-1.5 h-9 rounded-lg border border-[#D4E0CC] bg-[#F0F4EC] text-sm text-[#2D5016] font-medium hover:bg-[#E8F0E0] transition-colors disabled:opacity-50"
+            >
+              <Camera size={15} />
+              {photoPreview ? 'Ta nytt bilde' : 'Ta bilde'}
+            </button>
             <button
               type="button"
               onClick={() => galleryInputRef.current?.click()}
-              className="text-xs text-[#7BAE4F] underline"
+              disabled={identifyLoading}
+              className="flex items-center justify-center gap-1.5 h-9 rounded-lg border border-[#D4E0CC] bg-white text-sm text-[#2D5016] hover:bg-[#F0F4EC] transition-colors disabled:opacity-50"
             >
-              {photoPreview ? 'Bytt bilde fra galleri' : 'Velg fra galleri'}
+              <ImageIcon size={15} />
+              {photoPreview ? 'Bytt fra galleri' : 'Velg fra galleri'}
             </button>
-          )}
-          {identifyLoading && (
-            <p className="text-xs text-[#7BAE4F]">Identifiserer med Gemini…</p>
-          )}
-          <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handlePhotoChange}
-            className="hidden"
-          />
-          <input
-            ref={galleryInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handlePhotoChange}
-            className="hidden"
-          />
+            {identifyLoading && (
+              <p className="text-xs text-[#7BAE4F]">Identifiserer med Gemini…</p>
+            )}
+          </div>
+          <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handlePhotoChange} className="hidden" />
+          <input ref={galleryInputRef} type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
         </div>
 
         {/* Plant name */}
@@ -340,8 +344,9 @@ export default function NyPlantePage() {
           </div>
         </div>
 
-        {/* Location */}
-        <div className="flex flex-col gap-1.5">
+        {/* Location + Zone */}
+        <div className="flex flex-wrap gap-3">
+          <div className="flex flex-col gap-1.5 flex-1 min-w-40">
           <label className="text-sm font-medium text-[#2D5016]">Lokasjon *</label>
           <Select
             value={locationId}
@@ -363,43 +368,74 @@ export default function NyPlantePage() {
               ))}
             </SelectContent>
           </Select>
+          </div>
+
+          {locationId && !potId && (
+            <div className="flex flex-col gap-1.5 flex-1 min-w-40">
+              <label className="text-sm font-medium text-[#2D5016]">Sone *</label>
+              <Select
+                value={zoneId}
+                onValueChange={(v) => setZoneId(v ?? '')}
+                items={Object.fromEntries(availableZones.map((z) => [z.id, z.name]))}
+              >
+                <SelectTrigger className="w-full h-10">
+                  <SelectValue placeholder="Velg sone…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableZones.map((z) => (
+                    <SelectItem key={z.id} value={z.id}>
+                      {z.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
         </div>
 
         {/* Pot selector (outdoor only) — comes before zone, auto-fills zone */}
-        {locationId && isOutdoor && (
-          <PotSelector
-            locationId={locationId}
-            zones={availableZones}
-            value={potId}
-            onChange={(pid, zid) => {
-              setPotId(pid);
-              setZoneId(zid ?? '');
-            }}
-            pots={pots}
-          />
-        )}
-
-        {/* Zone — only shown if no pot selected (pot auto-fills zone) */}
-        {locationId && !potId && (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-[#2D5016]">Sone *</label>
-            <Select
-              value={zoneId}
-              onValueChange={(v) => setZoneId(v ?? '')}
-              items={Object.fromEntries(availableZones.map((z) => [z.id, z.name]))}
-            >
-              <SelectTrigger className="w-full h-10">
-                <SelectValue placeholder="Velg sone…" />
-              </SelectTrigger>
-              <SelectContent>
-                {availableZones.map((z) => (
-                  <SelectItem key={z.id} value={z.id}>
-                    {z.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        {locationId && (
+          <>
+            <PotSelector
+              locationId={locationId}
+              zones={availableZones}
+              value={potId}
+              inGround={inGround}
+              onChange={(pid, zid, ground) => {
+                setPotId(pid);
+                setZoneId(zid ?? '');
+                setInGround(ground);
+                if (pid || ground) { setPotDiameterCm(''); setPotHeightCm(''); }
+              }}
+              pots={pots}
+            />
+            {!potId && !inGround && (
+              <div className="flex gap-3">
+                <div className="flex flex-col gap-1 flex-1">
+                  <label className="text-xs text-[#8FA882]">Ø diameter (cm)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={potDiameterCm}
+                    onChange={(e) => setPotDiameterCm(e.target.value)}
+                    placeholder="f.eks. 20"
+                    className="h-9 w-full rounded-lg border border-[#D4E0CC] px-3 text-sm text-[#2D5016] bg-white focus:outline-none focus:ring-2 focus:ring-[#7BAE4F]"
+                  />
+                </div>
+                <div className="flex flex-col gap-1 flex-1">
+                  <label className="text-xs text-[#8FA882]">Høyde (cm)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={potHeightCm}
+                    onChange={(e) => setPotHeightCm(e.target.value)}
+                    placeholder="f.eks. 18"
+                    className="h-9 w-full rounded-lg border border-[#D4E0CC] px-3 text-sm text-[#2D5016] bg-white focus:outline-none focus:ring-2 focus:ring-[#7BAE4F]"
+                  />
+                </div>
+              </div>
+            )}
+          </>
         )}
 
         {/* Notes */}

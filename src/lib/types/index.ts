@@ -1,52 +1,18 @@
 export type PlantStatus = 'aktiv' | 'dvale';
 
-export type PlantLifecycleEventType =
-  | 'sådd-inn'
-  | 'sådd-ute'
-  | 'kjøpt'
-  | 'stikling'
-  | 'deling'
-  | 'avlegger'
-  | 'plantet-ut'
-  | 'priklet'
-  | 'ompottet'
-  | 'spire'
-  | 'ungplante'
-  | 'voksen'
-  | 'blomstring'
-  | 'frøsetting'
-  | 'dvale'
-  | 'vekststart'
-  | 'herding-start'
-  | 'høstet'
-  | 'ferdig'
-  | 'annet';
+export type PlantLifecycleEventType = string;
 
-export const LIFECYCLE_EVENT_LABELS: Record<PlantLifecycleEventType, string> = {
-  'sådd-inn': 'Sådd inne',
-  'sådd-ute': 'Sådd ute (direktesåing)',
+export const LIFECYCLE_EVENT_LABELS: Record<string, string> = {
+  'sådd-inne': 'Sådd inne',
+  'direktesådd-ute': 'Direktesådd ute',
   kjøpt: 'Kjøpt',
-  stikling: 'Stikling tatt',
-  deling: 'Delt fra morplante',
-  avlegger: 'Avlegger / utløper',
   'plantet-ut': 'Plantet ut',
-  priklet: 'Priklet / tynnet',
   ompottet: 'Ompottet',
-  spire: 'Spirte',
-  ungplante: 'Ble ungplante',
-  voksen: 'Ble voksen plante',
-  blomstring: 'Blomstring startet',
-  frøsetting: 'Frøsetting',
-  dvale: 'Gikk i dvale',
-  vekststart: 'Vekststart / ut av dvale',
-  'herding-start': 'Herding startet',
   høstet: 'Høstet',
-  ferdig: 'Sesong ferdig',
-  annet: 'Annet',
 };
 
 export interface PlantLifecycleEvent {
-  type: PlantLifecycleEventType;
+  type: string;
   date: string;
   datePrecision: 'day' | 'month';
   notes?: string;
@@ -132,9 +98,13 @@ export interface GeminiPlan {
   fertilizingRecommendedType: string;
   fertilizingDosageNote: string;
   repottingDates?: string[];
+  repottingNotes?: string;
   hyppingDates?: string[];
+  hyppingNotes?: string;
   pruningDates?: string[];
+  pruningNotes?: string;
   mistingIntervalDays?: number;
+  mistingNotes?: string;
   hardeningSchedule?: string;
   annualPlan?: AnnualPlanEntry[];
   generalNotes: string;
@@ -157,6 +127,9 @@ export interface Plant {
   locationId: string;
   zoneId: string;
   potId?: string;
+  inGround?: boolean;
+  potDiameterCm?: number;
+  potHeightCm?: number;
   photo?: string;
   photoHistory: PhotoEntry[];
   lifecycleHistory: PlantLifecycleEvent[];

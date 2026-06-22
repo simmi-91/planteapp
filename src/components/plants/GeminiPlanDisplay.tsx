@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { GeminiPlan } from '@/lib/types';
 
@@ -16,6 +16,11 @@ interface GeminiPlanDisplayProps {
 
 export function GeminiPlanDisplay({ plan, isLoading }: GeminiPlanDisplayProps) {
   const [expanded, setExpanded] = useState(false);
+  const wasLoading = useRef(false);
+  useEffect(() => {
+    if (wasLoading.current && !isLoading && plan) setExpanded(true);
+    wasLoading.current = isLoading;
+  }, [isLoading, plan]);
 
   if (isLoading) {
     return (
@@ -82,11 +87,12 @@ export function GeminiPlanDisplay({ plan, isLoading }: GeminiPlanDisplayProps) {
               </h3>
               <ul className="flex flex-col gap-0.5">
                 {plan.repottingDates.map((d) => (
-                  <li key={d} className="text-sm text-[#2D5016]">
-                    {d}
-                  </li>
+                  <li key={d} className="text-sm text-[#2D5016]">{d}</li>
                 ))}
               </ul>
+              {plan.repottingNotes && (
+                <p className="text-xs text-[#8FA882] mt-0.5">{plan.repottingNotes}</p>
+              )}
             </div>
           )}
 
@@ -98,11 +104,12 @@ export function GeminiPlanDisplay({ plan, isLoading }: GeminiPlanDisplayProps) {
               </h3>
               <ul className="flex flex-col gap-0.5">
                 {plan.hyppingDates.map((d) => (
-                  <li key={d} className="text-sm text-[#2D5016]">
-                    {d}
-                  </li>
+                  <li key={d} className="text-sm text-[#2D5016]">{d}</li>
                 ))}
               </ul>
+              {plan.hyppingNotes && (
+                <p className="text-xs text-[#8FA882] mt-0.5">{plan.hyppingNotes}</p>
+              )}
             </div>
           )}
 
@@ -113,6 +120,9 @@ export function GeminiPlanDisplay({ plan, isLoading }: GeminiPlanDisplayProps) {
                 Sprøyting av blader
               </h3>
               <p className="text-sm text-[#2D5016]">Hver {plan.mistingIntervalDays}. dag</p>
+              {plan.mistingNotes && (
+                <p className="text-xs text-[#8FA882] mt-0.5">{plan.mistingNotes}</p>
+              )}
             </div>
           )}
 
@@ -127,6 +137,9 @@ export function GeminiPlanDisplay({ plan, isLoading }: GeminiPlanDisplayProps) {
                   <li key={d} className="text-sm text-[#2D5016]">{d}</li>
                 ))}
               </ul>
+              {plan.pruningNotes && (
+                <p className="text-xs text-[#8FA882] mt-0.5">{plan.pruningNotes}</p>
+              )}
             </div>
           )}
 

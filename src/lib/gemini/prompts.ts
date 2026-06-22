@@ -19,6 +19,9 @@ interface CarePlanParams {
   lightCondition: string;
   isRainExposed: boolean;
   potSizeLiters?: number;
+  inGround?: boolean;
+  potDiameterCm?: number;
+  potHeightCm?: number;
   city: string;
   fertilizers?: Fertilizer[];
   lifecycleHistory?: PlantLifecycleEvent[];
@@ -58,6 +61,9 @@ export function buildCarePlanPrompt(params: CarePlanParams): string {
     lightCondition,
     isRainExposed,
     potSizeLiters,
+    inGround,
+    potDiameterCm,
+    potHeightCm,
     city,
     fertilizers,
     lifecycleHistory,
@@ -75,15 +81,23 @@ export function buildCarePlanPrompt(params: CarePlanParams): string {
     : '';
 
   const latinPart = latinName ? ` (${latinName})` : '';
-  const potPart = potSizeLiters
+  const potPart = inGround
+    ? 'Planten er i bakken (ikke i potte).'
+    : potSizeLiters
     ? `Pottestørrelse: ${potSizeLiters} liter.`
-    : 'Ingen potte (i jord eller ukjent).';
+    : potDiameterCm && potHeightCm
+    ? `Potte: Ø${potDiameterCm} cm × ${potHeightCm} cm høy (ca. ${Math.round(Math.PI * (potDiameterCm / 2) ** 2 * potHeightCm / 100) / 10} L).`
+    : potDiameterCm
+    ? `Potte: Ø${potDiameterCm} cm (høyde ukjent).`
+    : potHeightCm
+    ? `Potte: ${potHeightCm} cm høy (diameter ukjent).`
+    : 'Pottestørrelse ukjent.';
 
   const sortedHistory = [...(lifecycleHistory ?? [])].sort((a, b) => a.date.localeCompare(b.date));
   const historyPart = sortedHistory.length > 0
     ? `\nPlantehistorikk:\n${sortedHistory.map((e) => {
         const dateStr = formatLifecycleDate(e.date, e.datePrecision);
-        const label = LIFECYCLE_EVENT_LABELS[e.type];
+        const label = LIFECYCLE_EVENT_LABELS[e.type] ?? e.type;
         const note = e.notes ? ` (${e.notes})` : '';
         return `- ${dateStr}: ${label}${note}`;
       }).join('\n')}`
@@ -142,9 +156,13 @@ Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal væ
   "fertilizingRecommendedType": "<anbefalt gjødseltype>",
   "fertilizingDosageNote": "<dosering og bruksveiledning>",
   "repottingDates": ["<ISO-dato>", ...],
-  "hyppingDates": ["<ISO-dato>, kun for planter der hypping er aktuelt (f.eks. potet) — ellers tom liste eller utelat"],
+  "repottingNotes": "<jordtype, pottestørrelse og fremgangsmåte — utelat hvis ingen datoer>",
+  "hyppingDates": ["<ISO-dato>, kun for planter der hypping er aktuelt (f.eks. potet) — ellers utelat"],
+  "hyppingNotes": "<fremgangsmåte og formål — utelat hvis ikke aktuelt>",
   "pruningDates": ["<ISO-dato>, kun hvis beskjæring er aktuelt — ellers utelat"],
+  "pruningNotes": "<hva som skal beskjæres, teknikk og formål — utelat hvis ingen datoer>",
   "mistingIntervalDays": <heltall, kun for planter der bladsprøyting er aktuelt — ellers utelat>,
+  "mistingNotes": "<hva å bruke (vann, kalkfritt vann, neem-olje e.l.) og teknikk — utelat hvis ikke aktuelt>",
   "hardeningSchedule": "<herdingsplan som tekst, eller null>",
   "annualPlan": [{"month": <1-12>, "action": "<handling>", "notes": "<valgfritt>"}],
   "generalNotes": "<generelle råd>",

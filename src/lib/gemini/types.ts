@@ -5,9 +5,13 @@ export interface GeminiCarePlanResponse {
   fertilizingRecommendedType: string;
   fertilizingDosageNote: string;
   repottingDates?: string[];
+  repottingNotes?: string;
   hyppingDates?: string[];
+  hyppingNotes?: string;
   pruningDates?: string[];
+  pruningNotes?: string;
   mistingIntervalDays?: number;
+  mistingNotes?: string;
   hardeningSchedule?: string;
   annualPlan?: { month: number; action: string; notes?: string }[];
   generalNotes: string;

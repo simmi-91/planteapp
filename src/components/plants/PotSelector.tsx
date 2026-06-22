@@ -8,11 +8,14 @@ interface PotSelectorProps {
   locationId: string;
   zones: Zone[];
   value?: string;
-  onChange: (potId: string | undefined, zoneId: string | undefined) => void;
+  inGround?: boolean;
+  onChange: (potId: string | undefined, zoneId: string | undefined, inGround: boolean) => void;
   pots: Pot[];
 }
 
-export function PotSelector({ locationId, zones, value, onChange, pots }: PotSelectorProps) {
+const IN_GROUND_ID = '__i-bakken__';
+
+export function PotSelector({ locationId, zones, value, inGround, onChange, pots }: PotSelectorProps) {
   const filteredPots = pots.filter((p) => p.locationId === locationId);
   const selectedPot = filteredPots.find((p) => p.id === value);
 
@@ -28,7 +31,8 @@ export function PotSelector({ locationId, zones, value, onChange, pots }: PotSel
   type Option = { id: string; label: string; zoneId?: string };
 
   const options: Option[] = [
-    { id: '', label: 'Ingen potte / i jord' },
+    { id: '', label: 'Uspesifisert potte' },
+    { id: IN_GROUND_ID, label: 'I bakken' },
     ...filteredPots.map((p) => ({
       id: p.id,
       label: `${p.name} (${p.sizeLiters}L · ${getZoneName(p.zoneId)})`,
@@ -58,7 +62,11 @@ export function PotSelector({ locationId, zones, value, onChange, pots }: PotSel
   }
 
   function select(opt: Option) {
-    onChange(opt.id || undefined, opt.zoneId);
+    if (opt.id === IN_GROUND_ID) {
+      onChange(undefined, undefined, true);
+    } else {
+      onChange(opt.id || undefined, opt.zoneId, false);
+    }
     setOpen(false);
     setSearch('');
   }
@@ -72,8 +80,11 @@ export function PotSelector({ locationId, zones, value, onChange, pots }: PotSel
     );
   }
 
+  const currentId = selectedPot ? selectedPot.id : inGround ? IN_GROUND_ID : '';
   const displayLabel = selectedPot
     ? `${selectedPot.name} (${selectedPot.sizeLiters}L · ${getZoneName(selectedPot.zoneId)})`
+    : inGround
+    ? 'I bakken'
     : null;
 
   return (
@@ -97,7 +108,7 @@ export function PotSelector({ locationId, zones, value, onChange, pots }: PotSel
           >
             {displayLabel
               ? <span className="text-[#2D5016]">{displayLabel}</span>
-              : <span className="text-[#8FA882]">Ingen potte / i jord</span>
+              : <span className="text-[#8FA882]">Uspesifisert potte</span>
             }
           </button>
         )}
@@ -117,9 +128,9 @@ export function PotSelector({ locationId, zones, value, onChange, pots }: PotSel
                   type="button"
                   onClick={() => select(opt)}
                   className={`w-full text-left px-3 py-2 text-sm transition-colors hover:bg-[#F0F4EC] ${
-                    opt.id === (value ?? '')
+                    opt.id === currentId
                       ? 'font-medium text-[#2D5016] bg-[#F0F4EC]'
-                      : opt.id === ''
+                      : opt.id === '' || opt.id === IN_GROUND_ID
                       ? 'text-[#8FA882]'
                       : 'text-[#2D5016]'
                   }`}

@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { EventTypeCombobox } from '@/components/plants/EventTypeCombobox';
 import { CheckInDialog } from '@/components/tasks/CheckInDialog';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { GeminiPlanDisplay } from '@/components/plants/GeminiPlanDisplay';
@@ -38,7 +39,7 @@ import { callGemini } from '@/lib/gemini/client';
 import { buildPlantPlacementPrompt } from '@/lib/gemini/prompts';
 import { parseGeminiJSON, PlantPlacementResponse, PlantPlacement } from '@/lib/gemini/types';
 import { toISODate, formatLifecycleDate } from '@/lib/utils/dates';
-import { TaskType, CareTask, LIFECYCLE_EVENT_LABELS, PlantLifecycleEventType, PlantLifecycleEvent } from '@/lib/types';
+import { TaskType, CareTask, LIFECYCLE_EVENT_LABELS, PlantLifecycleEvent } from '@/lib/types';
 
 const TASK_LABELS: Record<TaskType, string> = {
   vanning: 'Vanning',
@@ -77,7 +78,7 @@ export default function PlanteDetaljPage({
   const [archiveNote, setArchiveNote] = useState('');
   const [archiving, setArchiving] = useState(false);
   const [logEventOpen, setLogEventOpen] = useState(false);
-  const [logEventType, setLogEventType] = useState<PlantLifecycleEventType>('annet');
+  const [logEventType, setLogEventType] = useState('sådd-inne');
   const [logEventDate, setLogEventDate] = useState(() => toISODate(new Date()));
   const [logEventNote, setLogEventNote] = useState('');
   const [logEventSaving, setLogEventSaving] = useState(false);
@@ -152,7 +153,7 @@ export default function PlanteDetaljPage({
       });
       setLogEventOpen(false);
       setLogEventNote('');
-      setLogEventType('annet');
+      setLogEventType('sådd-inne');
     } finally {
       setLogEventSaving(false);
     }
@@ -389,7 +390,7 @@ export default function PlanteDetaljPage({
                       </div>
                       <div className="flex-1 flex flex-col gap-0.5 pb-2">
                         <span className="text-sm font-medium text-[#2D5016]">
-                          {LIFECYCLE_EVENT_LABELS[event.type]}
+                          {LIFECYCLE_EVENT_LABELS[event.type] ?? event.type}
                         </span>
                         <span className="text-xs text-[#8FA882]">
                           {formatLifecycleDate(event.date, event.datePrecision)}
@@ -547,18 +548,7 @@ export default function PlanteDetaljPage({
           <div className="flex flex-col gap-3 py-1">
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium text-[#2D5016]">Hendelse</label>
-              <Select value={logEventType} onValueChange={(v) => setLogEventType(v as PlantLifecycleEventType)}>
-                <SelectTrigger className="w-full h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(LIFECYCLE_EVENT_LABELS) as PlantLifecycleEventType[]).map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {LIFECYCLE_EVENT_LABELS[type]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <EventTypeCombobox value={logEventType} onChange={setLogEventType} />
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium text-[#2D5016]">Dato</label>
