@@ -84,7 +84,7 @@ export function CheckInDialog({
             />
           </div>
           <Textarea
-            placeholder="Legg til et notat (valgfritt)…"
+            placeholder="Legg til et notat…"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             className="min-h-20 resize-none"
@@ -92,7 +92,7 @@ export function CheckInDialog({
 
           {taskType === 'gjødsling' && fertilizers && fertilizers.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm text-[#2D5016] font-medium">Gjødsel brukt (valgfritt)</label>
+              <label className="text-sm text-[#2D5016] font-medium">Gjødsel brukt</label>
               <Select value={fertilizerUsed} onValueChange={(v) => setFertilizerUsed(v ?? '')}>
                 <SelectTrigger className="w-full h-9">
                   <SelectValue placeholder="Velg gjødsel…" />

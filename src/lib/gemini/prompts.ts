@@ -354,15 +354,19 @@ export function buildZoneRecommendationsPrompt(params: ZoneRecommendationsParams
   if (isRainExposed) extras.push('regnutsatt');
   const extrasPart = extras.length > 0 ? `\nEkstra: ${extras.join(', ')}` : '';
 
-  return `Du er en norsk hageekspert. Anbefal 5–8 planter som trives godt i denne sonen.
+  const indoorInstruction = !isOutdoor
+    ? `\nDETTE ER EN INNENDØRS SONE. Anbefal KUN stueplanter og inneplanter som egner seg for dyrking innendørs hele året. IKKE anbefal utendørsplanter, grønnsaker, frukt, bær eller planter som krever uteplassering. Tenk: tropiske planter, subtropiske prydplanter, urter til vinduskarm, og lignende inneplanter.`
+    : '';
+
+  return `Du er en norsk planteekspert. Anbefal 5–8 planter som trives godt i denne sonen.
 
 Dato i dag: ${today}
 By: ${city}
 Lokasjon: ${locationName} (${isOutdoor ? 'utendørs' : 'innendørs'})
 Sone: ${zoneName}
-Lysforhold: ${lightDesc}${tempPart}${extrasPart}
+Lysforhold: ${lightDesc}${tempPart}${extrasPart}${indoorInstruction}
 
-Tenk på klima i ${city}, årstid, og sonens spesifikke forhold. Bland gjerne stauder og ettårige.
+${isOutdoor ? `Tenk på klima i ${city}, årstid, og sonens spesifikke forhold. Bland gjerne stauder og ettårige.` : `Tenk på lysforhold, temperatur og luftfuktighet i rommet.`}
 
 Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal være:
 {

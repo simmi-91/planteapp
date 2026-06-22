@@ -159,7 +159,7 @@ export default function PotterPage() {
           </SheetHeader>
           <div className="flex-1 overflow-y-auto px-4 space-y-4 py-4">
             <div className="space-y-1.5">
-              <Label htmlFor="pot-name">Potte-navn</Label>
+              <Label htmlFor="pot-name">Potte-navn *</Label>
               <Input
                 id="pot-name"
                 placeholder="f.eks. Stor terrakottapotte"
@@ -180,7 +180,7 @@ export default function PotterPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="pot-location">Lokasjon</Label>
+              <Label htmlFor="pot-location">Lokasjon *</Label>
               <Select
                 value={form.locationId}
                 onValueChange={(v) => setForm((f) => ({ ...f, locationId: v ?? '', zoneId: '' }))}
@@ -199,7 +199,7 @@ export default function PotterPage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="pot-zone">Sone</Label>
+              <Label htmlFor="pot-zone">Sone *</Label>
               <Select
                 value={form.zoneId}
                 onValueChange={(v) => setForm((f) => ({ ...f, zoneId: v ?? '' }))}
@@ -219,6 +219,7 @@ export default function PotterPage() {
               </Select>
             </div>
           </div>
+          <p className="text-xs text-[#8FA882] px-4 pb-2">* Obligatorisk felt</p>
           <SheetFooter>
             <SheetClose render={<Button variant="outline" />}>Avbryt</SheetClose>
             <Button

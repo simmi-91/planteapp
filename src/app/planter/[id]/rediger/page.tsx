@@ -257,7 +257,7 @@ export default function RedigerPlantePage({
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-medium text-[#2D5016]">Latinsk navn</label>
           <Input
-            placeholder="Latinsk navn (valgfritt)"
+            placeholder="Latinsk navn"
             value={latinName}
             onChange={(e) => setLatinName(e.target.value)}
             className="h-10"
@@ -310,7 +310,7 @@ export default function RedigerPlantePage({
 
         {/* Notes */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[#2D5016]">Notater (valgfritt)</label>
+          <label className="text-sm font-medium text-[#2D5016]">Notater</label>
           <Textarea
             placeholder="Egne merknader om planten…"
             value={notes}
@@ -321,7 +321,7 @@ export default function RedigerPlantePage({
 
         {/* Location */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[#2D5016]">Lokasjon</label>
+          <label className="text-sm font-medium text-[#2D5016]">Lokasjon *</label>
           <Select
             value={locationId}
             onValueChange={(v) => {
@@ -361,7 +361,7 @@ export default function RedigerPlantePage({
         {/* Zone — only shown if no pot selected (pot auto-fills zone) */}
         {locationId && !potId && (
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-[#2D5016]">Sone</label>
+            <label className="text-sm font-medium text-[#2D5016]">Sone *</label>
             <Select
               value={zoneId}
               onValueChange={(v) => setZoneId(v ?? '')}
@@ -383,7 +383,7 @@ export default function RedigerPlantePage({
 
         {/* Photo */}
         <div className="flex flex-col gap-2">
-          <label className="text-sm font-medium text-[#2D5016]">Bilde (valgfritt)</label>
+          <label className="text-sm font-medium text-[#2D5016]">Bilde</label>
           {photoUrl && (
             <img
               src={photoUrl}
@@ -442,6 +442,8 @@ export default function RedigerPlantePage({
         </Button>
 
         <GeminiPlanDisplay plan={geminiPlan} isLoading={geminiLoading} />
+
+        <p className="text-xs text-[#8FA882]">* Obligatorisk felt</p>
 
         {/* Save button */}
         <Button

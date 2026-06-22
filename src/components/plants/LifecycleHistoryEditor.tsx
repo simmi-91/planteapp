@@ -145,7 +145,7 @@ export function LifecycleHistoryEditor({ value, onChange }: LifecycleHistoryEdit
           </div>
 
           <Textarea
-            placeholder={newType === 'annet' ? 'Beskriv hendelsen…' : 'Merknad (valgfritt)…'}
+            placeholder={newType === 'annet' ? 'Beskriv hendelsen…' : 'Merknad…'}
             value={newNotes}
             onChange={(e) => setNewNotes(e.target.value)}
             className="min-h-14 resize-none text-sm"

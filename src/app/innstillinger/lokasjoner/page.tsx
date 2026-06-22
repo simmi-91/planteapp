@@ -45,6 +45,7 @@ import {
   Sprout,
   Loader2,
 } from 'lucide-react';
+import { PlantThumbnail } from '@/components/plants/PlantThumbnail';
 
 const LIGHT_LABELS: Record<LightCondition, string> = {
   'full-sol': 'Full sol',
@@ -144,10 +145,26 @@ export default function LokasjonsPage() {
   const [deleteZoneTarget, setDeleteZoneTarget] = useState<{ locationId: string; zoneId: string } | null>(null);
 
   const [recommendationsSheetOpen, setRecommendationsSheetOpen] = useState(false);
+  const [recommendationsMinimized, setRecommendationsMinimized] = useState(false);
   const [recommendationsLoading, setRecommendationsLoading] = useState(false);
   const [recommendationsError, setRecommendationsError] = useState<string | null>(null);
   const [recommendationsResult, setRecommendationsResult] = useState<ZoneRecommendationsResponse | null>(null);
   const [recommendationsZoneName, setRecommendationsZoneName] = useState('');
+
+  function minimizeRecommendations() {
+    setRecommendationsSheetOpen(false);
+    setRecommendationsMinimized(true);
+  }
+
+  function restoreRecommendations() {
+    setRecommendationsMinimized(false);
+    setRecommendationsSheetOpen(true);
+  }
+
+  function closeRecommendations() {
+    setRecommendationsSheetOpen(false);
+    setRecommendationsMinimized(false);
+  }
 
   const [addLocationDialogOpen, setAddLocationDialogOpen] = useState(false);
   const [addLocationForm, setAddLocationForm] = useState<LocationFormData>(emptyLocationForm());
@@ -434,7 +451,7 @@ export default function LokasjonsPage() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label htmlFor="add-loc-name">Navn</Label>
+              <Label htmlFor="add-loc-name">Navn *</Label>
               <Input
                 id="add-loc-name"
                 placeholder="f.eks. Balkong"
@@ -443,7 +460,7 @@ export default function LokasjonsPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="add-loc-desc">Beskrivelse (valgfri)</Label>
+              <Label htmlFor="add-loc-desc">Beskrivelse</Label>
               <Input
                 id="add-loc-desc"
                 placeholder="Kort beskrivelse"
@@ -489,6 +506,7 @@ export default function LokasjonsPage() {
               </p>
             </div>
           </div>
+          <p className="text-xs text-[#8FA882]">* Obligatorisk felt</p>
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>Avbryt</DialogClose>
             <Button
@@ -508,7 +526,7 @@ export default function LokasjonsPage() {
           </SheetHeader>
           <div className="flex-1 overflow-y-auto px-4 space-y-4 py-4">
             <div className="space-y-1.5">
-              <Label htmlFor="edit-loc-name">Navn</Label>
+              <Label htmlFor="edit-loc-name">Navn *</Label>
               <Input
                 id="edit-loc-name"
                 value={locationForm.name}
@@ -561,6 +579,7 @@ export default function LokasjonsPage() {
               </p>
             </div>
           </div>
+          <p className="text-xs text-[#8FA882] px-4 pb-2">* Obligatorisk felt</p>
           <SheetFooter>
             <SheetClose render={<Button variant="outline" />}>Avbryt</SheetClose>
             <Button
@@ -580,7 +599,7 @@ export default function LokasjonsPage() {
           </SheetHeader>
           <div className="flex-1 overflow-y-auto px-4 space-y-4 py-4">
             <div className="space-y-1.5">
-              <Label htmlFor="zone-name">Navn</Label>
+              <Label htmlFor="zone-name">Navn *</Label>
               <Input
                 id="zone-name"
                 placeholder="f.eks. Vindu vest"
@@ -629,7 +648,7 @@ export default function LokasjonsPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="zone-desc">Beskrivelse (valgfri)</Label>
+              <Label htmlFor="zone-desc">Beskrivelse</Label>
               <Input
                 id="zone-desc"
                 placeholder="Tilleggsinformasjon"
@@ -640,7 +659,7 @@ export default function LokasjonsPage() {
             {locations.find((l) => l.id === zoneParentId)?.isOutdoor === false && (
               <>
                 <div className="space-y-1.5">
-                  <Label htmlFor="zone-window-dir">Vindusretning (valgfritt)</Label>
+                  <Label htmlFor="zone-window-dir">Vindusretning</Label>
                   <Select
                     value={zoneForm.windowDirection}
                     onValueChange={(v) => setZoneForm((f) => ({ ...f, windowDirection: v as ZoneFormData['windowDirection'] }))}
@@ -656,7 +675,7 @@ export default function LokasjonsPage() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="zone-distance">Avstand til vindu (m, valgfritt)</Label>
+                  <Label htmlFor="zone-distance">Avstand til vindu (m)</Label>
                   <Input
                     id="zone-distance"
                     type="number"
@@ -693,6 +712,7 @@ export default function LokasjonsPage() {
               <p className="text-xs text-plant-muted mt-1 whitespace-pre-line">{`< 500 lux: Dypt skygge\n500–2 500: Halvskygge\n2 500–10 000: Lyst, indirekte sol\n> 10 000: Direkte sol`}</p>
             </div>
           </div>
+          <p className="text-xs text-[#8FA882] px-4 pb-2">* Obligatorisk felt</p>
           <SheetFooter>
             <SheetClose render={<Button variant="outline" />}>Avbryt</SheetClose>
             <Button
@@ -739,13 +759,21 @@ export default function LokasjonsPage() {
         </DialogContent>
       </Dialog>
 
-      <Sheet open={recommendationsSheetOpen} onOpenChange={setRecommendationsSheetOpen}>
-        <SheetContent side="bottom">
-          <SheetHeader>
-            <SheetTitle className="flex items-center gap-2 text-plant-primary">
-              <Sprout size={18} className="text-[#7BAE4F]" />
+      <Sheet open={recommendationsSheetOpen} onOpenChange={(open) => { if (!open) minimizeRecommendations(); }}>
+        <SheetContent side="bottom" showCloseButton={false}>
+          <SheetHeader className="relative">
+            <SheetTitle className="flex items-center gap-2 text-plant-primary pr-10">
+              <Sprout size={18} className="text-[#7BAE4F] shrink-0" />
               Hva kan vokse i {recommendationsZoneName}?
             </SheetTitle>
+            <button
+              type="button"
+              onClick={minimizeRecommendations}
+              className="absolute top-0 right-0 p-1.5 rounded-lg text-[#8FA882] hover:text-[#2D5016] hover:bg-[#F0F4EC] transition-colors"
+              aria-label="Minimer"
+            >
+              <ChevronDown size={18} />
+            </button>
           </SheetHeader>
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 max-h-[60vh]">
             {recommendationsLoading && (
@@ -767,25 +795,28 @@ export default function LokasjonsPage() {
                   {recommendationsResult.recommendations.map((plant: PlantRecommendation, i: number) => (
                     <div
                       key={i}
-                      className="rounded-lg border border-[#D4E0CC] bg-[#F0F4EC] px-4 py-3 space-y-1"
+                      className="rounded-lg border border-[#D4E0CC] bg-[#F0F4EC] p-3 flex gap-3"
                     >
-                      <div className="flex items-start gap-2 flex-wrap">
-                        <span className="font-medium text-[#2D5016] text-sm">{plant.name}</span>
-                        {plant.latinName && (
-                          <span className="text-xs text-[#8FA882] italic">{plant.latinName}</span>
-                        )}
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] ml-auto shrink-0 ${
-                            plant.type === 'staude'
-                              ? 'border-[#7BAE4F] text-[#2D5016]'
-                              : 'border-[#D4E0CC] text-[#8FA882]'
-                          }`}
-                        >
-                          {plant.type === 'staude' ? 'Staude' : 'Ettårig'}
-                        </Badge>
+                      <PlantThumbnail latinName={plant.latinName} />
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-start gap-2 flex-wrap">
+                          <span className="font-medium text-[#2D5016] text-sm">{plant.name}</span>
+                          {plant.latinName && (
+                            <span className="text-xs text-[#8FA882] italic truncate">{plant.latinName}</span>
+                          )}
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] ml-auto shrink-0 ${
+                              plant.type === 'staude'
+                                ? 'border-[#7BAE4F] text-[#2D5016]'
+                                : 'border-[#D4E0CC] text-[#8FA882]'
+                            }`}
+                          >
+                            {plant.type === 'staude' ? 'Staude' : 'Ettårig'}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-[#8FA882] leading-relaxed">{plant.why}</p>
                       </div>
-                      <p className="text-xs text-[#8FA882] leading-relaxed">{plant.why}</p>
                     </div>
                   ))}
                 </div>
@@ -799,11 +830,30 @@ export default function LokasjonsPage() {
               </>
             )}
           </div>
-          <SheetFooter>
-            <SheetClose render={<Button variant="outline" className="w-full" />}>Lukk</SheetClose>
+          <SheetFooter className="flex-row justify-end gap-2">
+            <Button variant="outline" onClick={closeRecommendations}>Lukk</Button>
           </SheetFooter>
         </SheetContent>
       </Sheet>
+
+      {recommendationsMinimized && (
+        <div className="fixed bottom-20 left-0 right-0 z-50 px-4">
+          <button
+            type="button"
+            onClick={restoreRecommendations}
+            className="w-full bg-white border border-[#D4E0CC] rounded-xl shadow-lg px-4 py-3 flex items-center gap-3 hover:bg-[#F0F4EC] transition-colors"
+          >
+            <Sprout size={16} className="text-[#7BAE4F] shrink-0" />
+            <span className="text-sm font-medium text-[#2D5016] flex-1 text-left truncate">
+              Hva kan vokse i {recommendationsZoneName}?
+            </span>
+            {recommendationsLoading && (
+              <Loader2 size={14} className="text-[#7BAE4F] animate-spin shrink-0" />
+            )}
+            <ChevronUp size={16} className="text-[#8FA882] shrink-0" />
+          </button>
+        </div>
+      )}
     </>
   );
 }

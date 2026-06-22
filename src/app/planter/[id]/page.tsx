@@ -488,7 +488,7 @@ export default function PlanteDetaljPage({
               />
             </div>
             <Textarea
-              placeholder="Merknad (valgfritt)…"
+              placeholder="Merknad…"
               value={logEventNote}
               onChange={(e) => setLogEventNote(e.target.value)}
               className="min-h-16 resize-none"
@@ -520,7 +520,7 @@ export default function PlanteDetaljPage({
             til arkivet og alle aktive oppgaver slettes. Du kan gjenopprette planten senere.
           </p>
           <Textarea
-            placeholder="Merknad (valgfritt) — f.eks. «God høst!»"
+            placeholder="Merknad — f.eks. «God høst!»"
             value={archiveNote}
             onChange={(e) => setArchiveNote(e.target.value)}
             className="min-h-16 resize-none"

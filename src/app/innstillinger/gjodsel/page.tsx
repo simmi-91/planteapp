@@ -241,7 +241,7 @@ export default function GjodselPage() {
           <div className="flex-1 overflow-y-auto px-4 space-y-4 py-4">
 
             <div className="space-y-1.5">
-              <Label htmlFor="fert-name">Navn</Label>
+              <Label htmlFor="fert-name">Navn *</Label>
               <Input
                 id="fert-name"
                 placeholder="f.eks. Blomstergjødsel"
@@ -275,7 +275,7 @@ export default function GjodselPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="fert-npk">NPK-ratio (valgfri)</Label>
+              <Label htmlFor="fert-npk">NPK-ratio</Label>
               <Input
                 id="fert-npk"
                 placeholder="eks. 7-3-6"
@@ -387,7 +387,7 @@ export default function GjodselPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="fert-qty">Tilgjengelig mengde (valgfri)</Label>
+              <Label htmlFor="fert-qty">Tilgjengelig mengde</Label>
               <Input
                 id="fert-qty"
                 placeholder="f.eks. Snart tom"
@@ -397,6 +397,7 @@ export default function GjodselPage() {
             </div>
 
           </div>
+          <p className="text-xs text-[#8FA882] px-4 pb-2">* Obligatorisk felt</p>
           <SheetFooter>
             <SheetClose render={<Button variant="outline" />}>Avbryt</SheetClose>
             <Button

@@ -312,7 +312,7 @@ export default function NyPlantePage() {
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-medium text-[#2D5016]">Latinsk navn</label>
           <Input
-            placeholder="Latinsk navn (valgfritt)"
+            placeholder="Latinsk navn"
             value={latinName}
             onChange={(e) => setLatinName(e.target.value)}
             className="h-10"
@@ -342,7 +342,7 @@ export default function NyPlantePage() {
 
         {/* Location */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[#2D5016]">Lokasjon</label>
+          <label className="text-sm font-medium text-[#2D5016]">Lokasjon *</label>
           <Select
             value={locationId}
             onValueChange={(v) => {
@@ -382,7 +382,7 @@ export default function NyPlantePage() {
         {/* Zone — only shown if no pot selected (pot auto-fills zone) */}
         {locationId && !potId && (
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-[#2D5016]">Sone</label>
+            <label className="text-sm font-medium text-[#2D5016]">Sone *</label>
             <Select
               value={zoneId}
               onValueChange={(v) => setZoneId(v ?? '')}
@@ -404,7 +404,7 @@ export default function NyPlantePage() {
 
         {/* Notes */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[#2D5016]">Notater (valgfritt)</label>
+          <label className="text-sm font-medium text-[#2D5016]">Notater</label>
           <Textarea
             placeholder="Egne merknader om planten…"
             value={notes}
@@ -415,7 +415,7 @@ export default function NyPlantePage() {
 
         {/* Lifecycle history */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[#2D5016]">Historikk (valgfritt)</label>
+          <label className="text-sm font-medium text-[#2D5016]">Historikk</label>
           <LifecycleHistoryEditor value={lifecycleHistory} onChange={setLifecycleHistory} />
         </div>
 
@@ -435,6 +435,8 @@ export default function NyPlantePage() {
         </Button>
 
         <GeminiPlanDisplay plan={geminiPlan} isLoading={geminiLoading} />
+
+        <p className="text-xs text-[#8FA882]">* Obligatorisk felt</p>
 
         {/* Save button */}
         <Button

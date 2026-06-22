@@ -66,7 +66,7 @@ export function PotSelector({ locationId, zones, value, onChange, pots }: PotSel
   if (filteredPots.length === 0) {
     return (
       <div className="flex flex-col gap-1.5">
-        <label className="text-sm font-medium text-[#2D5016]">Potte (valgfritt)</label>
+        <label className="text-sm font-medium text-[#2D5016]">Potte</label>
         <p className="text-xs text-[#8FA882]">Ingen potter registrert for denne lokasjonen.</p>
       </div>
     );
@@ -78,7 +78,7 @@ export function PotSelector({ locationId, zones, value, onChange, pots }: PotSel
 
   return (
     <div className="flex flex-col gap-1.5" ref={containerRef}>
-      <label className="text-sm font-medium text-[#2D5016]">Potte (valgfritt)</label>
+      <label className="text-sm font-medium text-[#2D5016]">Potte</label>
       <div className="relative">
         {open ? (
           <input

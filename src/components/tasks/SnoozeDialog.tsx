@@ -67,7 +67,7 @@ export function SnoozeDialog({
           </div>
 
           <Textarea
-            placeholder="Legg til et notat (valgfritt)…"
+            placeholder="Legg til et notat…"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             className="min-h-16 resize-none"
