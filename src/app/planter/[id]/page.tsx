@@ -3,7 +3,7 @@
 import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Leaf, Pencil, Trash2, Archive, Plus, Undo2 } from 'lucide-react';
+import { Leaf, Pencil, Trash2, Archive, Plus, Undo2, Sprout, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -22,11 +22,21 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetFooter,
+} from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { usePlantsStore } from '@/lib/store/plantsStore';
 import { useTasksStore } from '@/lib/store/tasksStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
+import { callGemini } from '@/lib/gemini/client';
+import { buildPlantPlacementPrompt } from '@/lib/gemini/prompts';
+import { parseGeminiJSON, PlantPlacementResponse, PlantPlacement } from '@/lib/gemini/types';
 import { toISODate, formatLifecycleDate } from '@/lib/utils/dates';
 import { TaskType, CareTask, LIFECYCLE_EVENT_LABELS, PlantLifecycleEventType, PlantLifecycleEvent } from '@/lib/types';
 
@@ -58,7 +68,7 @@ export default function PlanteDetaljPage({
 
   const { plants, updatePlant, updatePlantStatus, deletePlant, archivePlant } = usePlantsStore();
   const { tasks, deleteTasksForPlant, completeTask, uncompleteTask, setTasks } = useTasksStore();
-  const { locations, fertilizers } = useSettingsStore();
+  const { locations, fertilizers, settings } = useSettingsStore();
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -71,6 +81,12 @@ export default function PlanteDetaljPage({
   const [logEventDate, setLogEventDate] = useState(() => toISODate(new Date()));
   const [logEventNote, setLogEventNote] = useState('');
   const [logEventSaving, setLogEventSaving] = useState(false);
+
+  const [placementSheetOpen, setPlacementSheetOpen] = useState(false);
+  const [placementMinimized, setPlacementMinimized] = useState(false);
+  const [placementLoading, setPlacementLoading] = useState(false);
+  const [placementError, setPlacementError] = useState<string | null>(null);
+  const [placementResult, setPlacementResult] = useState<PlantPlacementResponse | null>(null);
 
   const plant = plants.find((p) => p.id === id);
 
@@ -153,6 +169,61 @@ export default function PlanteDetaljPage({
     }
   }
 
+  async function openPlacement() {
+    setPlacementResult(null);
+    setPlacementError(null);
+    setPlacementSheetOpen(true);
+    setPlacementMinimized(false);
+    setPlacementLoading(true);
+    try {
+      const prompt = buildPlantPlacementPrompt({
+        plantName: plant!.name,
+        latinName: plant!.latinName,
+        plantType: plant!.type,
+        city: settings.city,
+        today: new Date().toISOString().slice(0, 10),
+        locations: locations.map((loc) => ({
+          name: loc.name,
+          isOutdoor: loc.isOutdoor,
+          tempSummerAvg: loc.tempSummerAvg,
+          tempWinterAvg: loc.tempWinterAvg,
+          zones: loc.zones.map((z) => ({
+            name: z.name,
+            lightCondition: z.lightCondition,
+            luxSummer: z.luxSummer,
+            luxWinter: z.luxWinter,
+            windowDirection: z.windowDirection,
+            distanceToWindowM: z.distanceToWindowM,
+            hasGrowLight: z.hasGrowLight,
+            hasHeatMat: z.hasHeatMat,
+            isRainExposed: z.isRainExposed,
+          })),
+        })),
+      });
+      const text = await callGemini(prompt, settings.geminiModel);
+      setPlacementResult(parseGeminiJSON<PlantPlacementResponse>(text));
+    } catch (err) {
+      setPlacementError(err instanceof Error ? err.message : 'Ukjent feil');
+    } finally {
+      setPlacementLoading(false);
+    }
+  }
+
+  function minimizePlacement() {
+    setPlacementSheetOpen(false);
+    setPlacementMinimized(true);
+  }
+
+  function restorePlacement() {
+    setPlacementMinimized(false);
+    setPlacementSheetOpen(true);
+  }
+
+  function closePlacement() {
+    setPlacementSheetOpen(false);
+    setPlacementMinimized(false);
+  }
+
   return (
     <>
       <PageHeader
@@ -218,7 +289,19 @@ export default function PlanteDetaljPage({
 
           {/* Location info */}
           <div className="bg-white border border-[#D4E0CC] rounded-xl p-3 flex flex-col gap-1">
-            <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">Plassering</p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">Plassering</p>
+              {locations.length > 0 && (
+                <button
+                  type="button"
+                  onClick={openPlacement}
+                  className="flex items-center gap-1 text-xs text-[#7BAE4F] font-medium hover:text-[#2D5016] transition-colors"
+                >
+                  <Sprout size={13} />
+                  Hvor kan den stå?
+                </button>
+              )}
+            </div>
             <p className="text-sm text-[#2D5016]">
               {location?.name ?? '—'}
               {zone ? ` → ${zone.name}` : ''}
@@ -563,6 +646,97 @@ export default function PlanteDetaljPage({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Placement sheet */}
+      <Sheet open={placementSheetOpen} onOpenChange={(open) => { if (!open) minimizePlacement(); }}>
+        <SheetContent side="bottom" showCloseButton={false}>
+          <SheetHeader className="relative">
+            <SheetTitle className="flex items-center gap-2 text-plant-primary pr-10">
+              <Sprout size={18} className="text-[#7BAE4F] shrink-0" />
+              Hvor kan {plant.commonName ?? plant.name} stå?
+            </SheetTitle>
+            <button
+              type="button"
+              onClick={minimizePlacement}
+              className="absolute top-0 right-0 p-1.5 rounded-lg text-[#8FA882] hover:text-[#2D5016] hover:bg-[#F0F4EC] transition-colors"
+              aria-label="Minimer"
+            >
+              <ChevronDown size={18} />
+            </button>
+          </SheetHeader>
+
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2 max-h-[60vh]">
+            {placementLoading && (
+              <div className="flex items-center justify-center gap-2 py-8 text-plant-muted">
+                <Loader2 size={20} className="animate-spin" />
+                <span className="text-sm">Vurderer plasseringsalternativer…</span>
+              </div>
+            )}
+
+            {placementError && (
+              <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">
+                {placementError}
+              </div>
+            )}
+
+            {placementResult && (
+              <>
+                {placementResult.notes && (
+                  <div className="rounded-lg border border-[#D4E0CC] bg-[#F0F4EC] px-4 py-3">
+                    <p className="text-xs font-medium text-[#2D5016] mb-1">Plantens behov</p>
+                    <p className="text-xs text-[#8FA882] leading-relaxed">{placementResult.notes}</p>
+                  </div>
+                )}
+
+                {placementResult.placements.map((p: PlantPlacement, i: number) => {
+                  const fitColors = {
+                    god: 'bg-green-50 border-green-200 text-green-700',
+                    ok: 'bg-amber-50 border-amber-200 text-amber-700',
+                    dårlig: 'bg-[#F0F4EC] border-[#D4E0CC] text-[#8FA882]',
+                  };
+                  const fitLabel = { god: 'God', ok: 'Ok', dårlig: 'Dårlig' };
+                  return (
+                    <div key={i} className="rounded-lg border border-[#D4E0CC] bg-white px-4 py-3 flex gap-3 items-start">
+                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full border shrink-0 mt-0.5 ${fitColors[p.fit]}`}>
+                        {fitLabel[p.fit]}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-[#2D5016]">
+                          {p.locationName} → {p.zoneName}
+                        </p>
+                        <p className="text-xs text-[#8FA882] mt-0.5 leading-relaxed">{p.reason}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+          </div>
+
+          <SheetFooter className="flex-row justify-end gap-2">
+            <Button variant="outline" onClick={closePlacement}>Lukk</Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      {placementMinimized && (
+        <div className="fixed bottom-20 left-0 right-0 z-50 px-4">
+          <button
+            type="button"
+            onClick={restorePlacement}
+            className="w-full bg-white border border-[#D4E0CC] rounded-xl shadow-lg px-4 py-3 flex items-center gap-3 hover:bg-[#F0F4EC] transition-colors"
+          >
+            <Sprout size={16} className="text-[#7BAE4F] shrink-0" />
+            <span className="text-sm font-medium text-[#2D5016] flex-1 text-left truncate">
+              Hvor kan {plant.commonName ?? plant.name} stå?
+            </span>
+            {placementLoading && (
+              <Loader2 size={14} className="text-[#7BAE4F] animate-spin shrink-0" />
+            )}
+            <ChevronUp size={16} className="text-[#8FA882] shrink-0" />
+          </button>
+        </div>
+      )}
     </>
   );
 }

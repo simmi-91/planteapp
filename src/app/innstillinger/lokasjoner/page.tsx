@@ -791,6 +791,13 @@ export default function LokasjonsPage() {
 
             {recommendationsResult && (
               <>
+                {recommendationsResult.notes && (
+                  <div className="rounded-lg border border-[#D4E0CC] bg-white px-4 py-3">
+                    <p className="text-xs font-medium text-[#2D5016] mb-1">Generelle råd</p>
+                    <p className="text-xs text-[#8FA882] leading-relaxed">{recommendationsResult.notes}</p>
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   {recommendationsResult.recommendations.map((plant: PlantRecommendation, i: number) => (
                     <div
@@ -820,13 +827,6 @@ export default function LokasjonsPage() {
                     </div>
                   ))}
                 </div>
-
-                {recommendationsResult.notes && (
-                  <div className="rounded-lg border border-[#D4E0CC] bg-white px-4 py-3">
-                    <p className="text-xs font-medium text-[#2D5016] mb-1">Generelle råd</p>
-                    <p className="text-xs text-[#8FA882] leading-relaxed">{recommendationsResult.notes}</p>
-                  </div>
-                )}
               </>
             )}
           </div>

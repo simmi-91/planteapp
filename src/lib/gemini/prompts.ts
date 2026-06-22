@@ -31,6 +31,8 @@ interface CarePlanParams {
   tempWinterAvg?: number;
 }
 
+const SOURCES = 'Basér svarene på faktabasert kunnskap fra anerkjente hagebrukskilder som The Spruce, RHS (Royal Horticultural Society) og lignende.';
+
 function buildLightDescription(params: Pick<CarePlanParams, 'lightCondition' | 'luxSummer' | 'luxWinter' | 'windowDirection' | 'distanceToWindowM'>): string {
   if (params.luxSummer || params.luxWinter) {
     const parts: string[] = [];
@@ -119,7 +121,7 @@ Regler for gjødselvalg (følg disse nøyaktig):
 
   const lightDesc = buildLightDescription({ lightCondition, luxSummer, luxWinter, windowDirection, distanceToWindowM });
 
-  return `Du er en norsk hageekspert. Lag en detaljert pleieplan for følgende plante.
+  return `Du er en norsk hageekspert. Lag en detaljert pleieplan for følgende plante. ${SOURCES}
 
 Plante: ${name}${latinPart}
 Type: ${type}
@@ -227,7 +229,7 @@ export function buildPotFertilizingPrompt(params: PotFertilizingParams): string 
 
   const fertilizerNames = activeFertilizers.map((f) => `"${f.name}"`).join(', ');
 
-  return `Du er en norsk hageekspert. Gi en gjødslingsanbefaling for en potte med flere planter.
+  return `Du er en norsk hageekspert. Gi en gjødslingsanbefaling for en potte med flere planter. ${SOURCES}
 
 Dato: ${today}
 By: ${city}
@@ -294,7 +296,7 @@ Rådet skal gjelde den aktuelle perioden generelt – ikke nevn spesifikke plant
 }
 
 export function buildQuickInfoPrompt(plantName: string): string {
-  return `Du er en norsk planteekspert. Gi rask grunnleggende informasjon om planten: ${plantName}
+  return `Du er en norsk planteekspert. Gi rask grunnleggende informasjon om planten: ${plantName} ${SOURCES}
 
 Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal være:
 {
@@ -358,7 +360,7 @@ export function buildZoneRecommendationsPrompt(params: ZoneRecommendationsParams
     ? `\nDETTE ER EN INNENDØRS SONE. Anbefal KUN stueplanter og inneplanter som egner seg for dyrking innendørs hele året. IKKE anbefal utendørsplanter, grønnsaker, frukt, bær eller planter som krever uteplassering. Tenk: tropiske planter, subtropiske prydplanter, urter til vinduskarm, og lignende inneplanter.`
     : '';
 
-  return `Du er en norsk planteekspert. Anbefal 5–8 planter som trives godt i denne sonen.
+  return `Du er en norsk planteekspert. Anbefal 5–8 planter som trives godt i denne sonen. ${SOURCES}
 
 Dato i dag: ${today}
 By: ${city}
@@ -382,8 +384,98 @@ Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal væ
 }`;
 }
 
+interface PlacementZone {
+  name: string;
+  lightCondition: string;
+  luxSummer?: number;
+  luxWinter?: number;
+  windowDirection?: string;
+  distanceToWindowM?: number;
+  hasGrowLight: boolean;
+  hasHeatMat: boolean;
+  isRainExposed: boolean;
+}
+
+interface PlacementLocation {
+  name: string;
+  isOutdoor: boolean;
+  tempSummerAvg?: number;
+  tempWinterAvg?: number;
+  zones: PlacementZone[];
+}
+
+export interface PlantPlacementParams {
+  plantName: string;
+  latinName?: string;
+  plantType: string;
+  city: string;
+  today: string;
+  locations: PlacementLocation[];
+}
+
+export function buildPlantPlacementPrompt(params: PlantPlacementParams): string {
+  const { plantName, latinName, plantType, city, today, locations } = params;
+
+  const locationsText = locations
+    .filter((loc) => loc.zones.length > 0)
+    .map((loc) => {
+      const tempPart = [
+        loc.tempSummerAvg != null ? `~${loc.tempSummerAvg}°C sommer` : null,
+        loc.tempWinterAvg != null ? `~${loc.tempWinterAvg}°C vinter` : null,
+      ]
+        .filter(Boolean)
+        .join(' / ');
+
+      const zonesText = loc.zones
+        .map((zone) => {
+          const lightDesc = buildLightDescription({
+            lightCondition: zone.lightCondition,
+            luxSummer: zone.luxSummer,
+            luxWinter: zone.luxWinter,
+            windowDirection: zone.windowDirection,
+            distanceToWindowM: zone.distanceToWindowM,
+          });
+          const extras: string[] = [];
+          if (zone.hasGrowLight) extras.push('grolys');
+          if (zone.hasHeatMat) extras.push('varmematte');
+          if (zone.isRainExposed) extras.push('regnutsatt');
+          const extrasStr = extras.length > 0 ? ` | ${extras.join(', ')}` : '';
+          return `  - Sone: ${zone.name} | ${lightDesc}${extrasStr}`;
+        })
+        .join('\n');
+
+      return `Lokasjon: ${loc.name} (${loc.isOutdoor ? 'ute' : 'inne'})${tempPart ? ` | Temp: ${tempPart}` : ''}\n${zonesText}`;
+    })
+    .join('\n\n');
+
+  return `Du er en norsk planteekspert. Vurder hvilke av disse sonene som passer for planten. ${SOURCES}
+
+Plante: ${plantName}${latinName ? ` (${latinName})` : ''}
+Type: ${plantType}
+Dato: ${today}
+By: ${city}
+
+Tilgjengelige lokasjoner og soner:
+${locationsText}
+
+Vurder ALLE sonene for planten basert på lysforhold, temperatur og plantens behov. Ranger fra best egnet til minst egnet.
+
+Svar KUN med JSON (ingen markdown, ingen forklaringer):
+{
+  "placements": [
+    {
+      "locationName": "<navn på lokasjon, eksakt som oppgitt>",
+      "zoneName": "<navn på sone, eksakt som oppgitt>",
+      "fit": "god" eller "ok" eller "dårlig",
+      "reason": "<kort forklaring>"
+    }
+  ],
+  "notes": "<generelle råd om hva planten trenger av lys, temperatur og fuktighet>"
+}`;
+}
+
 export function buildDiagnosePrompt(today: string, city: string): string {
-  return `Du er en norsk planteekspert og plantedoktor. Se nøye på bildet og diagnostiser problemet med planten.
+  return `Du er en norsk planteekspert og plantedoktor. Se nøye på bildet og diagnostiser problemet med planten. ${SOURCES}
 
 Dato i dag: ${today}
 By: ${city}

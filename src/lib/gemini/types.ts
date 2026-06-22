@@ -51,6 +51,18 @@ export interface ZoneRecommendationsResponse {
   notes?: string;
 }
 
+export interface PlantPlacement {
+  locationName: string;
+  zoneName: string;
+  fit: 'god' | 'ok' | 'dårlig';
+  reason: string;
+}
+
+export interface PlantPlacementResponse {
+  placements: PlantPlacement[];
+  notes?: string;
+}
+
 export function parseGeminiJSON<T>(text: string): T {
   // Extract JSON object between first { and last } to handle any surrounding text or fencing
   const start = text.indexOf('{');
