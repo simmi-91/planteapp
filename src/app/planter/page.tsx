@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Plus, Leaf, Sparkles, Archive, List, LayoutGrid, AlignJustify } from 'lucide-react';
+import { Plus, Leaf, Sparkles, Archive, List, LayoutGrid, AlignJustify, Palmtree } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input } from '@/components/ui/input';
 import {
@@ -79,6 +79,11 @@ export default function PlanterPage() {
     });
 
   const typeLabel = (type: string) => type.charAt(0).toUpperCase() + type.slice(1);
+
+  function isOnVacation(plant: (typeof plants)[number]): boolean {
+    if (plant.potId) return pots.find((p) => p.id === plant.potId)?.onVacation ?? false;
+    return plant.onVacation ?? false;
+  }
 
   return (
     <>
@@ -204,6 +209,11 @@ export default function PlanterPage() {
                           I dvale
                         </span>
                       )}
+                      {isOnVacation(plant) && (
+                        <span className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-600 border border-amber-200 font-medium">
+                          <Palmtree size={10} /> Ferie
+                        </span>
+                      )}
                       {!plant.geminiPlan && (
                         <span className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-500 border border-amber-200 font-medium">
                           <Sparkles size={10} /> Mangler pleieplan
@@ -241,11 +251,16 @@ export default function PlanterPage() {
                     <p className="text-xs text-[#8FA882] truncate">
                       {typeLabel(plant.type)}{location ? ` · ${location.name}` : ''}
                     </p>
-                    {(plant.status === 'dvale' || !plant.geminiPlan) && (
+                    {(plant.status === 'dvale' || isOnVacation(plant) || !plant.geminiPlan) && (
                       <div className="flex flex-wrap gap-1 mt-1">
                         {plant.status === 'dvale' && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
                             Dvale
+                          </span>
+                        )}
+                        {isOnVacation(plant) && (
+                          <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-600 border border-amber-200 font-medium">
+                            <Palmtree size={9} /> Ferie
                           </span>
                         )}
                         {!plant.geminiPlan && (
@@ -285,7 +300,6 @@ export default function PlanterPage() {
                   <p className="flex-1 min-w-0 text-sm font-medium text-[#2D5016] truncate">
                     {plant.commonName ?? plant.name}
                   </p>
-                  <span className="text-xs text-[#8FA882] shrink-0">{typeLabel(plant.type)}</span>
                   {location && (
                     <span className="text-xs text-[#8FA882] shrink-0 hidden xs:inline truncate max-w-24">
                       {location.name}{zone ? ` · ${zone.name}` : ''}{pot ? ` · ${pot.name}` : ''}
@@ -296,9 +310,13 @@ export default function PlanterPage() {
                       Dvale
                     </span>
                   )}
+                  {isOnVacation(plant) && (
+                    <Palmtree size={12} className="text-amber-500 shrink-0" />
+                  )}
                   {!plant.geminiPlan && (
                     <Sparkles size={12} className="text-amber-400 shrink-0" />
                   )}
+                  <span className="text-xs text-[#8FA882] shrink-0">{typeLabel(plant.type)}</span>
                 </Link>
               );
             })}

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Leaf, BellMinus, Check } from 'lucide-react';
+import { Leaf, BellMinus, Check, Loader2 } from 'lucide-react';
 import { CareTask, Plant, Fertilizer, TaskType } from '@/lib/types';
 import { CheckInDialog } from './CheckInDialog';
 import { SnoozeDialog } from './SnoozeDialog';
@@ -35,9 +35,9 @@ interface TaskCardProps {
   fertilizers: Fertilizer[];
   snoozeDefaultDays: number;
   hideBadge?: boolean;
-  onComplete: (taskId: string, note?: string, fertilizerUsed?: string, date?: string) => void;
+  onComplete: (taskId: string, note?: string, fertilizerUsed?: string, date?: string) => Promise<void>;
   onSnooze: (taskId: string, days: number, note?: string) => void;
-  onUncomplete: (taskId: string) => void;
+  onUncomplete: (taskId: string) => Promise<void>;
 }
 
 export function TaskCard({
@@ -58,6 +58,8 @@ export function TaskCard({
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const [uncompleting, setUncompleting] = useState(false);
 
   const hasFertInfo = task.type === 'gjødsling' && !!plant.geminiPlan?.fertilizingRecommendedType;
   const hasWaterInfo = task.type === 'vanning' && !!plant.geminiPlan?.wateringNotes;
@@ -68,23 +70,28 @@ export function TaskCard({
     ? Math.round((new Date(todayISO).getTime() - new Date(task.dueDate).getTime()) / 86_400_000)
     : 0;
 
-  const checkInPress = useLongPress({
-    onShortPress: () => onComplete(task.id),
-    onLongPress: () => setCheckInOpen(true),
-  });
+  async function handleShortPress() {
+    if (completing) return;
+    setCompleting(true);
+    try {
+      await onComplete(task.id);
+    } finally {
+      setCompleting(false);
+    }
+  }
 
-  const photoPress = useLongPress({
-    onShortPress: () => {},
-    onLongPress: () => router.push(`/planter/${plant.id}`),
+  const checkInPress = useLongPress({
+    onShortPress: handleShortPress,
+    onLongPress: () => setCheckInOpen(true),
   });
 
   return (
     <>
       <div className={`flex items-center gap-3 bg-white rounded-xl border px-3 shadow-sm transition-opacity ${completed ? 'py-1.5 opacity-50' : 'py-3'} border-[#D4E0CC]`}>
-        {/* Plant photo — long press to navigate to plant page */}
+        {/* Plant photo — click to navigate to plant page */}
         <button
-          {...photoPress}
-          className={`relative flex-shrink-0 active:opacity-60 transition-all select-none ${completed ? 'w-7 h-7' : 'w-12 h-12'}`}
+          onClick={() => router.push(`/planter/${plant.id}`)}
+          className={`relative flex-shrink-0 active:opacity-60 transition-all ${completed ? 'w-7 h-7' : 'w-12 h-12'}`}
           aria-label={`Gå til ${plant.name}`}
         >
           <div className="w-full h-full rounded-full overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
@@ -153,13 +160,26 @@ export function TaskCard({
           )}
 
           {completed ? (
-            <button
-              onClick={() => onUncomplete(task.id)}
-              className="w-8 h-8 flex items-center justify-center rounded-full bg-[#2D5016] hover:bg-[#2D5016]/70 transition-colors select-none"
-              aria-label="Angre fullføring"
-            >
-              <Check size={16} className="text-white" />
-            </button>
+            uncompleting ? (
+              <div className="w-8 h-8 flex items-center justify-center">
+                <Loader2 size={18} className="text-[#7BAE4F] animate-spin" />
+              </div>
+            ) : (
+              <button
+                onClick={async () => {
+                  setUncompleting(true);
+                  try { await onUncomplete(task.id); } finally { setUncompleting(false); }
+                }}
+                className="w-8 h-8 flex items-center justify-center rounded-full bg-[#2D5016] hover:bg-[#2D5016]/70 transition-colors select-none"
+                aria-label="Angre fullføring"
+              >
+                <Check size={16} className="text-white" />
+              </button>
+            )
+          ) : completing ? (
+            <div className="w-8 h-8 flex items-center justify-center">
+              <Loader2 size={18} className="text-[#7BAE4F] animate-spin" />
+            </div>
           ) : (
             <button
               {...checkInPress}

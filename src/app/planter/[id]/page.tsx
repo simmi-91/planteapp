@@ -1,732 +1,877 @@
-'use client';
+"use client";
 
-import { use, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Leaf, Pencil, Trash2, Archive, Plus, Undo2, Sprout, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
+import { use, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { EventTypeCombobox } from '@/components/plants/EventTypeCombobox';
-import { CheckInDialog } from '@/components/tasks/CheckInDialog';
-import { PageHeader } from '@/components/layout/PageHeader';
-import { GeminiPlanDisplay } from '@/components/plants/GeminiPlanDisplay';
-import { Button } from '@/components/ui/button';
+    Leaf,
+    Pencil,
+    Trash2,
+    Archive,
+    Plus,
+    Undo2,
+    Sprout,
+    Loader2,
+    ChevronDown,
+    ChevronUp,
+    Palmtree,
+} from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import { EventTypeCombobox } from "@/components/plants/EventTypeCombobox";
+import { CheckInDialog } from "@/components/tasks/CheckInDialog";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { GeminiPlanDisplay } from "@/components/plants/GeminiPlanDisplay";
+import { Button } from "@/components/ui/button";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetFooter,
-} from '@/components/ui/sheet';
-import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
-import { usePlantsStore } from '@/lib/store/plantsStore';
-import { useTasksStore } from '@/lib/store/tasksStore';
-import { useSettingsStore } from '@/lib/store/settingsStore';
-import { callGemini } from '@/lib/gemini/client';
-import { buildPlantPlacementPrompt } from '@/lib/gemini/prompts';
-import { parseGeminiJSON, PlantPlacementResponse, PlantPlacement } from '@/lib/gemini/types';
-import { toISODate, formatLifecycleDate } from '@/lib/utils/dates';
-import { TaskType, CareTask, LIFECYCLE_EVENT_LABELS, PlantLifecycleEvent } from '@/lib/types';
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { usePlantsStore } from "@/lib/store/plantsStore";
+import { useTasksStore } from "@/lib/store/tasksStore";
+import { useSettingsStore } from "@/lib/store/settingsStore";
+import { callGemini } from "@/lib/gemini/client";
+import { buildPlantPlacementPrompt } from "@/lib/gemini/prompts";
+import { parseGeminiJSON, PlantPlacementResponse, PlantPlacement } from "@/lib/gemini/types";
+import { toISODate, formatLifecycleDate } from "@/lib/utils/dates";
+import { TaskType, CareTask, LIFECYCLE_EVENT_LABELS, PlantLifecycleEvent } from "@/lib/types";
 
 const TASK_LABELS: Record<TaskType, string> = {
-  vanning: 'Vanning',
-  gjødsling: 'Gjødsling',
-  ompotting: 'Ompotting',
-  hypping: 'Hypping',
-  sprøyting: 'Sprøyting',
-  beskjæring: 'Beskjæring',
+    vanning: "Vanning",
+    gjødsling: "Gjødsling",
+    ompotting: "Ompotting",
+    hypping: "Hypping",
+    sprøyting: "Sprøyting",
+    beskjæring: "Beskjæring",
 };
 
 const TASK_BADGE_STYLES: Record<TaskType, string> = {
-  vanning: 'bg-blue-100 text-blue-700',
-  gjødsling: 'bg-yellow-100 text-yellow-700',
-  ompotting: 'bg-orange-100 text-orange-700',
-  hypping: 'bg-amber-100 text-amber-700',
-  sprøyting: 'bg-cyan-100 text-cyan-700',
-  beskjæring: 'bg-lime-100 text-lime-700',
+    vanning: "bg-blue-100 text-blue-700",
+    gjødsling: "bg-yellow-100 text-yellow-700",
+    ompotting: "bg-orange-100 text-orange-700",
+    hypping: "bg-amber-100 text-amber-700",
+    sprøyting: "bg-cyan-100 text-cyan-700",
+    beskjæring: "bg-lime-100 text-lime-700",
 };
 
-export default function PlanteDetaljPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = use(params);
-  const router = useRouter();
+export default function PlanteDetaljPage({ params }: { params: Promise<{ id: string }> }) {
+    const { id } = use(params);
+    const router = useRouter();
 
-  const { plants, updatePlant, updatePlantStatus, deletePlant, archivePlant } = usePlantsStore();
-  const { tasks, deleteTasksForPlant, completeTask, uncompleteTask, setTasks } = useTasksStore();
-  const { locations, fertilizers, settings } = useSettingsStore();
+    const { plants, updatePlant, updatePlantStatus, deletePlant, archivePlant } = usePlantsStore();
+    const { tasks, deleteTasksForPlant, completeTask, uncompleteTask, setTasks } = useTasksStore();
+    const { locations, pots, fertilizers, settings, updatePot } = useSettingsStore();
 
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [archiveOpen, setArchiveOpen] = useState(false);
-  const [doNowType, setDoNowType] = useState<TaskType>('vanning');
-  const [doNowOpen, setDoNowOpen] = useState(false);
-  const [archiveNote, setArchiveNote] = useState('');
-  const [archiving, setArchiving] = useState(false);
-  const [logEventOpen, setLogEventOpen] = useState(false);
-  const [logEventType, setLogEventType] = useState('sådd-inne');
-  const [logEventDate, setLogEventDate] = useState(() => toISODate(new Date()));
-  const [logEventNote, setLogEventNote] = useState('');
-  const [logEventSaving, setLogEventSaving] = useState(false);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [archiveOpen, setArchiveOpen] = useState(false);
+    const [doNowType, setDoNowType] = useState<TaskType>("vanning");
+    const [doNowOpen, setDoNowOpen] = useState(false);
+    const [archiveNote, setArchiveNote] = useState("");
+    const [archiving, setArchiving] = useState(false);
+    const [logEventOpen, setLogEventOpen] = useState(false);
+    const [logEventType, setLogEventType] = useState("sådd-inne");
+    const [logEventDate, setLogEventDate] = useState(() => toISODate(new Date()));
+    const [logEventNote, setLogEventNote] = useState("");
+    const [logEventSaving, setLogEventSaving] = useState(false);
 
-  const [placementSheetOpen, setPlacementSheetOpen] = useState(false);
-  const [placementMinimized, setPlacementMinimized] = useState(false);
-  const [placementLoading, setPlacementLoading] = useState(false);
-  const [placementError, setPlacementError] = useState<string | null>(null);
-  const [placementResult, setPlacementResult] = useState<PlantPlacementResponse | null>(null);
+    const [placementSheetOpen, setPlacementSheetOpen] = useState(false);
+    const [placementMinimized, setPlacementMinimized] = useState(false);
+    const [placementLoading, setPlacementLoading] = useState(false);
+    const [placementError, setPlacementError] = useState<string | null>(null);
+    const [placementResult, setPlacementResult] = useState<PlantPlacementResponse | null>(null);
 
-  const plant = plants.find((p) => p.id === id);
+    const plant = plants.find((p) => p.id === id);
 
-  if (!plant) {
-    return (
-      <>
-        <PageHeader title="Plantedetaljer" backHref="/planter" />
-        <div className="p-4 text-center text-[#8FA882]">Planten ble ikke funnet.</div>
-      </>
-    );
-  }
-
-  const location = locations.find((l) => l.id === plant.locationId);
-  const zone = location?.zones.find((z) => z.id === plant.zoneId);
-
-  const todayISO = toISODate(new Date());
-  const plantTasks = tasks
-    .filter(
-      (t) =>
-        t.plantId === plant.id &&
-        !t.completedAt &&
-        (!t.snoozedUntil || t.snoozedUntil < todayISO)
-    )
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-    .slice(0, 2);
-
-  async function handleDelete() {
-    await deleteTasksForPlant(plant!.id);
-    await deletePlant(plant!.id);
-    router.push('/planter');
-  }
-
-  async function handleDoNow(note?: string, fertilizerUsed?: string, date?: string) {
-    const existing = tasks.find(
-      (t) => t.plantId === plant!.id && t.type === doNowType && !t.completedAt
-    );
-    if (existing) {
-      await completeTask(existing.id, plant!, note, fertilizerUsed, date);
-    } else {
-      const dueDate = date ?? toISODate(new Date());
-      const res = await fetch('/api/tasks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plantId: plant!.id, type: doNowType, dueDate }),
-      });
-      const newTask: CareTask = await res.json();
-      setTasks([...tasks, newTask]);
-      await completeTask(newTask.id, plant!, note, fertilizerUsed, date);
+    if (!plant) {
+        return (
+            <>
+                <PageHeader title="Plantedetaljer" backHref="/planter" />
+                <div className="p-4 text-center text-[#8FA882]">Planten ble ikke funnet.</div>
+            </>
+        );
     }
-  }
 
-  async function handleLogEvent() {
-    setLogEventSaving(true);
-    try {
-      const newEvent: PlantLifecycleEvent = {
-        type: logEventType,
-        date: logEventDate,
-        datePrecision: 'day',
-        notes: logEventNote.trim() || undefined,
-      };
-      await updatePlant(plant!.id, {
-        lifecycleHistory: [...(plant!.lifecycleHistory ?? []), newEvent],
-      });
-      setLogEventOpen(false);
-      setLogEventNote('');
-      setLogEventType('sådd-inne');
-    } finally {
-      setLogEventSaving(false);
-    }
-  }
+    const location = locations.find((l) => l.id === plant.locationId);
+    const zone = location?.zones.find((z) => z.id === plant.zoneId);
 
-  async function handleArchive() {
-    setArchiving(true);
-    try {
-      await deleteTasksForPlant(plant!.id);
-      await archivePlant(plant!.id, archiveNote.trim() || undefined);
-      router.push('/planter');
-    } finally {
-      setArchiving(false);
-    }
-  }
+    const todayISO = toISODate(new Date());
+    const plantTasks = tasks
+        .filter(
+            (t) =>
+                t.plantId === plant.id &&
+                !t.completedAt &&
+                (!t.snoozedUntil || t.snoozedUntil < todayISO)
+        )
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+        .slice(0, 2);
 
-  async function openPlacement() {
-    setPlacementResult(null);
-    setPlacementError(null);
-    setPlacementSheetOpen(true);
-    setPlacementMinimized(false);
-    setPlacementLoading(true);
-    try {
-      const prompt = buildPlantPlacementPrompt({
-        plantName: plant!.name,
-        latinName: plant!.latinName,
-        plantType: plant!.type,
-        city: settings.city,
-        today: new Date().toISOString().slice(0, 10),
-        locations: locations.map((loc) => ({
-          name: loc.name,
-          isOutdoor: loc.isOutdoor,
-          tempSummerAvg: loc.tempSummerAvg,
-          tempWinterAvg: loc.tempWinterAvg,
-          zones: loc.zones.map((z) => ({
-            name: z.name,
-            lightCondition: z.lightCondition,
-            luxSummer: z.luxSummer,
-            luxWinter: z.luxWinter,
-            windowDirection: z.windowDirection,
-            distanceToWindowM: z.distanceToWindowM,
-            hasGrowLight: z.hasGrowLight,
-            hasHeatMat: z.hasHeatMat,
-            isRainExposed: z.isRainExposed,
-          })),
-        })),
-      });
-      const text = await callGemini(prompt, settings.geminiModel);
-      setPlacementResult(parseGeminiJSON<PlantPlacementResponse>(text));
-    } catch (err) {
-      setPlacementError(err instanceof Error ? err.message : 'Ukjent feil');
-    } finally {
-      setPlacementLoading(false);
-    }
-  }
+    const pot = plant.potId ? pots.find((p) => p.id === plant.potId) : undefined;
+    const onVacation = pot ? (pot.onVacation ?? false) : (plant.onVacation ?? false);
 
-  function minimizePlacement() {
-    setPlacementSheetOpen(false);
-    setPlacementMinimized(true);
-  }
-
-  function restorePlacement() {
-    setPlacementMinimized(false);
-    setPlacementSheetOpen(true);
-  }
-
-  function closePlacement() {
-    setPlacementSheetOpen(false);
-    setPlacementMinimized(false);
-  }
-
-  return (
-    <>
-      <PageHeader
-        title={plant.commonName ?? plant.name}
-        backHref="/planter"
-        action={
-          <Link href={`/planter/${plant.id}/rediger`}>
-            <Pencil size={18} className="text-[#2D5016]" />
-          </Link>
+    async function toggleVacation() {
+        const p = plant!;
+        if (p.potId && pot) {
+            if (pot.onVacation) {
+                await updatePot(p.potId, { onVacation: false });
+                const potPlants = plants.filter((pl) => pl.potId === p.potId);
+                const openWatering = tasks.filter(
+                    (t) => potPlants.some((pl) => pl.id === t.plantId) && t.type === "vanning" && !t.completedAt
+                );
+                for (const task of openWatering) {
+                    const pp = potPlants.find((pl) => pl.id === task.plantId)!;
+                    await completeTask(task.id, pp);
+                }
+            } else {
+                await updatePot(p.potId, { onVacation: true });
+            }
+        } else {
+            if (p.onVacation) {
+                await updatePlant(p.id, { onVacation: false });
+                const openWatering = tasks.filter(
+                    (t) => t.plantId === p.id && t.type === "vanning" && !t.completedAt
+                );
+                for (const task of openWatering) {
+                    await completeTask(task.id, p);
+                }
+            } else {
+                await updatePlant(p.id, { onVacation: true });
+            }
         }
-      />
+    }
 
-      <div className="pb-24 max-w-lg mx-auto">
-        {/* Photo */}
-        <div className="w-full aspect-square max-h-64 overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
-          {plant.photo ? (
-            <img
-              src={plant.photo}
-              alt={plant.name}
-              className="w-full h-full object-cover"
+    async function handleDelete() {
+        await deleteTasksForPlant(plant!.id);
+        await deletePlant(plant!.id);
+        router.push("/planter");
+    }
+
+    async function handleDoNow(note?: string, fertilizerUsed?: string, date?: string) {
+        const existing = tasks.find(
+            (t) => t.plantId === plant!.id && t.type === doNowType && !t.completedAt
+        );
+        if (existing) {
+            await completeTask(existing.id, plant!, note, fertilizerUsed, date);
+        } else {
+            const dueDate = date ?? toISODate(new Date());
+            const res = await fetch("/api/tasks", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ plantId: plant!.id, type: doNowType, dueDate }),
+            });
+            const newTask: CareTask = await res.json();
+            setTasks([...tasks, newTask]);
+            await completeTask(newTask.id, plant!, note, fertilizerUsed, date);
+        }
+    }
+
+    async function handleLogEvent() {
+        setLogEventSaving(true);
+        try {
+            const newEvent: PlantLifecycleEvent = {
+                type: logEventType,
+                date: logEventDate,
+                datePrecision: "day",
+                notes: logEventNote.trim() || undefined,
+            };
+            await updatePlant(plant!.id, {
+                lifecycleHistory: [...(plant!.lifecycleHistory ?? []), newEvent],
+            });
+            setLogEventOpen(false);
+            setLogEventNote("");
+            setLogEventType("sådd-inne");
+        } finally {
+            setLogEventSaving(false);
+        }
+    }
+
+    async function handleArchive() {
+        setArchiving(true);
+        try {
+            await deleteTasksForPlant(plant!.id);
+            await archivePlant(plant!.id, archiveNote.trim() || undefined);
+            router.push("/planter");
+        } finally {
+            setArchiving(false);
+        }
+    }
+
+    async function openPlacement() {
+        setPlacementResult(null);
+        setPlacementError(null);
+        setPlacementSheetOpen(true);
+        setPlacementMinimized(false);
+        setPlacementLoading(true);
+        try {
+            const prompt = buildPlantPlacementPrompt({
+                plantName: plant!.name,
+                latinName: plant!.latinName,
+                plantType: plant!.type,
+                city: settings.city,
+                today: new Date().toISOString().slice(0, 10),
+                locations: locations.map((loc) => ({
+                    name: loc.name,
+                    isOutdoor: loc.isOutdoor,
+                    tempSummerAvg: loc.tempSummerAvg,
+                    tempWinterAvg: loc.tempWinterAvg,
+                    zones: loc.zones.map((z) => ({
+                        name: z.name,
+                        lightCondition: z.lightCondition,
+                        luxSummer: z.luxSummer,
+                        luxWinter: z.luxWinter,
+                        windowDirection: z.windowDirection,
+                        distanceToWindowM: z.distanceToWindowM,
+                        hasGrowLight: z.hasGrowLight,
+                        hasHeatMat: z.hasHeatMat,
+                        isRainExposed: z.isRainExposed,
+                    })),
+                })),
+            });
+            const text = await callGemini(prompt, settings.geminiModel);
+            setPlacementResult(parseGeminiJSON<PlantPlacementResponse>(text));
+        } catch (err) {
+            setPlacementError(err instanceof Error ? err.message : "Ukjent feil");
+        } finally {
+            setPlacementLoading(false);
+        }
+    }
+
+    function minimizePlacement() {
+        setPlacementSheetOpen(false);
+        setPlacementMinimized(true);
+    }
+
+    function restorePlacement() {
+        setPlacementMinimized(false);
+        setPlacementSheetOpen(true);
+    }
+
+    function closePlacement() {
+        setPlacementSheetOpen(false);
+        setPlacementMinimized(false);
+    }
+
+    return (
+        <>
+            <PageHeader
+                title={plant.commonName ?? plant.name}
+                backHref="/planter"
+                action={
+                    <Link href={`/planter/${plant.id}/rediger`}>
+                        <Pencil size={18} className="text-[#2D5016]" />
+                    </Link>
+                }
             />
-          ) : (
-            <Leaf size={64} className="text-[#7BAE4F]" />
-          )}
-        </div>
 
-        <div className="px-4 py-4 flex flex-col gap-4">
-          {/* Name + Latin */}
-          <div>
-            <h1 className="text-xl font-bold text-[#2D5016]">
-              {plant.commonName ?? plant.name}
-            </h1>
-            {plant.latinName && (
-              <p className="text-sm italic text-[#8FA882]">{plant.latinName}</p>
-            )}
-          </div>
-
-          {/* Badges */}
-          <div className="flex flex-wrap gap-2">
-            {plant.status === 'dvale' && (
-              <span className="text-sm px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-medium">
-                I dvale
-              </span>
-            )}
-            <span className="text-sm px-3 py-1 rounded-full bg-[#F0F4EC] text-[#8FA882] font-medium border border-[#D4E0CC]">
-              {plant.type.charAt(0).toUpperCase() + plant.type.slice(1)}
-            </span>
-          </div>
-
-          {/* Status toggle for stauder */}
-          {plant.type === 'staude' && (
-            <button
-              onClick={() => updatePlantStatus(plant.id, plant.status === 'dvale' ? 'aktiv' : 'dvale')}
-              className={`self-start text-sm font-medium px-4 py-2 rounded-lg border transition-colors ${
-                plant.status === 'dvale'
-                  ? 'bg-green-50 text-green-700 border-green-300 hover:bg-green-100'
-                  : 'bg-blue-50 text-blue-700 border-blue-300 hover:bg-blue-100'
-              }`}
-            >
-              {plant.status === 'dvale' ? 'Aktiver plante' : 'Sett i dvale'}
-            </button>
-          )}
-
-          {/* Location info */}
-          <div className="bg-white border border-[#D4E0CC] rounded-xl p-3 flex flex-col gap-1">
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">Plassering</p>
-              {locations.length > 0 && (
-                <button
-                  type="button"
-                  onClick={openPlacement}
-                  className="flex items-center gap-1 text-xs text-[#7BAE4F] font-medium hover:text-[#2D5016] transition-colors"
-                >
-                  <Sprout size={13} />
-                  Hvor kan den stå?
-                </button>
-              )}
-            </div>
-            <p className="text-sm text-[#2D5016]">
-              {location?.name ?? '—'}
-              {zone ? ` → ${zone.name}` : ''}
-            </p>
-          </div>
-
-          {/* Next tasks */}
-          {plantTasks.length > 0 && (
-            <div>
-              <h2 className="text-sm font-bold text-[#2D5016] mb-2">Neste gjøremål</h2>
-              <div className="flex flex-col gap-2">
-                {plantTasks.map((t) => (
-                  <div
-                    key={t.id}
-                    className="flex items-center justify-between bg-white border border-[#D4E0CC] rounded-xl px-3 py-2"
-                  >
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full font-medium ${TASK_BADGE_STYLES[t.type]}`}
-                    >
-                      {TASK_LABELS[t.type]}
-                    </span>
-                    <span className="text-xs text-[#8FA882]">{t.dueDate}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Notes */}
-          {plant.notes && (
-            <div>
-              <h2 className="text-sm font-bold text-[#2D5016] mb-1">Notater</h2>
-              <p className="text-sm text-[#8FA882]">{plant.notes}</p>
-            </div>
-          )}
-
-          {/* Gemini plan */}
-          <GeminiPlanDisplay plan={plant.geminiPlan} isLoading={false} />
-
-          {/* Photo history */}
-          {plant.photoHistory.length > 0 && (
-            <div>
-              <h2 className="text-sm font-bold text-[#2D5016] mb-2">Veksthistorikk</h2>
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {plant.photoHistory.map((entry, i) => (
-                  <div key={i} className="flex-shrink-0">
-                    <img
-                      src={entry.photo}
-                      alt={`${entry.stage ?? ''} – ${entry.date}`}
-                      className="w-20 h-20 rounded-lg object-cover border border-[#D4E0CC]"
-                    />
-                    {entry.stage && (
-                      <p className="text-xs text-[#8FA882] text-center mt-0.5">
-                        {entry.stage}
-                      </p>
+            <div className="pb-24 max-w-lg mx-auto">
+                {/* Photo */}
+                <div className="w-full aspect-square max-h-64 overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
+                    {plant.photo ? (
+                        <img
+                            src={plant.photo}
+                            alt={plant.name}
+                            className="w-full h-full object-cover"
+                        />
+                    ) : (
+                        <Leaf size={64} className="text-[#7BAE4F]" />
                     )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Lifecycle history */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <h2 className="text-sm font-bold text-[#2D5016]">Historikk</h2>
-              <button
-                onClick={() => { setLogEventDate(toISODate(new Date())); setLogEventOpen(true); }}
-                className="flex items-center gap-1 text-xs text-[#7BAE4F] font-medium hover:text-[#2D5016] transition-colors"
-              >
-                <Plus size={14} /> Logg hendelse
-              </button>
-            </div>
-            {(plant.lifecycleHistory?.length ?? 0) > 0 ? (
-              <ul className="flex flex-col gap-1.5">
-                {[...plant.lifecycleHistory]
-                  .sort((a, b) => a.date.localeCompare(b.date))
-                  .map((event, i) => (
-                    <li key={i} className="flex items-start gap-3 group">
-                      <div className="flex flex-col items-center shrink-0 mt-1">
-                        <div className="w-2 h-2 rounded-full bg-[#7BAE4F]" />
-                        {i < plant.lifecycleHistory.length - 1 && (
-                          <div className="w-px flex-1 bg-[#D4E0CC] mt-1 min-h-4" />
-                        )}
-                      </div>
-                      <div className="flex-1 flex flex-col gap-0.5 pb-2">
-                        <span className="text-sm font-medium text-[#2D5016]">
-                          {LIFECYCLE_EVENT_LABELS[event.type] ?? event.type}
-                        </span>
-                        <span className="text-xs text-[#8FA882]">
-                          {formatLifecycleDate(event.date, event.datePrecision)}
-                        </span>
-                        {event.notes && (
-                          <span className="text-xs text-[#5A7A40] italic">{event.notes}</span>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => {
-                          const updated = plant.lifecycleHistory.filter(
-                            (e) => !(e.date === event.date && e.type === event.type && e.notes === event.notes)
-                          );
-                          updatePlant(plant.id, { lifecycleHistory: updated });
-                        }}
-                        className="shrink-0 p-1 text-[#D4E0CC] hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
-                        aria-label="Slett hendelse"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </li>
-                  ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-[#8FA882]">Ingen hendelser logget ennå.</p>
-            )}
-          </div>
-
-          {/* Gjør nå */}
-          <div className="bg-white border border-[#D4E0CC] rounded-xl p-3 flex flex-col gap-2">
-            <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">Gjør nå</p>
-            <div className="flex gap-2">
-              <Select
-                value={doNowType}
-                onValueChange={(v) => setDoNowType(v as TaskType)}
-              >
-                <SelectTrigger className="flex-1 h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(TASK_LABELS) as TaskType[]).map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {TASK_LABELS[type]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-9 px-4"
-                onClick={() => setDoNowOpen(true)}
-              >
-                Gjør nå
-              </Button>
-            </div>
-          </div>
-
-          {/* Logg */}
-          {(() => {
-            const completedTasks = tasks
-              .filter((t) => t.plantId === plant.id && t.completedAt)
-              .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
-            if (completedTasks.length === 0) return null;
-            return (
-              <div>
-                <h2 className="text-sm font-bold text-[#2D5016] mb-2">Logg</h2>
-                <div className="bg-white border border-[#D4E0CC] rounded-xl overflow-hidden">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-[#D4E0CC] bg-[#F0F4EC]">
-                        <th className="text-left px-3 py-2 text-xs font-medium text-[#8FA882]">Dato</th>
-                        <th className="text-left px-3 py-2 text-xs font-medium text-[#8FA882]">Gjøremål</th>
-                        <th className="text-left px-3 py-2 text-xs font-medium text-[#8FA882]">Info</th>
-                        <th className="w-8" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {completedTasks.map((t) => {
-                        const fertName = t.fertilizerUsed
-                          ? (fertilizers.find((f) => f.id === t.fertilizerUsed)?.name ?? t.fertilizerUsed)
-                          : null;
-                        const dateStr = new Date(t.completedAt!).toLocaleDateString('nb-NO', {
-                          day: '2-digit', month: '2-digit', year: 'numeric',
-                        });
-                        const info = [fertName, t.note].filter(Boolean).join(' · ');
-                        return (
-                          <tr key={t.id} className="border-b border-[#D4E0CC] last:border-b-0 group">
-                            <td className="px-3 py-2 text-xs text-[#8FA882] whitespace-nowrap">{dateStr}</td>
-                            <td className="px-3 py-2 whitespace-nowrap">
-                              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TASK_BADGE_STYLES[t.type]}`}>
-                                {TASK_LABELS[t.type]}
-                              </span>
-                            </td>
-                            <td className="px-3 py-2 text-xs text-[#5A7A40]">{info || '—'}</td>
-                            <td className="pr-2 text-right">
-                              <button
-                                onClick={() => uncompleteTask(t.id)}
-                                className="p-1 text-[#D4E0CC] hover:text-[#8FA882] transition-colors opacity-0 group-hover:opacity-100"
-                                aria-label="Angre"
-                                title="Angre"
-                              >
-                                <Undo2 size={13} />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
                 </div>
-              </div>
-            );
-          })()}
 
-          {/* Actions */}
-          <div className="flex gap-2 pt-2 flex-wrap">
-            <Button
-              variant="outline"
-              className="flex-1 h-10 min-w-24"
-              onClick={() => router.push(`/planter/${plant.id}/rediger`)}
-            >
-              <Pencil size={14} className="mr-1" /> Rediger
-            </Button>
-            <Button
-              variant="outline"
-              className="flex-1 h-10 min-w-28 text-amber-700 border-amber-300 hover:bg-amber-50"
-              onClick={() => setArchiveOpen(true)}
-            >
-              <Archive size={14} className="mr-1" /> Avslutt sesong
-            </Button>
-            <Button
-              variant="destructive"
-              className="flex-1 h-10 min-w-24"
-              onClick={() => setDeleteOpen(true)}
-            >
-              <Trash2 size={14} className="mr-1" /> Slett
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      <CheckInDialog
-        open={doNowOpen}
-        onClose={() => setDoNowOpen(false)}
-        taskType={doNowType}
-        fertilizers={doNowType === 'gjødsling' ? fertilizers : undefined}
-        onConfirm={handleDoNow}
-      />
-
-      {/* Log event dialog */}
-      <Dialog open={logEventOpen} onOpenChange={(o) => { if (!o) { setLogEventOpen(false); setLogEventNote(''); } }}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Logg hendelse</DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col gap-3 py-1">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-[#2D5016]">Hendelse</label>
-              <EventTypeCombobox value={logEventType} onChange={setLogEventType} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-[#2D5016]">Dato</label>
-              <Input
-                type="date"
-                value={logEventDate}
-                max={toISODate(new Date())}
-                onChange={(e) => setLogEventDate(e.target.value)}
-                className="h-9"
-              />
-            </div>
-            <Textarea
-              placeholder="Merknad…"
-              value={logEventNote}
-              onChange={(e) => setLogEventNote(e.target.value)}
-              className="min-h-16 resize-none"
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => { setLogEventOpen(false); setLogEventNote(''); }}>
-              Avbryt
-            </Button>
-            <Button
-              className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80"
-              onClick={handleLogEvent}
-              disabled={logEventSaving || !logEventDate}
-            >
-              {logEventSaving ? 'Lagrer…' : 'Lagre'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Archive dialog */}
-      <Dialog open={archiveOpen} onOpenChange={(o) => { if (!o) { setArchiveOpen(false); setArchiveNote(''); } }}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Avslutt sesong</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-[#8FA882]">
-            <span className="font-semibold text-[#2D5016]">{plant.commonName ?? plant.name}</span> flyttes
-            til arkivet og alle aktive oppgaver slettes. Du kan gjenopprette planten senere.
-          </p>
-          <Textarea
-            placeholder="Merknad — f.eks. «God høst!»"
-            value={archiveNote}
-            onChange={(e) => setArchiveNote(e.target.value)}
-            className="min-h-16 resize-none"
-          />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => { setArchiveOpen(false); setArchiveNote(''); }}>
-              Avbryt
-            </Button>
-            <Button
-              className="bg-amber-700 text-white hover:bg-amber-800"
-              onClick={handleArchive}
-              disabled={archiving}
-            >
-              {archiving ? 'Arkiverer…' : 'Avslutt sesong'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete confirmation dialog */}
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Slett plante</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-[#8FA882]">
-            Er du sikker på at du vil slette{' '}
-            <span className="font-semibold text-[#2D5016]">
-              {plant.commonName ?? plant.name}
-            </span>
-            ? Dette kan ikke angres.
-          </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteOpen(false)}>
-              Avbryt
-            </Button>
-            <Button variant="destructive" onClick={handleDelete}>
-              Slett
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Placement sheet */}
-      <Sheet open={placementSheetOpen} onOpenChange={(open) => { if (!open) minimizePlacement(); }}>
-        <SheetContent side="bottom" showCloseButton={false}>
-          <SheetHeader className="relative">
-            <SheetTitle className="flex items-center gap-2 text-plant-primary pr-10">
-              <Sprout size={18} className="text-[#7BAE4F] shrink-0" />
-              Hvor kan {plant.commonName ?? plant.name} stå?
-            </SheetTitle>
-            <button
-              type="button"
-              onClick={minimizePlacement}
-              className="absolute top-0 right-0 p-1.5 rounded-lg text-[#8FA882] hover:text-[#2D5016] hover:bg-[#F0F4EC] transition-colors"
-              aria-label="Minimer"
-            >
-              <ChevronDown size={18} />
-            </button>
-          </SheetHeader>
-
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2 max-h-[60vh]">
-            {placementLoading && (
-              <div className="flex items-center justify-center gap-2 py-8 text-plant-muted">
-                <Loader2 size={20} className="animate-spin" />
-                <span className="text-sm">Vurderer plasseringsalternativer…</span>
-              </div>
-            )}
-
-            {placementError && (
-              <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">
-                {placementError}
-              </div>
-            )}
-
-            {placementResult && (
-              <>
-                {placementResult.notes && (
-                  <div className="rounded-lg border border-[#D4E0CC] bg-[#F0F4EC] px-4 py-3">
-                    <p className="text-xs font-medium text-[#2D5016] mb-1">Plantens behov</p>
-                    <p className="text-xs text-[#8FA882] leading-relaxed">{placementResult.notes}</p>
-                  </div>
-                )}
-
-                {placementResult.placements.map((p: PlantPlacement, i: number) => {
-                  const fitColors = {
-                    god: 'bg-green-50 border-green-200 text-green-700',
-                    ok: 'bg-amber-50 border-amber-200 text-amber-700',
-                    dårlig: 'bg-[#F0F4EC] border-[#D4E0CC] text-[#8FA882]',
-                  };
-                  const fitLabel = { god: 'God', ok: 'Ok', dårlig: 'Dårlig' };
-                  return (
-                    <div key={i} className="rounded-lg border border-[#D4E0CC] bg-white px-4 py-3 flex gap-3 items-start">
-                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full border shrink-0 mt-0.5 ${fitColors[p.fit]}`}>
-                        {fitLabel[p.fit]}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-[#2D5016]">
-                          {p.locationName} → {p.zoneName}
-                        </p>
-                        <p className="text-xs text-[#8FA882] mt-0.5 leading-relaxed">{p.reason}</p>
-                      </div>
+                <div className="px-4 py-4 flex flex-col gap-4">
+                    {/* Name + Latin */}
+                    <div>
+                        <h1 className="text-xl font-bold text-[#2D5016]">
+                            {plant.commonName ?? plant.name}
+                        </h1>
+                        {plant.latinName && (
+                            <p className="text-sm italic text-[#8FA882]">{plant.latinName}</p>
+                        )}
                     </div>
-                  );
-                })}
-              </>
-            )}
-          </div>
 
-          <SheetFooter className="flex-row justify-end gap-2">
-            <Button variant="outline" onClick={closePlacement}>Lukk</Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+                    {/* Badges */}
+                    <div className="flex flex-wrap gap-2">
+                        {plant.status === "dvale" && (
+                            <span className="text-sm px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-medium">
+                                I dvale
+                            </span>
+                        )}
+                        <span className="text-sm px-3 py-1 rounded-full bg-[#F0F4EC] text-[#8FA882] font-medium border border-[#D4E0CC]">
+                            {plant.type.charAt(0).toUpperCase() + plant.type.slice(1)}
+                        </span>
+                    </div>
 
-      {placementMinimized && (
-        <div className="fixed bottom-20 left-0 right-0 z-50 px-4">
-          <button
-            type="button"
-            onClick={restorePlacement}
-            className="w-full bg-white border border-[#D4E0CC] rounded-xl shadow-lg px-4 py-3 flex items-center gap-3 hover:bg-[#F0F4EC] transition-colors"
-          >
-            <Sprout size={16} className="text-[#7BAE4F] shrink-0" />
-            <span className="text-sm font-medium text-[#2D5016] flex-1 text-left truncate">
-              Hvor kan {plant.commonName ?? plant.name} stå?
-            </span>
-            {placementLoading && (
-              <Loader2 size={14} className="text-[#7BAE4F] animate-spin shrink-0" />
+                    {/* Status toggle for stauder */}
+                    {plant.type === "staude" && (
+                        <button
+                            onClick={() =>
+                                updatePlantStatus(
+                                    plant.id,
+                                    plant.status === "dvale" ? "aktiv" : "dvale"
+                                )
+                            }
+                            className={`self-start text-sm font-medium px-4 py-2 rounded-lg border transition-colors ${
+                                plant.status === "dvale"
+                                    ? "bg-green-50 text-green-700 border-green-300 hover:bg-green-100"
+                                    : "bg-blue-50 text-blue-700 border-blue-300 hover:bg-blue-100"
+                            }`}>
+                            {plant.status === "dvale" ? "Aktiver plante" : "Sett i dvale"}
+                        </button>
+                    )}
+
+                    {/* Location info */}
+                    <div className="bg-white border border-[#D4E0CC] rounded-xl p-3 flex flex-col gap-1">
+                        <div className="flex items-center justify-between">
+                            <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">
+                                Plassering
+                            </p>
+                            {locations.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={openPlacement}
+                                    className="flex items-center gap-1 text-xs text-[#7BAE4F] font-medium hover:text-[#2D5016] transition-colors">
+                                    <Sprout size={13} />
+                                    Hvor kan den stå?
+                                </button>
+                            )}
+                        </div>
+                        <p className="text-sm text-[#2D5016]">
+                            {location?.name ?? "—"}
+                            {zone ? ` → ${zone.name}` : ""}
+                        </p>
+                    </div>
+
+                    {/* Vacation toggle */}
+                    <div className="bg-white border border-[#D4E0CC] rounded-xl p-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                            <Palmtree size={16} className={onVacation ? "text-amber-500" : "text-[#8FA882]"} />
+                            <div>
+                                <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">
+                                    Ferievanning
+                                </p>
+                                <p className="text-sm text-[#2D5016]">
+                                    {pot
+                                        ? `Potte: ${pot.name}`
+                                        : "Denne planten"}
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            onClick={toggleVacation}
+                            className={`text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors ${
+                                onVacation
+                                    ? "bg-amber-100 text-amber-700 border-amber-300 hover:bg-amber-200"
+                                    : "bg-[#F0F4EC] text-[#8FA882] border-[#D4E0CC] hover:border-amber-300 hover:text-amber-600"
+                            }`}
+                        >
+                            {onVacation ? "Ferie på" : "Ferie av"}
+                        </button>
+                    </div>
+
+                    {/* Next tasks */}
+                    {plantTasks.length > 0 && (
+                        <div>
+                            <h2 className="text-sm font-bold text-[#2D5016] mb-2">
+                                Neste gjøremål
+                            </h2>
+                            <div className="flex flex-col gap-2">
+                                {plantTasks.map((t) => (
+                                    <div
+                                        key={t.id}
+                                        className="flex items-center justify-between bg-white border border-[#D4E0CC] rounded-xl px-3 py-2">
+                                        <span
+                                            className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                                                TASK_BADGE_STYLES[t.type]
+                                            }`}>
+                                            {TASK_LABELS[t.type]}
+                                        </span>
+                                        <span className="text-xs text-[#8FA882]">{t.dueDate}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Notes */}
+                    {plant.notes && (
+                        <div>
+                            <h2 className="text-sm font-bold text-[#2D5016] mb-1">Notater</h2>
+                            <p className="text-sm text-[#8FA882]">{plant.notes}</p>
+                        </div>
+                    )}
+
+                    {/* Gemini plan */}
+                    <GeminiPlanDisplay plan={plant.geminiPlan} isLoading={false} />
+
+                    {/* Photo history */}
+                    {plant.photoHistory.length > 0 && (
+                        <div>
+                            <h2 className="text-sm font-bold text-[#2D5016] mb-2">
+                                Veksthistorikk
+                            </h2>
+                            <div className="flex gap-2 overflow-x-auto pb-1">
+                                {plant.photoHistory.map((entry, i) => (
+                                    <div key={i} className="flex-shrink-0">
+                                        <img
+                                            src={entry.photo}
+                                            alt={`${entry.stage ?? ""} – ${entry.date}`}
+                                            className="w-20 h-20 rounded-lg object-cover border border-[#D4E0CC]"
+                                        />
+                                        {entry.stage && (
+                                            <p className="text-xs text-[#8FA882] text-center mt-0.5">
+                                                {entry.stage}
+                                            </p>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Lifecycle history */}
+                    <div>
+                        <div className="flex items-center justify-between mb-2">
+                            <h2 className="text-sm font-bold text-[#2D5016]">Historikk</h2>
+                            <button
+                                onClick={() => {
+                                    setLogEventDate(toISODate(new Date()));
+                                    setLogEventOpen(true);
+                                }}
+                                className="flex items-center gap-1 text-xs text-[#7BAE4F] font-medium hover:text-[#2D5016] transition-colors">
+                                <Plus size={14} /> Logg hendelse
+                            </button>
+                        </div>
+                        {(plant.lifecycleHistory?.length ?? 0) > 0 ? (
+                            <ul className="flex flex-col gap-1.5">
+                                {[...plant.lifecycleHistory]
+                                    .sort((a, b) => a.date.localeCompare(b.date))
+                                    .map((event, i) => (
+                                        <li key={i} className="flex items-start gap-3 group">
+                                            <div className="flex flex-col items-center shrink-0 mt-1">
+                                                <div className="w-2 h-2 rounded-full bg-[#7BAE4F]" />
+                                                {i < plant.lifecycleHistory.length - 1 && (
+                                                    <div className="w-px flex-1 bg-[#D4E0CC] mt-1 min-h-4" />
+                                                )}
+                                            </div>
+                                            <div className="flex-1 flex flex-col gap-0.5 pb-2">
+                                                <span className="text-sm font-medium text-[#2D5016]">
+                                                    {LIFECYCLE_EVENT_LABELS[event.type] ??
+                                                        event.type}
+                                                </span>
+                                                <span className="text-xs text-[#8FA882]">
+                                                    {formatLifecycleDate(
+                                                        event.date,
+                                                        event.datePrecision
+                                                    )}
+                                                </span>
+                                                {event.notes && (
+                                                    <span className="text-xs text-[#5A7A40] italic">
+                                                        {event.notes}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <button
+                                                onClick={() => {
+                                                    const updated = plant.lifecycleHistory.filter(
+                                                        (e) =>
+                                                            !(
+                                                                e.date === event.date &&
+                                                                e.type === event.type &&
+                                                                e.notes === event.notes
+                                                            )
+                                                    );
+                                                    updatePlant(plant.id, {
+                                                        lifecycleHistory: updated,
+                                                    });
+                                                }}
+                                                className="shrink-0 p-1 text-[#D4E0CC] hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                                                aria-label="Slett hendelse">
+                                                <Trash2 size={13} />
+                                            </button>
+                                        </li>
+                                    ))}
+                            </ul>
+                        ) : (
+                            <p className="text-sm text-[#8FA882]">Ingen hendelser logget ennå.</p>
+                        )}
+                    </div>
+
+                    {/* Gjør nå */}
+                    <div className="bg-white border border-[#D4E0CC] rounded-xl p-3 flex flex-col gap-2">
+                        <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">
+                            Gjør nå
+                        </p>
+                        <div className="flex gap-2">
+                            <Select
+                                value={doNowType}
+                                onValueChange={(v) => setDoNowType(v as TaskType)}>
+                                <SelectTrigger className="flex-1 h-9">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {(Object.keys(TASK_LABELS) as TaskType[]).map((type) => (
+                                        <SelectItem key={type} value={type}>
+                                            {TASK_LABELS[type]}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <Button
+                                className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-9 px-4"
+                                onClick={() => setDoNowOpen(true)}>
+                                Gjør nå
+                            </Button>
+                        </div>
+                    </div>
+
+                    {/* Logg */}
+                    {(() => {
+                        const completedTasks = tasks
+                            .filter((t) => t.plantId === plant.id && t.completedAt)
+                            .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
+                        if (completedTasks.length === 0) return null;
+                        return (
+                            <div>
+                                <h2 className="text-sm font-bold text-[#2D5016] mb-2">Logg</h2>
+                                <div className="bg-white border border-[#D4E0CC] rounded-xl overflow-hidden">
+                                    <table className="w-full text-sm">
+                                        <thead>
+                                            <tr className="border-b border-[#D4E0CC] bg-[#F0F4EC]">
+                                                <th className="text-left px-3 py-2 text-xs font-medium text-[#8FA882]">
+                                                    Dato
+                                                </th>
+                                                <th className="text-left px-3 py-2 text-xs font-medium text-[#8FA882]">
+                                                    Gjøremål
+                                                </th>
+                                                <th className="text-left px-3 py-2 text-xs font-medium text-[#8FA882]">
+                                                    Info
+                                                </th>
+                                                <th className="w-8" />
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {completedTasks.map((t) => {
+                                                const fertName = t.fertilizerUsed
+                                                    ? fertilizers.find(
+                                                          (f) => f.id === t.fertilizerUsed
+                                                      )?.name ?? t.fertilizerUsed
+                                                    : null;
+                                                const dateStr = new Date(
+                                                    t.completedAt!
+                                                ).toLocaleDateString("nb-NO", {
+                                                    day: "2-digit",
+                                                    month: "2-digit",
+                                                    year: "numeric",
+                                                });
+                                                const info = [fertName, t.note]
+                                                    .filter(Boolean)
+                                                    .join(" · ");
+                                                return (
+                                                    <tr
+                                                        key={t.id}
+                                                        className="border-b border-[#D4E0CC] last:border-b-0 group">
+                                                        <td className="px-3 py-2 text-xs text-[#8FA882] whitespace-nowrap">
+                                                            {dateStr}
+                                                        </td>
+                                                        <td className="px-3 py-2 whitespace-nowrap">
+                                                            <span
+                                                                className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                                                                    TASK_BADGE_STYLES[t.type]
+                                                                }`}>
+                                                                {TASK_LABELS[t.type]}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-3 py-2 text-xs text-[#5A7A40]">
+                                                            {info || "—"}
+                                                        </td>
+                                                        <td className="pr-2 text-right">
+                                                            <button
+                                                                onClick={() => uncompleteTask(t.id)}
+                                                                className="p-1 text-[#D4E0CC] hover:text-[#8FA882] transition-colors opacity-0 group-hover:opacity-100"
+                                                                aria-label="Angre"
+                                                                title="Angre">
+                                                                <Undo2 size={13} />
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        );
+                    })()}
+
+                    {/* Actions */}
+                    <div className="flex gap-1 pt-2 flex-wrap">
+                        <Button
+                            variant="outline"
+                            className="flex-1 h-10 min-w-24"
+                            onClick={() => router.push(`/planter/${plant.id}/rediger`)}>
+                            <Pencil size={14} /> Rediger
+                        </Button>
+                        <Button
+                            variant="outline"
+                            className="flex-1 h-10 min-w-28 text-amber-700 border-amber-300 hover:bg-amber-50"
+                            onClick={() => setArchiveOpen(true)}>
+                            <Archive size={14} /> Avslutt sesong
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            className="flex-1 h-10 min-w-24"
+                            onClick={() => setDeleteOpen(true)}>
+                            <Trash2 size={14} /> Slett
+                        </Button>
+                    </div>
+                </div>
+            </div>
+
+            <CheckInDialog
+                open={doNowOpen}
+                onClose={() => setDoNowOpen(false)}
+                taskType={doNowType}
+                fertilizers={doNowType === "gjødsling" ? fertilizers : undefined}
+                onConfirm={handleDoNow}
+            />
+
+            {/* Log event dialog */}
+            <Dialog
+                open={logEventOpen}
+                onOpenChange={(o) => {
+                    if (!o) {
+                        setLogEventOpen(false);
+                        setLogEventNote("");
+                    }
+                }}>
+                <DialogContent showCloseButton={false}>
+                    <DialogHeader>
+                        <DialogTitle>Logg hendelse</DialogTitle>
+                    </DialogHeader>
+                    <div className="flex flex-col gap-3 py-1">
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-sm font-medium text-[#2D5016]">Hendelse</label>
+                            <EventTypeCombobox value={logEventType} onChange={setLogEventType} />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-sm font-medium text-[#2D5016]">Dato</label>
+                            <Input
+                                type="date"
+                                value={logEventDate}
+                                max={toISODate(new Date())}
+                                onChange={(e) => setLogEventDate(e.target.value)}
+                                className="h-9"
+                            />
+                        </div>
+                        <Textarea
+                            placeholder="Merknad…"
+                            value={logEventNote}
+                            onChange={(e) => setLogEventNote(e.target.value)}
+                            className="min-h-16 resize-none"
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setLogEventOpen(false);
+                                setLogEventNote("");
+                            }}>
+                            Avbryt
+                        </Button>
+                        <Button
+                            className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80"
+                            onClick={handleLogEvent}
+                            disabled={logEventSaving || !logEventDate}>
+                            {logEventSaving ? "Lagrer…" : "Lagre"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Archive dialog */}
+            <Dialog
+                open={archiveOpen}
+                onOpenChange={(o) => {
+                    if (!o) {
+                        setArchiveOpen(false);
+                        setArchiveNote("");
+                    }
+                }}>
+                <DialogContent showCloseButton={false}>
+                    <DialogHeader>
+                        <DialogTitle>Avslutt sesong</DialogTitle>
+                    </DialogHeader>
+                    <p className="text-sm text-[#8FA882]">
+                        <span className="font-semibold text-[#2D5016]">
+                            {plant.commonName ?? plant.name}
+                        </span>{" "}
+                        flyttes til arkivet og alle aktive oppgaver slettes. Du kan gjenopprette
+                        planten senere.
+                    </p>
+                    <Textarea
+                        placeholder="Merknad — f.eks. «God høst!»"
+                        value={archiveNote}
+                        onChange={(e) => setArchiveNote(e.target.value)}
+                        className="min-h-16 resize-none"
+                    />
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setArchiveOpen(false);
+                                setArchiveNote("");
+                            }}>
+                            Avbryt
+                        </Button>
+                        <Button
+                            className="bg-amber-700 text-white hover:bg-amber-800"
+                            onClick={handleArchive}
+                            disabled={archiving}>
+                            {archiving ? "Arkiverer…" : "Avslutt sesong"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete confirmation dialog */}
+            <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+                <DialogContent showCloseButton={false}>
+                    <DialogHeader>
+                        <DialogTitle>Slett plante</DialogTitle>
+                    </DialogHeader>
+                    <p className="text-sm text-[#8FA882]">
+                        Er du sikker på at du vil slette{" "}
+                        <span className="font-semibold text-[#2D5016]">
+                            {plant.commonName ?? plant.name}
+                        </span>
+                        ? Dette kan ikke angres.
+                    </p>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+                            Avbryt
+                        </Button>
+                        <Button variant="destructive" onClick={handleDelete}>
+                            Slett
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Placement sheet */}
+            <Sheet
+                open={placementSheetOpen}
+                onOpenChange={(open) => {
+                    if (!open) minimizePlacement();
+                }}>
+                <SheetContent side="bottom" showCloseButton={false}>
+                    <SheetHeader className="relative">
+                        <SheetTitle className="flex items-center gap-2 text-plant-primary pr-10">
+                            <Sprout size={18} className="text-[#7BAE4F] shrink-0" />
+                            Hvor kan {plant.commonName ?? plant.name} stå?
+                        </SheetTitle>
+                        <button
+                            type="button"
+                            onClick={minimizePlacement}
+                            className="absolute top-0 right-0 p-1.5 rounded-lg text-[#8FA882] hover:text-[#2D5016] hover:bg-[#F0F4EC] transition-colors"
+                            aria-label="Minimer">
+                            <ChevronDown size={18} />
+                        </button>
+                    </SheetHeader>
+
+                    <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2 max-h-[60vh]">
+                        {placementLoading && (
+                            <div className="flex items-center justify-center gap-2 py-8 text-plant-muted">
+                                <Loader2 size={20} className="animate-spin" />
+                                <span className="text-sm">Vurderer plasseringsalternativer…</span>
+                            </div>
+                        )}
+
+                        {placementError && (
+                            <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">
+                                {placementError}
+                            </div>
+                        )}
+
+                        {placementResult && (
+                            <>
+                                {placementResult.notes && (
+                                    <div className="rounded-lg border border-[#D4E0CC] bg-[#F0F4EC] px-4 py-3">
+                                        <p className="text-xs font-medium text-[#2D5016] mb-1">
+                                            Plantens behov
+                                        </p>
+                                        <p className="text-xs text-[#8FA882] leading-relaxed">
+                                            {placementResult.notes}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {placementResult.placements.map((p: PlantPlacement, i: number) => {
+                                    const fitColors = {
+                                        god: "bg-green-50 border-green-200 text-green-700",
+                                        ok: "bg-amber-50 border-amber-200 text-amber-700",
+                                        dårlig: "bg-[#F0F4EC] border-[#D4E0CC] text-[#8FA882]",
+                                    };
+                                    const fitLabel = { god: "God", ok: "Ok", dårlig: "Dårlig" };
+                                    return (
+                                        <div
+                                            key={i}
+                                            className="rounded-lg border border-[#D4E0CC] bg-white px-4 py-3 flex gap-3 items-start">
+                                            <span
+                                                className={`text-xs font-medium px-2 py-0.5 rounded-full border shrink-0 mt-0.5 ${
+                                                    fitColors[p.fit]
+                                                }`}>
+                                                {fitLabel[p.fit]}
+                                            </span>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="text-sm font-medium text-[#2D5016]">
+                                                    {p.locationName} → {p.zoneName}
+                                                </p>
+                                                <p className="text-xs text-[#8FA882] mt-0.5 leading-relaxed">
+                                                    {p.reason}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </>
+                        )}
+                    </div>
+
+                    <SheetFooter className="flex-row justify-end gap-2">
+                        <Button variant="outline" onClick={closePlacement}>
+                            Lukk
+                        </Button>
+                    </SheetFooter>
+                </SheetContent>
+            </Sheet>
+
+            {placementMinimized && (
+                <div className="fixed bottom-20 left-0 right-0 z-50 px-4">
+                    <button
+                        type="button"
+                        onClick={restorePlacement}
+                        className="w-full bg-white border border-[#D4E0CC] rounded-xl shadow-lg px-4 py-3 flex items-center gap-3 hover:bg-[#F0F4EC] transition-colors">
+                        <Sprout size={16} className="text-[#7BAE4F] shrink-0" />
+                        <span className="text-sm font-medium text-[#2D5016] flex-1 text-left truncate">
+                            Hvor kan {plant.commonName ?? plant.name} stå?
+                        </span>
+                        {placementLoading && (
+                            <Loader2 size={14} className="text-[#7BAE4F] animate-spin shrink-0" />
+                        )}
+                        <ChevronUp size={16} className="text-[#8FA882] shrink-0" />
+                    </button>
+                </div>
             )}
-            <ChevronUp size={16} className="text-[#8FA882] shrink-0" />
-          </button>
-        </div>
-      )}
-    </>
-  );
+        </>
+    );
 }

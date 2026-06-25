@@ -31,7 +31,7 @@ interface PotFertilizingGroupProps {
   tasks: TaskWithPlant[];
   fertilizers: Fertilizer[];
   snoozeDefaultDays: number;
-  onComplete: (taskId: string, note?: string, fertilizerUsed?: string) => void;
+  onComplete: (taskId: string, note?: string, fertilizerUsed?: string) => Promise<void>;
   onSnooze: (taskId: string, days: number, note?: string) => void;
 }
 

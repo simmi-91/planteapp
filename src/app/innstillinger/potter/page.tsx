@@ -30,7 +30,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Palmtree } from 'lucide-react';
+import { usePlantsStore } from '@/lib/store/plantsStore';
+import { useTasksStore } from '@/lib/store/tasksStore';
 
 type PotFormData = {
   name: string;
@@ -48,6 +50,8 @@ const emptyForm = (): PotFormData => ({
 
 export default function PotterPage() {
   const { pots, locations, addPot, updatePot, deletePot } = useSettingsStore();
+  const plants = usePlantsStore((s) => s.plants);
+  const { tasks, completeTask } = useTasksStore();
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingPot, setEditingPot] = useState<Pot | null>(null);
@@ -100,6 +104,22 @@ export default function PotterPage() {
     setSheetOpen(false);
   }
 
+  async function toggleVacation(pot: Pot) {
+    if (pot.onVacation) {
+      await updatePot(pot.id, { onVacation: false });
+      const potPlants = plants.filter((p) => p.potId === pot.id);
+      const openWatering = tasks.filter(
+        (t) => potPlants.some((p) => p.id === t.plantId) && t.type === 'vanning' && !t.completedAt
+      );
+      for (const task of openWatering) {
+        const plant = potPlants.find((p) => p.id === task.plantId)!;
+        await completeTask(task.id, plant);
+      }
+    } else {
+      await updatePot(pot.id, { onVacation: true });
+    }
+  }
+
   function doDelete() {
     if (deleteId) {
       deletePot(deleteId);
@@ -130,6 +150,18 @@ export default function PotterPage() {
                 {pot.sizeLiters} liter · {getLocationName(pot.locationId)},{' '}
                 {getZoneName(pot.locationId, pot.zoneId)}
               </p>
+            </button>
+            <button
+              onClick={() => toggleVacation(pot)}
+              className={`p-1.5 rounded-lg transition-colors shrink-0 ${
+                pot.onVacation
+                  ? 'bg-amber-100 text-amber-600 hover:bg-amber-200'
+                  : 'text-plant-muted hover:bg-amber-50 hover:text-amber-500'
+              }`}
+              aria-label={pot.onVacation ? 'Skru av ferie' : 'Skru på ferie'}
+              title={pot.onVacation ? 'Ferie av' : 'Ferie på'}
+            >
+              <Palmtree size={16} />
             </button>
             <button
               onClick={() => setDeleteId(pot.id)}

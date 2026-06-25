@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Leaf, Plus } from 'lucide-react';
+import { Leaf, Plus, ChevronDown, ChevronUp, Droplets, Flower2, Layers } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { TaskSection } from '@/components/tasks/TaskSection';
 import { PotFertilizingGroup } from '@/components/tasks/PotFertilizingGroup';
@@ -15,6 +15,7 @@ import { buildSeasonalTipPrompt } from '@/lib/gemini/prompts';
 import { fetchWeatherForecast, weatherEmoji, DayForecast } from '@/lib/weather/client';
 import { CareTask, Plant, TaskType } from '@/lib/types';
 import { TaskCard } from '@/components/tasks/TaskCard';
+import { VacationSection } from '@/components/tasks/VacationSection';
 
 type Tab = 'idag' | 'kommende';
 
@@ -29,6 +30,7 @@ export default function HjemPage() {
   const [activeTab, setActiveTab] = useState<Tab>('idag');
   const [seasonalTip, setSeasonalTip] = useState<string | null>(null);
   const [weather, setWeather] = useState<DayForecast[] | null>(null);
+  const [fertOpen, setFertOpen] = useState(true);
 
   const plants = usePlantsStore((s) => s.plants);
   const { tasks, completeTask, snoozeTask, uncompleteTask } = useTasksStore();
@@ -146,8 +148,15 @@ export default function HjemPage() {
       return (a.potName ?? '').localeCompare(b.potName ?? '', 'nb');
     });
 
+  function isVacationWatering(t: TaskWithPlant): boolean {
+    if (t.plant.potId) return pots.find((p) => p.id === t.plant.potId)?.onVacation ?? false;
+    return t.plant.onVacation ?? false;
+  }
+
   const allFertilizingTasks = todayTasks.filter((t) => t.type === 'gjødsling');
-  const wateringTasks = todayTasks.filter((t) => t.type === 'vanning');
+  const allWateringTasks = todayTasks.filter((t) => t.type === 'vanning');
+  const vacationWatering = allWateringTasks.filter(isVacationWatering);
+  const wateringTasks = allWateringTasks.filter((t) => !isVacationWatering(t));
   const otherTasks = todayTasks.filter(
     (t) => t.type !== 'gjødsling' && t.type !== 'vanning'
   );
@@ -189,20 +198,20 @@ export default function HjemPage() {
     return (fa.potName ?? '').localeCompare(fb.potName ?? '', 'nb');
   });
 
-  function handleComplete(taskId: string, note?: string, fertilizerUsed?: string, date?: string) {
+  async function handleComplete(taskId: string, note?: string, fertilizerUsed?: string, date?: string) {
     const task = tasks.find((t) => t.id === taskId);
     if (!task) return;
     const plant = plants.find((p) => p.id === task.plantId);
     if (!plant) return;
-    completeTask(taskId, plant, note, fertilizerUsed, date);
+    await completeTask(taskId, plant, note, fertilizerUsed, date);
   }
 
   function handleSnooze(taskId: string, days: number, note?: string) {
     snoozeTask(taskId, days, note);
   }
 
-  function handleUncomplete(taskId: string) {
-    uncompleteTask(taskId);
+  async function handleUncomplete(taskId: string) {
+    await uncompleteTask(taskId);
   }
 
   // Upcoming tasks: next 7 days (excluding today), not completed, not snoozed
@@ -217,7 +226,8 @@ export default function HjemPage() {
         return effectiveDate === date;
       })
       .map(resolveTask)
-      .filter((t): t is TaskWithPlant => t !== null);
+      .filter((t): t is TaskWithPlant => t !== null)
+      .filter((t) => t.type !== 'vanning' || !isVacationWatering(t));
 
     if (dayTasks.length > 0) {
       const dateObj = fromISODate(date);
@@ -308,8 +318,19 @@ export default function HjemPage() {
               <>
                 {(sortedPotGroups.length > 0 || soloFertilizing.length > 0 || completedFertilizing.length > 0) && (
                   <div className="mb-4">
-                    <h2 className="text-sm font-bold text-[#2D5016] mb-2 px-1">Gjødsling</h2>
-                    <div className="flex flex-col gap-2">
+                    <button
+                      className="flex items-center gap-2 w-full text-left mb-2 px-1"
+                      onClick={() => setFertOpen((o) => !o)}
+                    >
+                      <Flower2 size={14} className="text-yellow-500 shrink-0" />
+                      <h2 className="text-sm font-bold text-[#2D5016] flex-1">Gjødsling</h2>
+                      {fertOpen ? (
+                        <ChevronUp size={14} className="text-[#8FA882]" />
+                      ) : (
+                        <ChevronDown size={14} className="text-[#8FA882]" />
+                      )}
+                    </button>
+                    {fertOpen && (<div className="flex flex-col gap-2">
                       {sortedPotGroups.map(([potId, groupTasks]) => (
                         <PotFertilizingGroup
                           key={potId}
@@ -352,11 +373,13 @@ export default function HjemPage() {
                           onUncomplete={handleUncomplete}
                         />
                       ))}
-                    </div>
+                    </div>)}
                   </div>
                 )}
                 <TaskSection
                   title="Vanning"
+                  icon={Droplets}
+                  iconClassName="text-blue-500"
                   tasks={wateringTasks}
                   fertilizers={fertilizers}
                   snoozeDefaultDays={settings.snoozeDefaultDays}
@@ -365,8 +388,10 @@ export default function HjemPage() {
                   onSnooze={handleSnooze}
                   onUncomplete={handleUncomplete}
                 />
+                <VacationSection tasks={vacationWatering} />
                 <TaskSection
                   title="Annet"
+                  icon={Layers}
                   tasks={otherTasks}
                   fertilizers={fertilizers}
                   snoozeDefaultDays={settings.snoozeDefaultDays}

@@ -56,6 +56,7 @@ export interface Pot {
   sizeLiters: number;
   locationId: string;
   zoneId: string;
+  onVacation?: boolean;
 }
 
 export interface Fertilizer {
@@ -137,6 +138,7 @@ export interface Plant {
   createdAt: string;
   archivedAt?: string;
   notes?: string;
+  onVacation?: boolean;
 }
 
 export interface CareTask {
