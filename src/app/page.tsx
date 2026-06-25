@@ -43,6 +43,18 @@ export default function HjemPage() {
   const weatherCacheKey = `weather-forecast-${settings.city}-${todayISO}`;
 
   useEffect(() => {
+    const stale: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+      if (key.startsWith('weather-forecast-') && key !== weatherCacheKey) stale.push(key);
+      if (key.startsWith('seasonal-tip-') && key !== seasonKey) stale.push(key);
+    }
+    stale.forEach((k) => localStorage.removeItem(k));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     if (!settings.city) return;
     const cachedWeather = localStorage.getItem(weatherCacheKey);
     if (cachedWeather) {
