@@ -9,6 +9,8 @@ export const LIFECYCLE_EVENT_LABELS: Record<string, string> = {
   'plantet-ut': 'Plantet ut',
   ompottet: 'Ompottet',
   høstet: 'Høstet',
+  diagnostisert: 'Diagnostisert',
+  friskmeldt: 'Friskmeldt',
 };
 
 export interface PlantLifecycleEvent {

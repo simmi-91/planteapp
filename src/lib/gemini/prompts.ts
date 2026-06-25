@@ -492,21 +492,127 @@ Svar KUN med JSON (ingen markdown, ingen forklaringer):
 }`;
 }
 
-export function buildDiagnosePrompt(today: string, city: string): string {
-  return `Du er en norsk planteekspert og plantedoktor. Se nøye på bildet og diagnostiser problemet med planten. ${SOURCES}
+export interface DiagnosePlantContext {
+  name: string;
+  latinName?: string;
+  type: 'staude' | 'ettårig';
+  status: 'aktiv' | 'dvale';
+  locationName: string;
+  locationDescription?: string;
+  isOutdoor: boolean;
+  zoneName: string;
+  zoneDescription?: string;
+  windowDirection?: string;
+  distanceToWindowM?: number;
+  luxSummer?: number;
+  luxWinter?: number;
+  isRainExposed: boolean;
+  hasGrowLight?: boolean;
+  hasHeatMat?: boolean;
+  potSizeLiters?: number;
+  inGround?: boolean;
+  potDiameterCm?: number;
+  potHeightCm?: number;
+  tempSummerAvg?: number;
+  tempWinterAvg?: number;
+  notes?: string;
+  lifecycleHistory?: PlantLifecycleEvent[];
+  recentLog?: CareLogEntry[];
+}
+
+export function buildDiagnosePrompt(today: string, city: string, plantHint?: string, plant?: DiagnosePlantContext): string {
+  const lightLabels: Record<string, string> = { 'full-sol': 'Full sol', halvskygge: 'Halvskygge', skygge: 'Skygge' };
+
+  let plantSection = '';
+  if (plant) {
+    const latinPart = plant.latinName ? ` (${plant.latinName})` : '';
+    const typePart = plant.type === 'staude' ? 'Staude' : 'Ettårig';
+    const statusPart = plant.status === 'dvale' ? 'I dvale / vinterhvile' : 'Aktiv / i vekst';
+    const luxParts: string[] = [];
+    if (plant.luxSummer) luxParts.push(`~${plant.luxSummer} lux sommer`);
+    if (plant.luxWinter) luxParts.push(`~${plant.luxWinter} lux vinter`);
+    if (plant.windowDirection) luxParts.push(`${plant.windowDirection}-vendt`);
+    if (plant.distanceToWindowM) luxParts.push(`${plant.distanceToWindowM} m fra vegg/vindu`);
+    if (plant.hasGrowLight) luxParts.push('grolys');
+    const lightDesc = luxParts.length > 0 ? luxParts.join(', ') : null;
+    const potPart = plant.inGround
+      ? 'I bakken (ikke potte)'
+      : plant.potSizeLiters
+      ? `${plant.potSizeLiters} liter`
+      : plant.potDiameterCm && plant.potHeightCm
+      ? `Ø${plant.potDiameterCm} cm × ${plant.potHeightCm} cm`
+      : plant.potDiameterCm
+      ? `Ø${plant.potDiameterCm} cm`
+      : 'Ukjent';
+    const tempPart = (plant.tempSummerAvg != null || plant.tempWinterAvg != null)
+      ? `\nTemperatur: ${[plant.tempSummerAvg != null ? `~${plant.tempSummerAvg}°C sommer` : null, plant.tempWinterAvg != null ? `~${plant.tempWinterAvg}°C vinter` : null].filter(Boolean).join(' / ')}`
+      : '';
+
+    const sortedHistory = [...(plant.lifecycleHistory ?? [])].sort((a, b) => a.date.localeCompare(b.date));
+    const historyPart = sortedHistory.length > 0
+      ? `\nPlantehistorikk:\n${sortedHistory.map((e) => {
+          const dateStr = formatLifecycleDate(e.date, e.datePrecision);
+          const label = LIFECYCLE_EVENT_LABELS[e.type] ?? e.type;
+          const note = e.notes ? ` (${e.notes})` : '';
+          return `  - ${dateStr}: ${label}${note}`;
+        }).join('\n')}`
+      : '';
+
+    const logPart = plant.recentLog && plant.recentLog.length > 0
+      ? `\nPleielogg (siste 90 dager):\n${plant.recentLog.map((e) => {
+          const fertStr = e.fertilizerName ? ` — ${e.fertilizerName}` : '';
+          const noteStr = e.note ? ` ("${e.note}")` : '';
+          return `  - ${e.date}: ${e.taskType}${fertStr}${noteStr}`;
+        }).join('\n')}`
+      : '\nPleielogg: Ingen registrerte gjøremål siste 90 dager.';
+
+    const notesPart = plant.notes ? `\nPlantens egne notater: ${plant.notes}` : '';
+
+    const locDesc = plant.locationDescription ? ` — ${plant.locationDescription}` : '';
+    const zoneDesc = plant.zoneDescription ? ` — ${plant.zoneDescription}` : '';
+    const heatMatPart = plant.hasHeatMat ? '\n- Varmematte: Ja' : '';
+
+    plantSection = `
+Registrert data om planten:
+- Navn: ${plant.name}${latinPart}
+- Type: ${typePart} · ${statusPart}
+- Lokasjon: ${plant.locationName}${locDesc} (${plant.isOutdoor ? 'utendørs' : 'innendørs'})
+- Sone: ${plant.zoneName}${zoneDesc}${lightDesc ? `\n- Lys: ${lightDesc}` : ''}${tempPart}
+- Regnutsatt: ${plant.isRainExposed ? 'Ja' : 'Nei'}${heatMatPart}
+- Potte/jord: ${potPart}${historyPart}${logPart}${notesPart}
+
+Bruk denne informasjonen aktivt i diagnosen — f.eks. kan pleieloggen avsløre overvannings- eller tørkemønster, og lysforholdene kan forklare etiolering eller soppvekst.
+`;
+  } else if (plantHint) {
+    plantSection = `\nBrukerens hint: Dette er sannsynligvis ${plantHint}.\n`;
+  }
+
+  return `Du er en norsk planteekspert. Se nøye på bildet og vurder plantens helsetilstand. ${SOURCES}
 
 Dato i dag: ${today}
 By: ${city}
-
-Analyser bildet og returner en diagnose. Vurder sykdommer, skadedyr, næringsmangel, overvannings- eller tørkeskader, og andre vanlige planteplager.
+${plantSection}
+Analyser bildet objektivt. Planten kan se frisk ut — i så fall skal du si det. Vurder om du ser tegn på sykdommer, skadedyr, næringsmangel, overvannings- eller tørkeskader. Hvis planten ser frisk og fin ut, rapporter det.
 
 Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal være:
+
+Hvis planten er frisk:
 {
-  "plantGuess": "<norsk navn på planten du ser på bildet>",
+  "plantGuess": "<norsk navn på planten>",
+  "healthy": true,
+  "summary": "<kort beskrivelse av hvorfor planten ser frisk ut, og evt. generelle råd>"
+}
+
+Hvis planten har et problem:
+{
+  "plantGuess": "<norsk navn på planten>",
+  "healthy": false,
   "diagnosis": "<kort navn på problemet, f.eks. 'Bladminerflue', 'Gråskimmel', 'Kvelstoffmangel'>",
-  "cause": "<kort forklaring på årsaken til problemet>",
+  "cause": "<kort forklaring på årsaken>",
   "treatment": ["<behandlingssteg 1>", "<behandlingssteg 2>", "<eventuelt flere>"],
   "prevention": "<konkrete råd for å forebygge problemet fremover>",
   "severity": "<én av: mild, moderat, alvorlig>"
-}`;
+}
+
+Viktig: Kun dette første svaret skal være JSON. Hvis brukeren stiller oppfølgingsspørsmål, svar med vanlig norsk tekst — ikke JSON.`;
 }

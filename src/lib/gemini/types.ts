@@ -36,11 +36,13 @@ export interface GeminiIdentifyResponse extends GeminiPlantInfoResponse {
 
 export interface GeminiDiagnoseResponse {
   plantGuess: string;
-  diagnosis: string;
-  cause: string;
-  treatment: string[];
-  prevention: string;
-  severity: 'mild' | 'moderat' | 'alvorlig';
+  healthy: boolean;
+  summary?: string;
+  diagnosis?: string;
+  cause?: string;
+  treatment?: string[];
+  prevention?: string;
+  severity?: 'mild' | 'moderat' | 'alvorlig';
 }
 
 export interface PlantRecommendation {

@@ -43,7 +43,7 @@ import { useTasksStore } from "@/lib/store/tasksStore";
 import { useSettingsStore } from "@/lib/store/settingsStore";
 import { callGemini } from "@/lib/gemini/client";
 import { buildPlantPlacementPrompt } from "@/lib/gemini/prompts";
-import { parseGeminiJSON, PlantPlacementResponse, PlantPlacement } from "@/lib/gemini/types";
+import { parseGeminiJSON, PlantPlacementResponse, PlantPlacement, GeminiDiagnoseResponse } from "@/lib/gemini/types";
 import { toISODate, formatLifecycleDate } from "@/lib/utils/dates";
 import { TaskType, CareTask, LIFECYCLE_EVENT_LABELS, PlantLifecycleEvent } from "@/lib/types";
 
@@ -473,11 +473,56 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                                                         event.datePrecision
                                                     )}
                                                 </span>
-                                                {event.notes && (
-                                                    <span className="text-xs text-[#5A7A40] italic">
-                                                        {event.notes}
-                                                    </span>
-                                                )}
+                                                {event.notes && (() => {
+                                                    if (event.type === 'diagnostisert') {
+                                                        try {
+                                                            const d = JSON.parse(event.notes) as GeminiDiagnoseResponse;
+                                                            const severityColors: Record<string, string> = {
+                                                                mild: 'bg-green-100 text-green-700',
+                                                                moderat: 'bg-amber-100 text-amber-700',
+                                                                alvorlig: 'bg-red-100 text-red-700',
+                                                            };
+                                                            const severityLabels: Record<string, string> = {
+                                                                mild: 'Mild', moderat: 'Moderat', alvorlig: 'Alvorlig',
+                                                            };
+                                                            if (d.healthy) {
+                                                                return (
+                                                                    <div className="mt-1 flex items-center gap-1 text-xs text-green-700">
+                                                                        <span className="font-semibold">{d.summary ?? 'Planten ble vurdert som frisk.'}</span>
+                                                                    </div>
+                                                                );
+                                                            }
+                                                            return (
+                                                                <div className="mt-1 flex flex-col gap-1">
+                                                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                                                        <span className="text-xs font-semibold text-[#2D5016]">{d.diagnosis}</span>
+                                                                        {d.severity && (
+                                                                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${severityColors[d.severity] ?? 'bg-gray-100 text-gray-600'}`}>
+                                                                                {severityLabels[d.severity] ?? d.severity}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    {d.cause && <span className="text-xs text-[#5A7A40]">{d.cause}</span>}
+                                                                    {d.treatment && d.treatment.length > 0 && (
+                                                                        <ol className="list-decimal list-outside pl-3.5 flex flex-col gap-0.5 mt-0.5">
+                                                                            {d.treatment.map((step, si) => (
+                                                                                <li key={si} className="text-xs text-[#5A7A40]">{step}</li>
+                                                                            ))}
+                                                                        </ol>
+                                                                    )}
+                                                                    {d.prevention && <span className="text-xs text-[#8FA882] italic">{d.prevention}</span>}
+                                                                </div>
+                                                            );
+                                                        } catch {
+                                                            // fall through to plain text
+                                                        }
+                                                    }
+                                                    return (
+                                                        <span className="text-xs text-[#5A7A40] italic">
+                                                            {event.notes}
+                                                        </span>
+                                                    );
+                                                })()}
                                             </div>
                                             <button
                                                 onClick={() => {

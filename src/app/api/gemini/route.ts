@@ -4,11 +4,12 @@ import { readSettings } from '@/lib/data/db';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 export async function POST(req: NextRequest) {
-  const { prompt, model, imageBase64, mimeType } = await req.json() as {
-    prompt: string;
+  const { prompt, model, imageBase64, mimeType, contents: rawContents } = await req.json() as {
+    prompt?: string;
     model?: string;
     imageBase64?: string;
     mimeType?: string;
+    contents?: unknown[];
   };
 
   const apiKey = process.env.GEMINI_API_KEY;
@@ -20,15 +21,21 @@ export async function POST(req: NextRequest) {
   const modelId = model ?? settings.geminiModel ?? 'gemini-2.5-flash';
   const url = `${GEMINI_BASE}/${modelId}:generateContent?key=${apiKey}`;
 
-  const parts: unknown[] = [{ text: prompt }];
-  if (imageBase64 && mimeType) {
-    parts.push({ inlineData: { mimeType, data: imageBase64 } });
+  let geminiContents: unknown[];
+  if (rawContents) {
+    geminiContents = rawContents;
+  } else {
+    const parts: unknown[] = [{ text: prompt }];
+    if (imageBase64 && mimeType) {
+      parts.push({ inlineData: { mimeType, data: imageBase64 } });
+    }
+    geminiContents = [{ parts }];
   }
 
   const upstream = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ parts }] }),
+    body: JSON.stringify({ contents: geminiContents }),
   });
 
   if (!upstream.ok) {
