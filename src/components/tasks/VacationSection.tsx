@@ -15,7 +15,7 @@ interface Props {
 }
 
 export function VacationSection({ tasks }: Props) {
-    const [open, setOpen] = useState(true);
+    const [open, setOpen] = useState(false);
 
     if (tasks.length === 0) return null;
 
