@@ -50,7 +50,7 @@ export function VacationSection({ tasks }: Props) {
                 onClick={() => setOpen((o) => !o)}>
                 <Palmtree size={14} className="text-amber-500 shrink-0" />
                 <h2 className="text-sm font-bold text-[#2D5016] flex-1">
-                    Ferie / Vanningssystem ({count})
+                    Ferie / Vanningssystem <span className="font-normal text-[#8FA882]">({count})</span>
                 </h2>
                 {open ? (
                     <ChevronUp size={14} className="text-[#8FA882]" />

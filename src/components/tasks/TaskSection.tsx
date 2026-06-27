@@ -58,12 +58,7 @@ export function TaskSection({
       >
         {Icon && <Icon size={14} className={`shrink-0 ${iconClassName}`} />}
         <h2 className="text-sm font-bold text-[#2D5016] flex-1">
-          {title}
-          {tasks.filter((t) => !t.completedAt).length > 0 && (
-            <span className="font-normal text-[#8FA882] ml-1">
-              ({tasks.filter((t) => !t.completedAt).length})
-            </span>
-          )}
+          {title} <span className="font-normal text-[#8FA882]">({tasks.filter((t) => !!t.completedAt).length} av {tasks.length})</span>
         </h2>
         {open ? (
           <ChevronUp size={14} className="text-[#8FA882]" />
