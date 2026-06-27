@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ChevronDown, ChevronUp, type LucideIcon } from 'lucide-react';
 import { CareTask, Plant, Fertilizer } from '@/lib/types';
 import { TaskCard } from './TaskCard';
@@ -37,7 +37,15 @@ export function TaskSection({
   onSnooze,
   onUncomplete,
 }: TaskSectionProps) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
+  const autoOpened = useRef(false);
+
+  useEffect(() => {
+    if (!autoOpened.current && tasks.some((t) => !t.completedAt)) {
+      setOpen(true);
+      autoOpened.current = true;
+    }
+  }, [tasks]);
 
   if (tasks.length === 0) return null;
 

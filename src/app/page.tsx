@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Leaf, Plus, ChevronDown, ChevronUp, Droplets, Flower2, Layers } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -30,7 +30,8 @@ export default function HjemPage() {
   const [activeTab, setActiveTab] = useState<Tab>('idag');
   const [seasonalTip, setSeasonalTip] = useState<string | null>(null);
   const [weather, setWeather] = useState<DayForecast[] | null>(null);
-  const [fertOpen, setFertOpen] = useState(true);
+  const [fertOpen, setFertOpen] = useState(false);
+  const fertAutoOpened = useRef(false);
 
   const plants = usePlantsStore((s) => s.plants);
   const { tasks, completeTask, snoozeTask, uncompleteTask } = useTasksStore();
@@ -123,6 +124,13 @@ export default function HjemPage() {
       .catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seasonKey, settings.geminiModel, settings.city, plants.length]);
+
+  useEffect(() => {
+    if (!fertAutoOpened.current && tasks.some((t) => !t.completedAt && t.type === 'gjødsling')) {
+      setFertOpen(true);
+      fertAutoOpened.current = true;
+    }
+  }, [tasks]);
 
   function resolveTask(task: CareTask): TaskWithPlant | null {
     const plant = plants.find((p) => p.id === task.plantId);
