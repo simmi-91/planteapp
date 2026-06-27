@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Plus, Leaf, Sparkles, Archive, List, LayoutGrid, AlignJustify, Palmtree } from 'lucide-react';
+import { Plus, Leaf, Sparkles, Archive, List, LayoutGrid, AlignJustify, Palmtree, Check, Loader2 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -15,6 +16,9 @@ import {
 } from '@/components/ui/select';
 import { usePlantsStore } from '@/lib/store/plantsStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
+import { useTasksStore } from '@/lib/store/tasksStore';
+import { CheckInDialog } from '@/components/tasks/CheckInDialog';
+import { TaskType, CareTask } from '@/lib/types';
 
 type ViewMode = 'liste' | 'tiles' | 'mini';
 
@@ -23,13 +27,31 @@ const FILTER_KEY = 'plant-list-filter';
 const SORT_KEY = 'plant-list-sort';
 const SEARCH_KEY = 'plant-list-search';
 
+const TASK_TYPE_LABELS: Record<TaskType, string> = {
+  vanning: 'Vanning',
+  gjødsling: 'Gjødsling',
+  ompotting: 'Ompotting',
+  hypping: 'Hypping',
+  sprøyting: 'Sprøyting',
+  beskjæring: 'Beskjæring',
+};
+
 export default function PlanterPage() {
   const plants = usePlantsStore((s) => s.plants);
-  const { locations, pots } = useSettingsStore();
+  const { locations, pots, fertilizers } = useSettingsStore();
+  const { tasks, completeTask, setTasks } = useTasksStore();
+
   const [search, setSearch] = useState('');
   const [filterBy, setFilterBy] = useState('alle');
   const [sortBy, setSortBy] = useState<'navn' | 'lokasjon' | 'nyest'>('navn');
   const [view, setView] = useState<ViewMode>('liste');
+
+  // Selection / bulk mode
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkTaskType, setBulkTaskType] = useState<TaskType>('vanning');
+  const [bulkCheckInOpen, setBulkCheckInOpen] = useState(false);
+  const [bulkSaving, setBulkSaving] = useState(false);
 
   useEffect(() => {
     const savedView = localStorage.getItem(VIEW_KEY) as ViewMode | null;
@@ -60,6 +82,74 @@ export default function PlanterPage() {
   function changeSearch(v: string) {
     setSearch(v);
     sessionStorage.setItem(SEARCH_KEY, v);
+  }
+
+  function exitSelection() {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+    setBulkTaskType('vanning');
+  }
+
+  function toggleSelect(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    if (selectedIds.size === filtered.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filtered.map((p) => p.id)));
+    }
+  }
+
+  async function handleBulkComplete(note?: string, fertilizerUsed?: string, date?: string) {
+    setBulkSaving(true);
+    setBulkCheckInOpen(false);
+    try {
+      const selectedPlants = activePlants.filter((p) => selectedIds.has(p.id));
+      const today = new Date().toISOString().slice(0, 10);
+
+      // Phase 1: find or create a task for each plant
+      const plantTaskPairs: { plant: (typeof plants)[number]; taskId: string }[] = [];
+      const newlyCreated: CareTask[] = [];
+
+      for (const plant of selectedPlants) {
+        const existing = tasks.find(
+          (t) => t.plantId === plant.id && t.type === bulkTaskType && !t.completedAt
+        );
+        if (existing) {
+          plantTaskPairs.push({ plant, taskId: existing.id });
+        } else {
+          const res = await fetch('/api/tasks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ plantId: plant.id, type: bulkTaskType, dueDate: today }),
+          });
+          const newTask: CareTask = await res.json();
+          newlyCreated.push(newTask);
+          plantTaskPairs.push({ plant, taskId: newTask.id });
+        }
+      }
+
+      // Phase 2: add newly created tasks to store so completeTask can find them
+      if (newlyCreated.length > 0) {
+        setTasks([...tasks, ...newlyCreated]);
+      }
+
+      // Phase 3: complete all tasks sequentially (avoids setTasks race conditions)
+      for (const { plant, taskId } of plantTaskPairs) {
+        await completeTask(taskId, plant, note, fertilizerUsed, date);
+      }
+
+      exitSelection();
+    } finally {
+      setBulkSaving(false);
+    }
   }
 
   const activePlants = plants.filter((p) => !p.archivedAt);
@@ -113,7 +203,19 @@ export default function PlanterPage() {
 
   return (
     <>
-      <PageHeader title="Planter" />
+      <PageHeader
+        title="Planter"
+        action={
+          <button
+            type="button"
+            onClick={selectionMode ? exitSelection : () => setSelectionMode(true)}
+            className="text-sm font-medium text-[#2D5016] hover:text-[#2D5016]/70 transition-colors"
+            aria-pressed={selectionMode}
+          >
+            {selectionMode ? 'Ferdig' : 'Velg'}
+          </button>
+        }
+      />
 
       <div className="px-4 py-4 pb-24 flex flex-col gap-3 max-w-lg mx-auto">
         {/* Search */}
@@ -208,6 +310,22 @@ export default function PlanterPage() {
           </div>
         </div>
 
+        {/* Select all row – only in selection mode */}
+        {selectionMode && (
+          <div className="flex items-center justify-between py-1">
+            <span className="text-xs text-[#8FA882]">{selectedIds.size} valgt</span>
+            <button
+              type="button"
+              onClick={toggleSelectAll}
+              className="text-sm font-medium text-[#2D5016] hover:text-[#2D5016]/70 transition-colors"
+            >
+              {selectedIds.size === filtered.length
+                ? 'Fjern alle'
+                : `Velg alle (${filtered.length})`}
+            </button>
+          </div>
+        )}
+
         {/* Plant list */}
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
@@ -225,12 +343,35 @@ export default function PlanterPage() {
               const location = locations.find((l) => l.id === plant.locationId);
               const zone = location?.zones.find((z) => z.id === plant.zoneId);
               const pot = plant.potId ? pots.find((p) => p.id === plant.potId) : undefined;
+              const isSelected = selectedIds.has(plant.id);
               return (
                 <Link
                   key={plant.id}
                   href={`/planter/${plant.id}`}
-                  className="flex items-center gap-3 bg-white rounded-xl border border-[#D4E0CC] px-3 py-3 hover:bg-[#F0F4EC] transition-colors"
+                  onClick={(e) => {
+                    if (selectionMode) {
+                      e.preventDefault();
+                      toggleSelect(plant.id);
+                    }
+                  }}
+                  className={`flex items-center gap-3 bg-white rounded-xl border px-3 py-3 hover:bg-[#F0F4EC] transition-colors ${
+                    selectionMode && isSelected
+                      ? 'border-[#2D5016] ring-2 ring-[#2D5016]/20'
+                      : 'border-[#D4E0CC]'
+                  }`}
                 >
+                  {selectionMode && (
+                    <div
+                      className={`flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                        isSelected
+                          ? 'bg-[#2D5016] border-[#2D5016]'
+                          : 'border-[#D4E0CC] bg-white'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {isSelected && <Check size={11} className="text-white" />}
+                    </div>
+                  )}
                   <div className="flex-shrink-0 w-16 h-16 rounded-full overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
                     {plant.photo ? (
                       <img src={plant.photo} alt={plant.name} className="w-full h-full object-cover" />
@@ -275,13 +416,35 @@ export default function PlanterPage() {
           <div className="grid grid-cols-2 gap-2">
             {filtered.map((plant) => {
               const location = locations.find((l) => l.id === plant.locationId);
-              const zone = location?.zones.find((z) => z.id === plant.zoneId);
+              const isSelected = selectedIds.has(plant.id);
               return (
                 <Link
                   key={plant.id}
                   href={`/planter/${plant.id}`}
-                  className="flex flex-col bg-white rounded-xl border border-[#D4E0CC] overflow-hidden hover:bg-[#F0F4EC] transition-colors"
+                  onClick={(e) => {
+                    if (selectionMode) {
+                      e.preventDefault();
+                      toggleSelect(plant.id);
+                    }
+                  }}
+                  className={`relative flex flex-col bg-white rounded-xl border overflow-hidden hover:bg-[#F0F4EC] transition-colors ${
+                    selectionMode && isSelected
+                      ? 'border-[#2D5016] ring-2 ring-[#2D5016]/20'
+                      : 'border-[#D4E0CC]'
+                  }`}
                 >
+                  {selectionMode && (
+                    <div
+                      className={`absolute top-2 left-2 z-10 w-5 h-5 rounded-full border-2 flex items-center justify-center shadow-sm ${
+                        isSelected
+                          ? 'bg-[#2D5016] border-[#2D5016]'
+                          : 'border-[#D4E0CC] bg-white'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {isSelected && <Check size={11} className="text-white" />}
+                    </div>
+                  )}
                   <div className="w-full aspect-square bg-[#F0F4EC] flex items-center justify-center overflow-hidden">
                     {plant.photo ? (
                       <img src={plant.photo} alt={plant.name} className="w-full h-full object-cover" />
@@ -327,14 +490,33 @@ export default function PlanterPage() {
               const location = locations.find((l) => l.id === plant.locationId);
               const zone = location?.zones.find((z) => z.id === plant.zoneId);
               const pot = plant.potId ? pots.find((p) => p.id === plant.potId) : undefined;
+              const isSelected = selectedIds.has(plant.id);
               return (
                 <Link
                   key={plant.id}
                   href={`/planter/${plant.id}`}
+                  onClick={(e) => {
+                    if (selectionMode) {
+                      e.preventDefault();
+                      toggleSelect(plant.id);
+                    }
+                  }}
                   className={`flex items-center gap-2.5 px-3 py-2 hover:bg-[#F0F4EC] transition-colors ${
                     i < filtered.length - 1 ? 'border-b border-[#D4E0CC]' : ''
-                  }`}
+                  } ${selectionMode && isSelected ? 'bg-[#F0F4EC]' : ''}`}
                 >
+                  {selectionMode && (
+                    <div
+                      className={`flex-shrink-0 w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                        isSelected
+                          ? 'bg-[#2D5016] border-[#2D5016]'
+                          : 'border-[#D4E0CC] bg-white'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {isSelected && <Check size={9} className="text-white" />}
+                    </div>
+                  )}
                   <div className="flex-shrink-0 w-8 h-8 rounded-lg overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
                     {plant.photo ? (
                       <img src={plant.photo} alt={plant.name} className="w-full h-full object-cover" />
@@ -386,14 +568,64 @@ export default function PlanterPage() {
         </div>
       )}
 
-      {/* FAB */}
-      <Link
-        href="/planter/ny"
-        className="fixed bottom-20 right-4 w-14 h-14 bg-[#2D5016] text-white rounded-full flex items-center justify-center shadow-lg hover:bg-[#2D5016]/80 transition-colors z-40"
-        aria-label="Legg til ny plante"
-      >
-        <Plus size={24} aria-hidden="true" />
-      </Link>
+      {/* FAB – hidden in selection mode */}
+      {!selectionMode && (
+        <Link
+          href="/planter/ny"
+          className="fixed bottom-20 right-4 w-14 h-14 bg-[#2D5016] text-white rounded-full flex items-center justify-center shadow-lg hover:bg-[#2D5016]/80 transition-colors z-40"
+          aria-label="Legg til ny plante"
+        >
+          <Plus size={24} aria-hidden="true" />
+        </Link>
+      )}
+
+      {/* Bulk action bar – sits above BottomNav */}
+      {selectionMode && (
+        <div className="fixed bottom-16 left-0 right-0 z-50 bg-white border-t border-[#D4E0CC] px-4 py-3 shadow-lg">
+          <div className="flex gap-2 items-center max-w-lg mx-auto">
+            <div className="relative flex-1">
+              <span className="absolute -top-2 left-2.5 z-10 px-1.5 text-[10px] font-medium text-[#8FA882] bg-white leading-none">
+                Oppgave
+              </span>
+              <Select
+                value={bulkTaskType}
+                onValueChange={(v) => setBulkTaskType(v as TaskType)}
+                items={TASK_TYPE_LABELS}
+              >
+                <SelectTrigger className="h-9" aria-label="Velg oppgavetype">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.entries(TASK_TYPE_LABELS) as [TaskType, string][]).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              disabled={selectedIds.size === 0 || bulkSaving}
+              onClick={() => setBulkCheckInOpen(true)}
+              className="shrink-0 bg-[#2D5016] text-white hover:bg-[#2D5016]/90 disabled:opacity-50"
+              aria-label={`Utfør for ${selectedIds.size} planter`}
+            >
+              {bulkSaving ? (
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+              ) : (
+                `Utfør for ${selectedIds.size}`
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk check-in dialog */}
+      <CheckInDialog
+        open={bulkCheckInOpen}
+        onClose={() => setBulkCheckInOpen(false)}
+        taskType={bulkTaskType}
+        fertilizers={bulkTaskType === 'gjødsling' ? fertilizers : undefined}
+        onConfirm={handleBulkComplete}
+      />
     </>
   );
 }
