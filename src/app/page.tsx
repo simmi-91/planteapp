@@ -126,11 +126,20 @@ export default function HjemPage() {
   }, [seasonKey, settings.geminiModel, settings.city, plants.length]);
 
   useEffect(() => {
-    if (!fertAutoOpened.current && tasks.some((t) => !t.completedAt && t.type === 'gjødsling')) {
-      setFertOpen(true);
-      fertAutoOpened.current = true;
+    if (!fertAutoOpened.current) {
+      const hasUncompletedFertToday = tasks.some(
+        (t) =>
+          !t.completedAt &&
+          t.type === 'gjødsling' &&
+          t.dueDate <= todayISO &&
+          (!t.snoozedUntil || t.snoozedUntil <= todayISO)
+      );
+      if (hasUncompletedFertToday) {
+        setFertOpen(true);
+        fertAutoOpened.current = true;
+      }
     }
-  }, [tasks]);
+  }, [tasks, todayISO]);
 
   function resolveTask(task: CareTask): TaskWithPlant | null {
     const plant = plants.find((p) => p.id === task.plantId);
