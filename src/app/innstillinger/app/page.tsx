@@ -42,11 +42,12 @@ export default function AppInnstillingerPage() {
           <h2 className="text-sm font-semibold text-plant-primary">Standard snooze</h2>
           <div className="space-y-1.5">
             <Label>Antall dager</Label>
-            <div className="flex gap-2">
+            <div role="group" aria-label="Antall dager" className="flex gap-2">
               {[1, 2, 3].map((days) => (
                 <button
                   key={days}
                   onClick={() => updateSettings({ snoozeDefaultDays: days })}
+                  aria-pressed={settings.snoozeDefaultDays === days}
                   className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
                     settings.snoozeDefaultDays === days
                       ? 'bg-plant-primary text-white border-plant-primary'
@@ -81,6 +82,8 @@ export default function AppInnstillingerPage() {
                 >
                   <button
                     onClick={() => updateSettings({ geminiModel: m.id })}
+                    aria-pressed={isActive}
+                    aria-label={`Velg ${m.label}`}
                     className="flex-1 flex items-center gap-2 text-left"
                   >
                     <span className={`flex-shrink-0 w-4 h-4 rounded-full border-2 flex items-center justify-center ${
@@ -116,12 +119,14 @@ export default function AppInnstillingerPage() {
           <div className="pt-1 border-t border-plant-border space-y-2">
             <p className="text-xs font-medium text-plant-primary">Legg til modell</p>
             <Input
+              aria-label="Modell-ID"
               placeholder="Modell-ID  (f.eks. gemini-2.5-pro)"
               value={newModelId}
               onChange={(e) => setNewModelId(e.target.value)}
               className="font-mono text-sm"
             />
             <Input
+              aria-label="Visningsnavn"
               placeholder="Visningsnavn  (f.eks. Gemini 2.5 Pro)"
               value={newModelLabel}
               onChange={(e) => setNewModelLabel(e.target.value)}

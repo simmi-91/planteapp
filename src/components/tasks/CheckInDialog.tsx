@@ -74,8 +74,9 @@ export function CheckInDialog({
 
         <div className="flex flex-col gap-3 py-1">
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm text-[#2D5016] font-medium">Dato</label>
+            <label htmlFor="checkin-date" className="text-sm text-[#2D5016] font-medium">Dato</label>
             <Input
+              id="checkin-date"
               type="date"
               value={date}
               max={toISODate(new Date())}
@@ -84,6 +85,7 @@ export function CheckInDialog({
             />
           </div>
           <Textarea
+            aria-label="Notat"
             placeholder="Legg til et notat…"
             value={note}
             onChange={(e) => setNote(e.target.value)}

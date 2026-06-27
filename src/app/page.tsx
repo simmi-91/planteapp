@@ -281,14 +281,19 @@ export default function HjemPage() {
           </p>
           {weather && weather.length > 0 && (() => {
             const DAY_ABBR = ['sø', 'ma', 'ti', 'on', 'to', 'fr', 'lø'];
+            const DAY_FULL = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
             return (
-              <div className="mt-2 flex justify-center gap-0">
+              <div aria-label="Værvarsel" className="mt-2 flex justify-center gap-0">
                 {weather.map((d) => (
-                  <div key={d.date} className="flex flex-col items-center w-9">
+                  <div
+                    key={d.date}
+                    className="flex flex-col items-center w-9"
+                    title={`${DAY_FULL[new Date(d.date).getDay()]}, maks ${d.tempMax}°C`}
+                  >
                     <span className="text-[10px] text-[#8FA882] leading-tight">
                       {DAY_ABBR[new Date(d.date).getDay()]}
                     </span>
-                    <span className="text-base leading-tight">{weatherEmoji(d.weatherCode)}</span>
+                    <span className="text-base leading-tight" aria-hidden="true">{weatherEmoji(d.weatherCode)}</span>
                     <span className="text-[10px] text-[#8FA882] leading-tight">{d.tempMax}°</span>
                   </div>
                 ))}
@@ -303,10 +308,12 @@ export default function HjemPage() {
         </div>
 
         {/* Tab switcher */}
-        <div className="flex gap-1 bg-[#E8F0E0] rounded-full p-1 mb-4">
+        <div role="tablist" className="flex gap-1 bg-[#E8F0E0] rounded-full p-1 mb-4">
           {(['idag', 'kommende'] as Tab[]).map((tab) => (
             <button
               key={tab}
+              role="tab"
+              aria-selected={activeTab === tab}
               onClick={() => setActiveTab(tab)}
               className={`flex-1 py-1.5 text-sm font-medium rounded-full transition-colors ${
                 activeTab === tab
@@ -332,17 +339,19 @@ export default function HjemPage() {
                   <div className="mb-4">
                     <button
                       className="flex items-center gap-2 w-full text-left mb-2 px-1"
+                      aria-expanded={fertOpen}
+                      aria-controls="fert-section"
                       onClick={() => setFertOpen((o) => !o)}
                     >
-                      <Flower2 size={14} className="text-yellow-500 shrink-0" />
+                      <Flower2 size={14} aria-hidden="true" className="text-yellow-500 shrink-0" />
                       <h2 className="text-sm font-bold text-[#2D5016] flex-1">Gjødsling</h2>
                       {fertOpen ? (
-                        <ChevronUp size={14} className="text-[#8FA882]" />
+                        <ChevronUp size={14} aria-hidden="true" className="text-[#8FA882]" />
                       ) : (
-                        <ChevronDown size={14} className="text-[#8FA882]" />
+                        <ChevronDown size={14} aria-hidden="true" className="text-[#8FA882]" />
                       )}
                     </button>
-                    {fertOpen && (<div className="flex flex-col gap-2">
+                    {fertOpen && (<div id="fert-section" className="flex flex-col gap-2">
                       {sortedPotGroups.map(([potId, groupTasks]) => (
                         <PotFertilizingGroup
                           key={potId}

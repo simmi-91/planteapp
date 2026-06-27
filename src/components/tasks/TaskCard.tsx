@@ -92,7 +92,8 @@ export function TaskCard({
         <button
           onClick={() => router.push(`/planter/${plant.id}`)}
           className={`relative flex-shrink-0 active:opacity-60 transition-all ${completed ? 'w-7 h-7' : 'w-12 h-12'}`}
-          aria-label={`Gå til ${plant.name}`}
+          aria-label={`Gå til ${plant.commonName ?? plant.name}`}
+          title={`Gå til ${plant.commonName ?? plant.name}`}
         >
           <div className="w-full h-full rounded-full overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
             {plant.photo ? (
@@ -116,6 +117,10 @@ export function TaskCard({
         <div
           className={`flex-1 min-w-0 ${hasExpandableInfo ? 'cursor-pointer' : ''}`}
           onClick={hasExpandableInfo ? () => setExpanded((v) => !v) : undefined}
+          role={hasExpandableInfo ? 'button' : undefined}
+          tabIndex={hasExpandableInfo ? 0 : undefined}
+          aria-expanded={hasExpandableInfo ? expanded : undefined}
+          onKeyDown={hasExpandableInfo ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded((v) => !v); } } : undefined}
         >
           <p className={`font-semibold text-sm truncate ${completed ? 'line-through text-[#8FA882]' : 'text-[#2D5016]'}`}>
             {plant.commonName ?? plant.name}
@@ -153,9 +158,9 @@ export function TaskCard({
             <button
               onClick={() => setSnoozeOpen(true)}
               className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#F0F4EC] transition-colors"
-              aria-label="Utsett oppgave"
+              aria-label={`Utsett ${TASK_LABELS[task.type].toLowerCase()} for ${plant.commonName ?? plant.name}`}
             >
-              <BellMinus size={18} className="text-[#8FA882]" />
+              <BellMinus size={18} className="text-[#8FA882]" aria-hidden="true" />
             </button>
           )}
 
@@ -184,7 +189,7 @@ export function TaskCard({
             <button
               {...checkInPress}
               className="w-8 h-8 flex items-center justify-center rounded-full border-2 border-[#D4E0CC] hover:border-[#2D5016] hover:bg-[#F0F4EC] active:bg-[#D4E0CC] active:scale-90 transition-all select-none"
-              aria-label="Merk som fullført (hold for notat)"
+              aria-label={`Merk ${TASK_LABELS[task.type].toLowerCase()} som fullført for ${plant.commonName ?? plant.name} (hold for notat)`}
             />
           )}
         </div>

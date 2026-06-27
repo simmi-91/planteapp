@@ -96,7 +96,7 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
     if (!plant) {
         return (
             <>
-                <PageHeader title="Plantedetaljer" backHref="/planter" />
+                <PageHeader title="Plantedetaljer" onBack={() => router.back()} />
                 <div className="p-4 text-center text-[#8FA882]">Planten ble ikke funnet.</div>
             </>
         );
@@ -265,10 +265,10 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
         <>
             <PageHeader
                 title={plant.commonName ?? plant.name}
-                backHref="/planter"
+                onBack={() => router.back()}
                 action={
-                    <Link href={`/planter/${plant.id}/rediger`}>
-                        <Pencil size={18} className="text-[#2D5016]" />
+                    <Link href={`/planter/${plant.id}/rediger`} aria-label="Rediger plante">
+                        <Pencil size={18} className="text-[#2D5016]" aria-hidden="true" />
                     </Link>
                 }
             />
@@ -339,7 +339,7 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                                     type="button"
                                     onClick={openPlacement}
                                     className="flex items-center gap-1 text-xs text-[#7BAE4F] font-medium hover:text-[#2D5016] transition-colors">
-                                    <Sprout size={13} />
+                                    <Sprout size={13} aria-hidden="true" />
                                     Hvor kan den stå?
                                 </button>
                             )}
@@ -447,7 +447,7 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                                     setLogEventOpen(true);
                                 }}
                                 className="flex items-center gap-1 text-xs text-[#7BAE4F] font-medium hover:text-[#2D5016] transition-colors">
-                                <Plus size={14} /> Logg hendelse
+                                <Plus size={14} aria-hidden="true" /> Logg hendelse
                             </button>
                         </div>
                         {(plant.lifecycleHistory?.length ?? 0) > 0 ? (
@@ -559,7 +559,7 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                             <Select
                                 value={doNowType}
                                 onValueChange={(v) => setDoNowType(v as TaskType)}>
-                                <SelectTrigger className="flex-1 h-9">
+                                <SelectTrigger className="flex-1 h-9" aria-label="Velg oppgavetype">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -588,7 +588,7 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                             <div>
                                 <h2 className="text-sm font-bold text-[#2D5016] mb-2">Logg</h2>
                                 <div className="bg-white border border-[#D4E0CC] rounded-xl overflow-hidden">
-                                    <table className="w-full text-sm">
+                                    <table className="w-full text-sm" aria-label={`Logg for ${plant.commonName ?? plant.name}`}>
                                         <thead>
                                             <tr className="border-b border-[#D4E0CC] bg-[#F0F4EC]">
                                                 <th className="text-left px-3 py-2 text-xs font-medium text-[#8FA882]">

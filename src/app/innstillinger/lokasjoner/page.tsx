@@ -333,6 +333,7 @@ export default function LokasjonsPage() {
             <div className="flex items-center gap-3 px-4 py-3">
               <button
                 className="flex-1 min-w-0 text-left"
+                aria-expanded={!!expanded[loc.id]}
                 onClick={() => toggleExpanded(loc.id)}
               >
                 <div className="flex items-center gap-2 flex-wrap">

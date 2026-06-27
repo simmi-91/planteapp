@@ -30,7 +30,7 @@ export function ClientLayout({ children }: { children: ReactNode }) {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F0F4EC] flex items-center justify-center">
-        <div className="text-plant-muted text-sm">Laster...</div>
+        <div role="status" aria-live="polite" className="text-plant-muted text-sm">Laster...</div>
       </div>
     );
   }

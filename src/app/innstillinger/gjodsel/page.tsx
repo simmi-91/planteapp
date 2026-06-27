@@ -251,9 +251,9 @@ export default function GjodselPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Type</Label>
+              <Label htmlFor="fert-type">Type</Label>
               <Select value={form.type} onValueChange={(v) => setForm((f) => ({ ...f, type: v as FertilizerType }))}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="fert-type" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="granulat">Granulat</SelectItem>
                   <SelectItem value="flytende">Flytende</SelectItem>
@@ -263,9 +263,9 @@ export default function GjodselPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Sammensetning</Label>
+              <Label htmlFor="fert-composition">Sammensetning</Label>
               <Select value={form.composition} onValueChange={(v) => setForm((f) => ({ ...f, composition: v as Composition }))}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="fert-composition" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="organisk">Organisk</SelectItem>
                   <SelectItem value="mineralsk">Mineralsk</SelectItem>
@@ -285,9 +285,9 @@ export default function GjodselPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Rolle</Label>
+              <Label htmlFor="fert-role">Rolle</Label>
               <Select value={form.role} onValueChange={(v) => setForm((f) => ({ ...f, role: v as Role }))}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="fert-role" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="hovednæring">Hovednæring</SelectItem>
                   <SelectItem value="biostimulant">Biostimulant</SelectItem>
@@ -299,9 +299,9 @@ export default function GjodselPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Frigivelseshastighet</Label>
+              <Label htmlFor="fert-release">Frigivelseshastighet</Label>
               <Select value={form.releaseSpeed} onValueChange={(v) => setForm((f) => ({ ...f, releaseSpeed: v as ReleaseSpeed }))}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="fert-release" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="rask">Rask</SelectItem>
                   <SelectItem value="langsom">Langsom</SelectItem>

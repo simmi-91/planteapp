@@ -19,23 +19,47 @@ import { useSettingsStore } from '@/lib/store/settingsStore';
 type ViewMode = 'liste' | 'tiles' | 'mini';
 
 const VIEW_KEY = 'plant-list-view';
+const FILTER_KEY = 'plant-list-filter';
+const SORT_KEY = 'plant-list-sort';
+const SEARCH_KEY = 'plant-list-search';
 
 export default function PlanterPage() {
   const plants = usePlantsStore((s) => s.plants);
   const { locations, pots } = useSettingsStore();
   const [search, setSearch] = useState('');
-  const [filterLocationId, setFilterLocationId] = useState('alle');
-  const [sortBy, setSortBy] = useState<'navn' | 'lokasjon' | 'nyest'>('lokasjon');
+  const [filterBy, setFilterBy] = useState('alle');
+  const [sortBy, setSortBy] = useState<'navn' | 'lokasjon' | 'nyest'>('navn');
   const [view, setView] = useState<ViewMode>('liste');
 
   useEffect(() => {
-    const saved = localStorage.getItem(VIEW_KEY) as ViewMode | null;
-    if (saved && ['liste', 'tiles', 'mini'].includes(saved)) setView(saved);
+    const savedView = localStorage.getItem(VIEW_KEY) as ViewMode | null;
+    if (savedView && ['liste', 'tiles', 'mini'].includes(savedView)) setView(savedView);
+    const savedFilter = sessionStorage.getItem(FILTER_KEY);
+    if (savedFilter) setFilterBy(savedFilter);
+    const savedSort = sessionStorage.getItem(SORT_KEY) as 'navn' | 'lokasjon' | 'nyest' | null;
+    if (savedSort && ['navn', 'lokasjon', 'nyest'].includes(savedSort)) setSortBy(savedSort);
+    const savedSearch = sessionStorage.getItem(SEARCH_KEY);
+    if (savedSearch) setSearch(savedSearch);
   }, []);
 
   function changeView(v: ViewMode) {
     setView(v);
     localStorage.setItem(VIEW_KEY, v);
+  }
+
+  function changeFilter(v: string) {
+    setFilterBy(v);
+    sessionStorage.setItem(FILTER_KEY, v);
+  }
+
+  function changeSortBy(v: 'navn' | 'lokasjon' | 'nyest') {
+    setSortBy(v);
+    sessionStorage.setItem(SORT_KEY, v);
+  }
+
+  function changeSearch(v: string) {
+    setSearch(v);
+    sessionStorage.setItem(SEARCH_KEY, v);
   }
 
   const activePlants = plants.filter((p) => !p.archivedAt);
@@ -49,12 +73,14 @@ export default function PlanterPage() {
         (p.commonName ?? '').toLowerCase().includes(search.toLowerCase()) ||
         (p.latinName ?? '').toLowerCase().includes(search.toLowerCase());
       const location = locations.find((l) => l.id === p.locationId);
-      const matchesLocation =
-        filterLocationId === 'alle' ||
-        (filterLocationId === 'inne' && !location?.isOutdoor) ||
-        (filterLocationId === 'ute' && location?.isOutdoor) ||
-        p.locationId === filterLocationId;
-      return matchesSearch && matchesLocation;
+      const matchesFilter =
+        filterBy === 'alle' ||
+        (filterBy === 'inne' && !location?.isOutdoor) ||
+        (filterBy === 'ute' && location?.isOutdoor) ||
+        (filterBy === 'ferie' && isOnVacation(p)) ||
+        (filterBy === 'ingen-plan' && !p.geminiPlan) ||
+        p.locationId === filterBy;
+      return matchesSearch && matchesFilter;
     })
     .slice()
     .sort((a, b) => {
@@ -92,64 +118,83 @@ export default function PlanterPage() {
       <div className="px-4 py-4 pb-24 flex flex-col gap-3 max-w-lg mx-auto">
         {/* Search */}
         <Input
+          aria-label="Søk etter plante"
           placeholder="Søk etter plante…"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => changeSearch(e.target.value)}
           className="h-10"
         />
 
         {/* Filters + view toggle */}
-        <div className="flex gap-2">
-          <Select
-            value={filterLocationId}
-            onValueChange={(v) => setFilterLocationId(v ?? '')}
-            items={{
-              alle: 'Alle lokasjoner',
-              inne: 'Inne',
-              ute: 'Ute',
-              ...Object.fromEntries(locations.map((l) => [l.id, l.name])),
-            }}
-          >
-            <SelectTrigger className="flex-1 h-9">
-              <SelectValue placeholder="Filtrer på lokasjon" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="alle">Alle lokasjoner</SelectItem>
-              <SelectItem value="inne">Inne</SelectItem>
-              <SelectItem value="ute">Ute</SelectItem>
-              {locations.length > 0 && <SelectSeparator />}
-              {locations.map((l) => (
-                <SelectItem key={l.id} value={l.id}>
-                  {l.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={sortBy}
-            onValueChange={(v) => setSortBy(v as typeof sortBy)}
-            items={{ lokasjon: 'Lokasjon', navn: 'Navn A–Å', nyest: 'Nyest først' }}
-          >
-            <SelectTrigger className="w-32 h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="lokasjon">Lokasjon</SelectItem>
-              <SelectItem value="navn">Navn A–Å</SelectItem>
-              <SelectItem value="nyest">Nyest først</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex gap-2 items-end">
+          <div className="relative flex-1">
+            <span className="absolute -top-2 left-2.5 z-10 px-1.5 text-[10px] font-medium text-[#8FA882] bg-[#F0F4EC] leading-none">
+              Filter
+            </span>
+            <Select
+              value={filterBy}
+              onValueChange={(v) => changeFilter(v ?? 'alle')}
+              items={{
+                alle: 'Alle',
+                inne: 'Inne',
+                ute: 'Ute',
+                ferie: 'Ferie vanning',
+                'ingen-plan': 'Mangler pleieplan',
+                ...Object.fromEntries(locations.map((l) => [l.id, l.name])),
+              }}
+            >
+              <SelectTrigger className="w-full h-9" aria-label="Filter">
+                <SelectValue placeholder="Alle" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="alle">Alle</SelectItem>
+                <SelectItem value="inne">Inne</SelectItem>
+                <SelectItem value="ute">Ute</SelectItem>
+                <SelectSeparator />
+                <SelectItem value="ferie">Ferie vanning</SelectItem>
+                <SelectItem value="ingen-plan">Mangler pleieplan</SelectItem>
+                {locations.length > 0 && <SelectSeparator />}
+                {locations.map((l) => (
+                  <SelectItem key={l.id} value={l.id}>
+                    {l.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="relative">
+            <span className="absolute -top-2 left-2.5 z-10 px-1.5 text-[10px] font-medium text-[#8FA882] bg-[#F0F4EC] leading-none">
+              Sorter
+            </span>
+            <Select
+              value={sortBy}
+              onValueChange={(v) => changeSortBy(v as typeof sortBy)}
+              items={{ lokasjon: 'Lokasjon', navn: 'Navn A–Å', nyest: 'Nyest først' }}
+            >
+              <SelectTrigger className="w-32 h-9" aria-label="Sorter">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="lokasjon">Lokasjon</SelectItem>
+                <SelectItem value="navn">Navn A–Å</SelectItem>
+                <SelectItem value="nyest">Nyest først</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
           {/* View toggle */}
-          <div className="flex items-center rounded-lg border border-[#D4E0CC] overflow-hidden h-9">
+          <div role="group" aria-label="Visningstype" className="flex items-center rounded-lg border border-[#D4E0CC] overflow-hidden h-9">
             {([
-              { key: 'liste', Icon: List },
-              { key: 'tiles', Icon: LayoutGrid },
-              { key: 'mini', Icon: AlignJustify },
-            ] as { key: ViewMode; Icon: React.ElementType }[]).map(({ key, Icon }) => (
+              { key: 'liste', Icon: List, label: 'Listevisning' },
+              { key: 'tiles', Icon: LayoutGrid, label: 'Flisevisning' },
+              { key: 'mini', Icon: AlignJustify, label: 'Minilistevisning' },
+            ] as { key: ViewMode; Icon: React.ElementType; label: string }[]).map(({ key, Icon, label }) => (
               <button
                 key={key}
                 type="button"
+                title={label}
+                aria-label={label}
+                aria-pressed={view === key}
                 onClick={() => changeView(key)}
                 className={`flex items-center justify-center w-9 h-full transition-colors ${
                   view === key
@@ -157,7 +202,7 @@ export default function PlanterPage() {
                     : 'text-[#8FA882] hover:bg-[#F0F4EC]'
                 }`}
               >
-                <Icon size={15} />
+                <Icon size={15} aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -166,7 +211,7 @@ export default function PlanterPage() {
         {/* Plant list */}
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <Leaf size={40} className="text-[#7BAE4F]" />
+            <Leaf size={40} aria-hidden="true" className="text-[#7BAE4F]" />
             <p className="text-[#8FA882] text-center">
               {activePlants.length === 0
                 ? 'Ingen planter ennå. Legg til din første plante!'
@@ -311,10 +356,14 @@ export default function PlanterPage() {
                     </span>
                   )}
                   {isOnVacation(plant) && (
-                    <Palmtree size={12} className="text-amber-500 shrink-0" />
+                    <span title="Ferie vanning" aria-label="Ferie vanning" className="shrink-0 flex items-center">
+                      <Palmtree size={12} aria-hidden="true" className="text-amber-500" />
+                    </span>
                   )}
                   {!plant.geminiPlan && (
-                    <Sparkles size={12} className="text-amber-400 shrink-0" />
+                    <span title="Mangler pleieplan" aria-label="Mangler pleieplan" className="shrink-0 flex items-center">
+                      <Sparkles size={12} aria-hidden="true" className="text-amber-400" />
+                    </span>
                   )}
                   <span className="text-xs text-[#8FA882] shrink-0">{typeLabel(plant.type)}</span>
                 </Link>
@@ -331,7 +380,7 @@ export default function PlanterPage() {
             href="/planter/arkiv"
             className="flex items-center gap-2 text-sm text-[#8FA882] hover:text-[#2D5016] transition-colors"
           >
-            <Archive size={14} />
+            <Archive size={14} aria-hidden="true" />
             {archivedCount} arkivert{archivedCount !== 1 ? 'e' : ''} plante{archivedCount !== 1 ? 'r' : ''} →
           </Link>
         </div>
@@ -343,7 +392,7 @@ export default function PlanterPage() {
         className="fixed bottom-20 right-4 w-14 h-14 bg-[#2D5016] text-white rounded-full flex items-center justify-center shadow-lg hover:bg-[#2D5016]/80 transition-colors z-40"
         aria-label="Legg til ny plante"
       >
-        <Plus size={24} />
+        <Plus size={24} aria-hidden="true" />
       </Link>
     </>
   );

@@ -89,6 +89,7 @@ export default function ArkivPage() {
       <div className="px-4 py-4 pb-24 max-w-lg mx-auto flex flex-col gap-3">
         {/* Search */}
         <Input
+          aria-label="Søk i arkiv"
           placeholder="Søk i arkiv…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -177,6 +178,8 @@ export default function ArkivPage() {
                   <button
                     type="button"
                     onClick={() => setExpandedId(isExpanded ? null : plant.id)}
+                    aria-expanded={isExpanded}
+                    aria-controls={`arkiv-detalj-${plant.id}`}
                     className="w-full flex items-center justify-between px-3 py-2.5 text-left hover:bg-[#F0F4EC] transition-colors active:bg-[#E8F0E0]"
                   >
                     <div className="flex flex-col min-w-0">
@@ -188,14 +191,14 @@ export default function ArkivPage() {
                       </span>
                     </div>
                     {isExpanded
-                      ? <ChevronUp size={16} className="shrink-0 text-[#8FA882] ml-2" />
-                      : <ChevronDown size={16} className="shrink-0 text-[#8FA882] ml-2" />
+                      ? <ChevronUp size={16} aria-hidden="true" className="shrink-0 text-[#8FA882] ml-2" />
+                      : <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-[#8FA882] ml-2" />
                     }
                   </button>
 
                   {/* Expanded details */}
                   {isExpanded && (
-                    <div className="px-3 pb-4 flex flex-col gap-3 border-t border-[#D4E0CC] bg-[#FAFCF8]">
+                    <div id={`arkiv-detalj-${plant.id}`} className="px-3 pb-4 flex flex-col gap-3 border-t border-[#D4E0CC] bg-[#FAFCF8]">
                       {/* Meta */}
                       <div className="flex flex-wrap gap-x-4 gap-y-1 pt-3">
                         {plant.latinName && (

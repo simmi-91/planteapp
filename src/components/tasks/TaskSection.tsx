@@ -45,6 +45,7 @@ export function TaskSection({
     <div className="mb-4">
       <button
         className="flex items-center gap-2 w-full text-left mb-2 px-1"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
         {Icon && <Icon size={14} className={`shrink-0 ${iconClassName}`} />}

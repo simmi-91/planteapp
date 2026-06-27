@@ -19,7 +19,7 @@ export function PlantThumbnail({ latinName }: { latinName?: string }) {
 
   if (!src) {
     return (
-      <div className="w-14 h-14 rounded-lg bg-[#F0F4EC] flex items-center justify-center shrink-0 border border-[#D4E0CC]">
+      <div aria-hidden="true" className="w-14 h-14 rounded-lg bg-[#F0F4EC] flex items-center justify-center shrink-0 border border-[#D4E0CC]">
         <Leaf size={20} className="text-[#7BAE4F]" />
       </div>
     );
@@ -28,7 +28,7 @@ export function PlantThumbnail({ latinName }: { latinName?: string }) {
   return (
     <img
       src={src}
-      alt={latinName}
+      alt={latinName ? `Bilde av ${latinName}` : ''}
       className="w-14 h-14 rounded-lg object-cover shrink-0 border border-[#D4E0CC]"
     />
   );

@@ -96,12 +96,17 @@ export function EventTypeCombobox({ value, onChange }: EventTypeComboboxProps) {
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Skriv eller velg hendelse…"
+          aria-label="Søk etter hendelsestype"
+          aria-autocomplete="list"
           className="w-full h-9 px-3 pr-8 rounded-lg border border-[#7BAE4F] bg-white text-sm text-[#2D5016] outline-none ring-2 ring-[#7BAE4F]/20"
         />
       ) : (
         <button
           type="button"
           onClick={openDropdown}
+          aria-haspopup="listbox"
+          aria-expanded={false}
+          aria-label="Velg hendelsestype"
           className="w-full h-9 px-3 pr-8 rounded-lg border border-[#D4E0CC] bg-white text-sm text-left hover:bg-[#F0F4EC] transition-colors text-[#2D5016]"
         >
           {displayLabel || <span className="text-[#8FA882]">Velg hendelse…</span>}
@@ -109,11 +114,12 @@ export function EventTypeCombobox({ value, onChange }: EventTypeComboboxProps) {
       )}
       <ChevronDown
         size={16}
+        aria-hidden="true"
         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8FA882] pointer-events-none"
       />
 
       {open && (
-        <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-white border border-[#D4E0CC] rounded-lg shadow-lg max-h-52 overflow-y-auto">
+        <div role="listbox" aria-label="Hendelsestyper" className="absolute z-50 top-full mt-1 left-0 right-0 bg-white border border-[#D4E0CC] rounded-lg shadow-lg max-h-52 overflow-y-auto">
           {search.trim() &&
             !allOptions.some(
               (o) => o.label.toLowerCase() === search.trim().toLowerCase()
@@ -138,6 +144,8 @@ export function EventTypeCombobox({ value, onChange }: EventTypeComboboxProps) {
               <button
                 key={opt.value}
                 type="button"
+                role="option"
+                aria-selected={opt.value === value}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   select(opt);

@@ -92,6 +92,7 @@ export default function LoggPage() {
             <button
               key={f.value}
               onClick={() => setFilter(f.value)}
+              aria-pressed={filter === f.value}
               className={`shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
                 filter === f.value
                   ? 'bg-plant-primary text-white'

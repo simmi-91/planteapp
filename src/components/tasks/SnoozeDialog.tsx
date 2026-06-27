@@ -50,11 +50,12 @@ export function SnoozeDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-3 py-1">
-          <div className="flex gap-2">
+          <div role="group" aria-label="Antall dager" className="flex gap-2">
             {DAYS_OPTIONS.map((d) => (
               <button
                 key={d}
                 onClick={() => setDays(d)}
+                aria-pressed={days === d}
                 className={`flex-1 rounded-lg py-2 text-sm font-medium border transition-colors ${
                   days === d
                     ? 'bg-[#2D5016] text-white border-[#2D5016]'
@@ -67,6 +68,7 @@ export function SnoozeDialog({
           </div>
 
           <Textarea
+            aria-label="Notat"
             placeholder="Legg til et notat…"
             value={note}
             onChange={(e) => setNote(e.target.value)}
