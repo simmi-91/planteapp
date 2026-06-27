@@ -374,7 +374,14 @@ export default function HjemPage() {
                       onClick={() => setFertOpen((o) => !o)}
                     >
                       <Flower2 size={14} aria-hidden="true" className="text-yellow-500 shrink-0" />
-                      <h2 className="text-sm font-bold text-[#2D5016] flex-1">Gjødsling</h2>
+                      <h2 className="text-sm font-bold text-[#2D5016] flex-1">
+                        Gjødsling
+                        {uncompletedFertilizing.length > 0 && (
+                          <span className="font-normal text-[#8FA882] ml-1">
+                            ({uncompletedFertilizing.length})
+                          </span>
+                        )}
+                      </h2>
                       {fertOpen ? (
                         <ChevronUp size={14} aria-hidden="true" className="text-[#8FA882]" />
                       ) : (
