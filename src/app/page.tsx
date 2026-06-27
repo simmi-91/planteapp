@@ -140,16 +140,29 @@ export default function HjemPage() {
   }
 
   // Today's tasks: due today (incl. overdue), not snoozed, OR completed today
+  // For uncompleted tasks, only the oldest per (plantId, type) is shown.
   // Sorted: uncompleted first, then location → zone → pot within each group
-  const todayTasks: TaskWithPlant[] = tasks
+  const todayTasksRaw: TaskWithPlant[] = tasks
     .filter((t) => {
       if (t.snoozedUntil && t.snoozedUntil > todayISO) return false;
       if (t.completedAt) return t.completedAt.slice(0, 10) === todayISO;
       return t.dueDate <= todayISO;
     })
     .map(resolveTask)
-    .filter((t): t is TaskWithPlant => t !== null)
-    .sort((a, b) => {
+    .filter((t): t is TaskWithPlant => t !== null);
+
+  // Deduplicate uncompleted tasks: keep only the oldest per (plantId, type)
+  const oldestOpen = new Map<string, TaskWithPlant>();
+  for (const t of todayTasksRaw) {
+    if (t.completedAt) continue;
+    const key = `${t.plantId}-${t.type}`;
+    const existing = oldestOpen.get(key);
+    if (!existing || t.dueDate < existing.dueDate) oldestOpen.set(key, t);
+  }
+  const todayTasks: TaskWithPlant[] = [
+    ...todayTasksRaw.filter((t) => !t.completedAt && oldestOpen.get(`${t.plantId}-${t.type}`)?.id === t.id),
+    ...todayTasksRaw.filter((t) => !!t.completedAt),
+  ].sort((a, b) => {
       const aComp = a.completedAt ? 1 : 0;
       const bComp = b.completedAt ? 1 : 0;
       if (aComp !== bComp) return aComp - bComp;
