@@ -5,6 +5,7 @@ interface CareLogEntry {
   date: string;
   taskType: string;
   fertilizerName?: string;
+  fertilizerRole?: string;
   note?: string;
 }
 
@@ -105,7 +106,9 @@ export function buildCarePlanPrompt(params: CarePlanParams): string {
 
   const logPart = recentLog && recentLog.length > 0
     ? `\nPleielogg (siste 90 dager):\n${recentLog.map((e) => {
-        const fertStr = e.fertilizerName ? ` — ${e.fertilizerName}` : '';
+        const fertStr = e.fertilizerName
+          ? ` — ${e.fertilizerName}${e.fertilizerRole ? ` [${e.fertilizerRole}]` : ''}`
+          : '';
         const noteStr = e.note ? ` ("${e.note}")` : '';
         return `- ${e.date}: ${e.taskType}${fertStr}${noteStr}`;
       }).join('\n')}`
@@ -191,6 +194,7 @@ interface PotFertilizingParams {
     date: string;
     plantName: string;
     fertilizerName?: string;
+    fertilizerRole?: string;
     note?: string;
   }>;
   fertilizers: Fertilizer[];
@@ -222,7 +226,7 @@ export function buildPotFertilizingPrompt(params: PotFertilizingParams): string 
       ? `\nSiste gjødslinger (siste 60 dager):\n${recentLog
           .map(
             (l) =>
-              `- ${l.date}: ${l.plantName}${l.fertilizerName ? ' — ' + l.fertilizerName : ''}${l.note ? ' ("' + l.note + '")' : ''}`
+              `- ${l.date}: ${l.plantName}${l.fertilizerName ? ' — ' + l.fertilizerName + (l.fertilizerRole ? ` [${l.fertilizerRole}]` : '') : ''}${l.note ? ' ("' + l.note + '")' : ''}`
           )
           .join('\n')}`
       : '\nIngen loggede gjødslinger siste 60 dager.';
@@ -570,7 +574,9 @@ export function buildDiagnosePrompt(today: string, city: string, plantHint?: str
 
     const logPart = plant.recentLog && plant.recentLog.length > 0
       ? `\nPleielogg (siste 90 dager):\n${plant.recentLog.map((e) => {
-          const fertStr = e.fertilizerName ? ` — ${e.fertilizerName}` : '';
+          const fertStr = e.fertilizerName
+            ? ` — ${e.fertilizerName}${e.fertilizerRole ? ` [${e.fertilizerRole}]` : ''}`
+            : '';
           const noteStr = e.note ? ` ("${e.note}")` : '';
           return `  - ${e.date}: ${e.taskType}${fertStr}${noteStr}`;
         }).join('\n')}`

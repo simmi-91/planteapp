@@ -7,24 +7,7 @@ import { CareTask, Plant, Fertilizer, TaskType } from '@/lib/types';
 import { CheckInDialog } from './CheckInDialog';
 import { SnoozeDialog } from './SnoozeDialog';
 import { useLongPress } from '@/lib/hooks/useLongPress';
-
-const TASK_BADGE_STYLES: Record<TaskType, string> = {
-  vanning: 'bg-blue-100 text-blue-700',
-  gjødsling: 'bg-yellow-100 text-yellow-700',
-  ompotting: 'bg-orange-100 text-orange-700',
-  hypping: 'bg-amber-100 text-amber-700',
-  sprøyting: 'bg-cyan-100 text-cyan-700',
-  beskjæring: 'bg-lime-100 text-lime-700',
-};
-
-const TASK_LABELS: Record<TaskType, string> = {
-  vanning: 'Vanning',
-  gjødsling: 'Gjødsling',
-  ompotting: 'Ompotting',
-  hypping: 'Hypping',
-  sprøyting: 'Sprøyting',
-  beskjæring: 'Beskjæring',
-};
+import { TASK_BADGE_STYLES, TASK_TYPE_LABELS as TASK_LABELS } from '@/lib/constants/taskStyles';
 
 interface TaskCardProps {
   task: CareTask;
@@ -35,7 +18,7 @@ interface TaskCardProps {
   fertilizers: Fertilizer[];
   snoozeDefaultDays: number;
   hideBadge?: boolean;
-  onComplete: (taskId: string, note?: string, fertilizerUsed?: string, date?: string) => Promise<void>;
+  onComplete: (taskId: string, note?: string, fertilizerUsed?: string, date?: string, alsoWater?: boolean) => Promise<void>;
   onSnooze: (taskId: string, days: number, note?: string) => void;
   onUncomplete: (taskId: string) => Promise<void>;
 }
@@ -91,7 +74,7 @@ export function TaskCard({
         {/* Plant photo — click to navigate to plant page */}
         <button
           onClick={() => router.push(`/planter/${plant.id}`)}
-          className={`relative flex-shrink-0 active:opacity-60 transition-all ${completed ? 'w-7 h-7' : 'w-12 h-12'}`}
+          className={`relative flex-shrink-0 cursor-pointer hover:opacity-70 transition-all ${completed ? 'w-7 h-7' : 'w-12 h-12'}`}
           aria-label={`Gå til ${plant.commonName ?? plant.name}`}
           title={`Gå til ${plant.commonName ?? plant.name}`}
         >
@@ -200,8 +183,8 @@ export function TaskCard({
         onClose={() => setCheckInOpen(false)}
         taskType={task.type}
         fertilizers={task.type === 'gjødsling' ? fertilizers : undefined}
-        onConfirm={(note, fertilizerUsed, date) =>
-          onComplete(task.id, note, fertilizerUsed, date)
+        onConfirm={(note, fertilizerUsed, date, alsoWater) =>
+          onComplete(task.id, note, fertilizerUsed, date, alsoWater)
         }
       />
 

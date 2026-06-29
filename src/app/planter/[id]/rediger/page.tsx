@@ -109,6 +109,9 @@ export default function RedigerPlantePage({
           fertilizerName: t.fertilizerUsed
             ? (fertilizers.find((f) => f.id === t.fertilizerUsed)?.name ?? undefined)
             : undefined,
+          fertilizerRole: t.fertilizerUsed
+            ? (fertilizers.find((f) => f.id === t.fertilizerUsed)?.role ?? undefined)
+            : undefined,
           note: t.note,
         }));
 

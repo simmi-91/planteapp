@@ -396,12 +396,12 @@ export default function PlanterPage() {
                         </span>
                       )}
                       {isOnVacation(plant) && (
-                        <span className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-600 border border-amber-200 font-medium">
+                        <span className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-teal-50 text-teal-600 border border-teal-200 font-medium">
                           <Palmtree size={10} /> Ferie
                         </span>
                       )}
                       {!plant.geminiPlan && (
-                        <span className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-500 border border-amber-200 font-medium">
+                        <span className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200 font-medium">
                           <Sparkles size={10} /> Mangler pleieplan
                         </span>
                       )}
@@ -467,12 +467,12 @@ export default function PlanterPage() {
                           </span>
                         )}
                         {isOnVacation(plant) && (
-                          <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-600 border border-amber-200 font-medium">
+                          <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-600 border border-teal-200 font-medium">
                             <Palmtree size={9} /> Ferie
                           </span>
                         )}
                         {!plant.geminiPlan && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-500 border border-amber-200 font-medium">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200 font-medium">
                             Ingen plan
                           </span>
                         )}
@@ -539,12 +539,12 @@ export default function PlanterPage() {
                   )}
                   {isOnVacation(plant) && (
                     <span title="Ferie vanning" aria-label="Ferie vanning" className="shrink-0 flex items-center">
-                      <Palmtree size={12} aria-hidden="true" className="text-amber-500" />
+                      <Palmtree size={12} aria-hidden="true" className="text-teal-500" />
                     </span>
                   )}
                   {!plant.geminiPlan && (
                     <span title="Mangler pleieplan" aria-label="Mangler pleieplan" className="shrink-0 flex items-center">
-                      <Sparkles size={12} aria-hidden="true" className="text-amber-400" />
+                      <Sparkles size={12} aria-hidden="true" className="text-slate-400" />
                     </span>
                   )}
                   <span className="text-xs text-[#8FA882] shrink-0">{typeLabel(plant.type)}</span>

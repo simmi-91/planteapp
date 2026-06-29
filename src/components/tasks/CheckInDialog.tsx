@@ -35,7 +35,7 @@ interface CheckInDialogProps {
   onClose: () => void;
   taskType: TaskType;
   fertilizers?: Fertilizer[];
-  onConfirm: (note?: string, fertilizerUsed?: string, date?: string) => void;
+  onConfirm: (note?: string, fertilizerUsed?: string, date?: string, alsoWater?: boolean) => void;
 }
 
 export function CheckInDialog({
@@ -48,13 +48,20 @@ export function CheckInDialog({
   const [note, setNote] = useState('');
   const [fertilizerUsed, setFertilizerUsed] = useState('');
   const [date, setDate] = useState(() => toISODate(new Date()));
+  const [alsoWater, setAlsoWater] = useState(true);
 
   function handleConfirm() {
     const todayISO = toISODate(new Date());
-    onConfirm(note.trim() || undefined, fertilizerUsed || undefined, date !== todayISO ? date : undefined);
+    onConfirm(
+      note.trim() || undefined,
+      fertilizerUsed || undefined,
+      date !== todayISO ? date : undefined,
+      taskType === 'gjødsling' ? alsoWater : undefined,
+    );
     setNote('');
     setFertilizerUsed('');
     setDate(toISODate(new Date()));
+    setAlsoWater(true);
     onClose();
   }
 
@@ -62,6 +69,7 @@ export function CheckInDialog({
     setNote('');
     setFertilizerUsed('');
     setDate(toISODate(new Date()));
+    setAlsoWater(true);
     onClose();
   }
 
@@ -108,6 +116,17 @@ export function CheckInDialog({
                 </SelectContent>
               </Select>
             </div>
+          )}
+          {taskType === 'gjødsling' && (
+            <label className="flex items-center gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={alsoWater}
+                onChange={(e) => setAlsoWater(e.target.checked)}
+                className="w-4 h-4 rounded accent-[#2D5016]"
+              />
+              <span className="text-sm text-[#2D5016]">Loggfør vanning</span>
+            </label>
           )}
         </div>
 

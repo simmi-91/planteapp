@@ -155,8 +155,8 @@ export default function PotterPage() {
               onClick={() => toggleVacation(pot)}
               className={`p-1.5 rounded-lg transition-colors shrink-0 ${
                 pot.onVacation
-                  ? 'bg-amber-100 text-amber-600 hover:bg-amber-200'
-                  : 'text-plant-muted hover:bg-amber-50 hover:text-amber-500'
+                  ? 'bg-teal-100 text-teal-600 hover:bg-teal-200'
+                  : 'text-plant-muted hover:bg-teal-50 hover:text-teal-500'
               }`}
               aria-label={pot.onVacation ? 'Skru av ferie' : 'Skru på ferie'}
               title={pot.onVacation ? 'Ferie av' : 'Ferie på'}

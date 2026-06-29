@@ -13,6 +13,7 @@ import { toISODate, addDays, fromISODate, formatDayLabel, formatFullNorwegianDat
 import { callGemini } from '@/lib/gemini/client';
 import { buildSeasonalTipPrompt } from '@/lib/gemini/prompts';
 import { fetchWeatherForecast, weatherEmoji, DayForecast } from '@/lib/weather/client';
+import { TASK_BADGE_STYLES, TASK_TYPE_LABELS } from '@/lib/constants/taskStyles';
 import { CareTask, Plant, TaskType } from '@/lib/types';
 import { TaskCard } from '@/components/tasks/TaskCard';
 import { VacationSection } from '@/components/tasks/VacationSection';
@@ -34,7 +35,7 @@ export default function HjemPage() {
   const fertAutoOpened = useRef(false);
 
   const plants = usePlantsStore((s) => s.plants);
-  const { tasks, completeTask, snoozeTask, uncompleteTask } = useTasksStore();
+  const { tasks, completeTask, doNowTask, snoozeTask, uncompleteTask } = useTasksStore();
   const { locations, pots, fertilizers, settings } = useSettingsStore();
 
   const today = new Date();
@@ -240,12 +241,15 @@ export default function HjemPage() {
     return (fa.potName ?? '').localeCompare(fb.potName ?? '', 'nb');
   });
 
-  async function handleComplete(taskId: string, note?: string, fertilizerUsed?: string, date?: string) {
+  async function handleComplete(taskId: string, note?: string, fertilizerUsed?: string, date?: string, alsoWater?: boolean) {
     const task = tasks.find((t) => t.id === taskId);
     if (!task) return;
     const plant = plants.find((p) => p.id === task.plantId);
     if (!plant) return;
     await completeTask(taskId, plant, note, fertilizerUsed, date);
+    if (alsoWater) {
+      await doNowTask(plant, 'vanning', undefined, undefined, date);
+    }
   }
 
   function handleSnooze(taskId: string, days: number, note?: string) {
@@ -281,23 +285,7 @@ export default function HjemPage() {
     }
   }
 
-  const TASK_LABELS: Record<TaskType, string> = {
-    vanning: 'Vanning',
-    gjødsling: 'Gjødsling',
-    ompotting: 'Ompotting',
-    hypping: 'Hypping',
-    sprøyting: 'Sprøyting',
-    beskjæring: 'Beskjæring',
-  };
-
-  const TASK_BADGE_STYLES: Record<TaskType, string> = {
-    vanning: 'bg-blue-100 text-blue-700',
-    gjødsling: 'bg-yellow-100 text-yellow-700',
-    ompotting: 'bg-orange-100 text-orange-700',
-    hypping: 'bg-amber-100 text-amber-700',
-    sprøyting: 'bg-cyan-100 text-cyan-700',
-    beskjæring: 'bg-lime-100 text-lime-700',
-  };
+  const TASK_LABELS = TASK_TYPE_LABELS;
 
   return (
     <>
@@ -473,7 +461,7 @@ export default function HjemPage() {
                       <Link
                         key={t.id}
                         href={`/planter/${t.plant.id}`}
-                        className="flex items-center gap-3 bg-white rounded-xl border border-[#D4E0CC] px-3 py-2.5 active:bg-[#E8F0E0] transition-colors"
+                        className="flex items-center gap-3 bg-white rounded-xl border border-[#D4E0CC] px-3 py-2.5 hover:bg-[#E8F0E0] transition-colors"
                       >
                         <div className="flex-shrink-0 w-8 h-8 rounded-full overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
                           {t.plant.photo ? (

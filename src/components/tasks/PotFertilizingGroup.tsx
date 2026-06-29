@@ -31,7 +31,7 @@ interface PotFertilizingGroupProps {
   tasks: TaskWithPlant[];
   fertilizers: Fertilizer[];
   snoozeDefaultDays: number;
-  onComplete: (taskId: string, note?: string, fertilizerUsed?: string) => Promise<void>;
+  onComplete: (taskId: string, note?: string, fertilizerUsed?: string, date?: string, alsoWater?: boolean) => Promise<void>;
   onSnooze: (taskId: string, days: number, note?: string) => void;
 }
 
@@ -70,9 +70,9 @@ export function PotFertilizingGroup({
     return task ? [task.id] : [];
   });
 
-  function completeAll(note?: string, fertilizerUsed?: string) {
-    tasks.forEach((t) => onComplete(t.id, note, fertilizerUsed));
-    otherPotTaskIds.forEach((id) => onComplete(id, note, fertilizerUsed));
+  function completeAll(note?: string, fertilizerUsed?: string, date?: string, alsoWater?: boolean) {
+    tasks.forEach((t) => onComplete(t.id, note, fertilizerUsed, date, alsoWater));
+    otherPotTaskIds.forEach((id) => onComplete(id, note, fertilizerUsed, date, alsoWater));
   }
 
   async function handleAiAdvice() {
@@ -104,6 +104,9 @@ export function PotFertilizingGroup({
           })(),
           fertilizerName: t.fertilizerUsed
             ? (allFertilizers.find((f) => f.id === t.fertilizerUsed)?.name ?? t.fertilizerUsed)
+            : undefined,
+          fertilizerRole: t.fertilizerUsed
+            ? (allFertilizers.find((f) => f.id === t.fertilizerUsed)?.role ?? undefined)
             : undefined,
           note: t.note,
         }))
@@ -269,7 +272,7 @@ export function PotFertilizingGroup({
         onClose={() => setCheckInOpen(false)}
         taskType="gjødsling"
         fertilizers={fertilizers}
-        onConfirm={(note, fertilizerUsed) => completeAll(note, fertilizerUsed)}
+        onConfirm={(note, fertilizerUsed, date, alsoWater) => completeAll(note, fertilizerUsed, date, alsoWater)}
       />
 
       <SnoozeDialog

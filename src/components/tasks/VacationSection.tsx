@@ -48,7 +48,7 @@ export function VacationSection({ tasks }: Props) {
                 className="flex items-center gap-2 w-full text-left mb-2 px-1"
                 aria-expanded={open}
                 onClick={() => setOpen((o) => !o)}>
-                <Palmtree size={14} className="text-amber-500 shrink-0" />
+                <Palmtree size={14} className="text-teal-500 shrink-0" />
                 <h2 className="text-sm font-bold text-[#2D5016] flex-1">
                     Ferie / Vanningssystem <span className="font-normal text-[#8FA882]">({count})</span>
                 </h2>
@@ -64,9 +64,9 @@ export function VacationSection({ tasks }: Props) {
                     {[...potMap.entries()].map(([potId, { potName, plants }]) => (
                         <div
                             key={potId}
-                            className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
+                            className="bg-teal-50 border border-teal-200 rounded-xl px-3 py-2.5">
                             <div className="flex items-center gap-2">
-                                <Palmtree size={13} className="text-amber-500 shrink-0" aria-hidden="true" />
+                                <Palmtree size={13} className="text-teal-500 shrink-0" aria-hidden="true" />
                                 <p className="text-sm font-medium text-[#2D5016]">{potName}</p>
                             </div>
                             <p className="text-xs text-[#8FA882] mt-0.5 pl-5">
@@ -87,8 +87,8 @@ export function VacationSection({ tasks }: Props) {
                     {soloPlants.map((plant) => (
                         <div
                             key={plant.id}
-                            className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 flex items-center gap-2">
-                            <Palmtree size={13} className="text-amber-500 shrink-0" aria-hidden="true" />
+                            className="bg-teal-50 border border-teal-200 rounded-xl px-3 py-2.5 flex items-center gap-2">
+                            <Palmtree size={13} className="text-teal-500 shrink-0" aria-hidden="true" />
                             <Link
                                 href={`/planter/${plant.id}`}
                                 className="text-sm font-medium text-[#2D5016] hover:underline"

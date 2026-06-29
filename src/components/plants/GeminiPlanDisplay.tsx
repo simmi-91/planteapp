@@ -25,7 +25,7 @@ export function GeminiPlanDisplay({ plan, isLoading }: GeminiPlanDisplayProps) {
   if (isLoading) {
     return (
       <div className="bg-white border border-[#D4E0CC] rounded-xl p-4 flex items-center gap-2">
-        <Sparkles size={16} className="text-[#7BAE4F] animate-pulse" />
+        <Sparkles size={16} className="text-slate-400 animate-pulse" />
         <span className="text-sm text-[#8FA882]">Genererer pleieplan med Gemini…</span>
       </div>
     );
@@ -41,7 +41,7 @@ export function GeminiPlanDisplay({ plan, isLoading }: GeminiPlanDisplayProps) {
         className="w-full flex items-center justify-between px-4 py-3 text-left"
       >
         <div className="flex items-center gap-2">
-          <Sparkles size={16} className="text-[#7BAE4F]" />
+          <Sparkles size={16} className="text-slate-400" />
           <span className="text-sm font-semibold text-[#2D5016]">Gemini pleieplan</span>
         </div>
         {expanded ? (

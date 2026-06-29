@@ -46,31 +46,14 @@ import { buildPlantPlacementPrompt } from "@/lib/gemini/prompts";
 import { parseGeminiJSON, PlantPlacementResponse, PlantPlacement, GeminiDiagnoseResponse } from "@/lib/gemini/types";
 import { toISODate, formatLifecycleDate } from "@/lib/utils/dates";
 import { TaskType, CareTask, LIFECYCLE_EVENT_LABELS, PlantLifecycleEvent } from "@/lib/types";
-
-const TASK_LABELS: Record<TaskType, string> = {
-    vanning: "Vanning",
-    gjødsling: "Gjødsling",
-    ompotting: "Ompotting",
-    hypping: "Hypping",
-    sprøyting: "Sprøyting",
-    beskjæring: "Beskjæring",
-};
-
-const TASK_BADGE_STYLES: Record<TaskType, string> = {
-    vanning: "bg-blue-100 text-blue-700",
-    gjødsling: "bg-yellow-100 text-yellow-700",
-    ompotting: "bg-orange-100 text-orange-700",
-    hypping: "bg-amber-100 text-amber-700",
-    sprøyting: "bg-cyan-100 text-cyan-700",
-    beskjæring: "bg-lime-100 text-lime-700",
-};
+import { TASK_BADGE_STYLES, TASK_TYPE_LABELS as TASK_LABELS } from "@/lib/constants/taskStyles";
 
 export default function PlanteDetaljPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
     const router = useRouter();
 
     const { plants, updatePlant, updatePlantStatus, deletePlant, archivePlant } = usePlantsStore();
-    const { tasks, deleteTasksForPlant, completeTask, uncompleteTask, setTasks } = useTasksStore();
+    const { tasks, deleteTasksForPlant, completeTask, doNowTask, uncompleteTask, setTasks } = useTasksStore();
     const { locations, pots, fertilizers, settings, updatePot } = useSettingsStore();
 
     const [deleteOpen, setDeleteOpen] = useState(false);
@@ -156,7 +139,7 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
         router.push("/planter");
     }
 
-    async function handleDoNow(note?: string, fertilizerUsed?: string, date?: string) {
+    async function handleDoNow(note?: string, fertilizerUsed?: string, date?: string, alsoWater?: boolean) {
         const existing = tasks.find(
             (t) => t.plantId === plant!.id && t.type === doNowType && !t.completedAt
         );
@@ -172,6 +155,9 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
             const newTask: CareTask = await res.json();
             setTasks([...tasks, newTask]);
             await completeTask(newTask.id, plant!, note, fertilizerUsed, date);
+        }
+        if (alsoWater) {
+            await doNowTask(plant!, "vanning", undefined, undefined, date);
         }
     }
 
@@ -353,7 +339,7 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                     {/* Vacation toggle */}
                     <div className="bg-white border border-[#D4E0CC] rounded-xl p-3 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2">
-                            <Palmtree size={16} className={onVacation ? "text-amber-500" : "text-[#8FA882]"} />
+                            <Palmtree size={16} className={onVacation ? "text-teal-500" : "text-[#8FA882]"} />
                             <div>
                                 <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">
                                     Ferievanning
@@ -369,8 +355,8 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                             onClick={toggleVacation}
                             className={`text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors ${
                                 onVacation
-                                    ? "bg-amber-100 text-amber-700 border-amber-300 hover:bg-amber-200"
-                                    : "bg-[#F0F4EC] text-[#8FA882] border-[#D4E0CC] hover:border-amber-300 hover:text-amber-600"
+                                    ? "bg-teal-100 text-teal-700 border-teal-300 hover:bg-teal-200"
+                                    : "bg-[#F0F4EC] text-[#8FA882] border-[#D4E0CC] hover:border-teal-300 hover:text-teal-600"
                             }`}
                         >
                             {onVacation ? "Ferie på" : "Ferie av"}
@@ -605,10 +591,8 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                                         </thead>
                                         <tbody>
                                             {completedTasks.map((t) => {
-                                                const fertName = t.fertilizerUsed
-                                                    ? fertilizers.find(
-                                                          (f) => f.id === t.fertilizerUsed
-                                                      )?.name ?? t.fertilizerUsed
+                                                const fert = t.fertilizerUsed
+                                                    ? fertilizers.find((f) => f.id === t.fertilizerUsed)
                                                     : null;
                                                 const dateStr = new Date(
                                                     t.completedAt!
@@ -617,9 +601,6 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                                                     month: "2-digit",
                                                     year: "numeric",
                                                 });
-                                                const info = [fertName, t.note]
-                                                    .filter(Boolean)
-                                                    .join(" · ");
                                                 return (
                                                     <tr
                                                         key={t.id}
@@ -636,7 +617,17 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                                                             </span>
                                                         </td>
                                                         <td className="px-3 py-2 text-xs text-[#5A7A40]">
-                                                            {info || "—"}
+                                                            {fert || t.note ? (
+                                                                <span className="flex flex-wrap items-center gap-1">
+                                                                    {fert && <span>{fert.name}</span>}
+                                                                    {fert?.role && (
+                                                                        <span className="text-[10px] text-[#8FA882] bg-[#F0F4EC] border border-[#D4E0CC] rounded-full px-1.5 py-0.5 leading-none">
+                                                                            {fert.role}
+                                                                        </span>
+                                                                    )}
+                                                                    {t.note && <span className="text-[#8FA882]">{fert ? "· " : ""}{t.note}</span>}
+                                                                </span>
+                                                            ) : "—"}
                                                         </td>
                                                         <td className="pr-2 text-right">
                                                             <button

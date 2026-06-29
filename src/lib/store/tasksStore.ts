@@ -33,6 +33,7 @@ interface TasksState {
   deleteTask: (id: string) => Promise<void>;
   deleteTasksForPlant: (plantId: string) => Promise<void>;
   completeTask: (id: string, plant: Plant, note?: string, fertilizerUsed?: string, completedDate?: string) => Promise<void>;
+  doNowTask: (plant: Plant, type: TaskType, note?: string, fertilizerUsed?: string, completedDate?: string) => Promise<void>;
   snoozeTask: (id: string, days: number, note?: string) => Promise<void>;
   uncompleteTask: (id: string) => Promise<void>;
   getTasksForDate: (date: string) => CareTask[];
@@ -124,6 +125,25 @@ export const useTasksStore = create<TasksState>()((set, get) => ({
         nextTask,
       ],
     }));
+  },
+
+  doNowTask: async (plant, type, note, fertilizerUsed, completedDate) => {
+    const existing = get().tasks.find(
+      (t) => t.plantId === plant.id && t.type === type && !t.completedAt
+    );
+    if (existing) {
+      await get().completeTask(existing.id, plant, note, fertilizerUsed, completedDate);
+    } else {
+      const dueDate = completedDate ?? toISODate(new Date());
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plantId: plant.id, type, dueDate }),
+      });
+      const newTask: CareTask = await res.json();
+      set((state) => ({ tasks: [...state.tasks, newTask] }));
+      await get().completeTask(newTask.id, plant, note, fertilizerUsed, completedDate);
+    }
   },
 
   uncompleteTask: async (id) => {

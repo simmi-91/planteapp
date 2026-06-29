@@ -50,7 +50,7 @@ async function readBase64(file: File): Promise<string> {
 export default function DiagnosePage() {
   const plants = usePlantsStore((s) => s.plants);
   const updatePlant = usePlantsStore((s) => s.updatePlant);
-  const { settings, locations, pots } = useSettingsStore();
+  const { settings, locations, pots, fertilizers } = useSettingsStore();
   const tasks = useTasksStore((s) => s.tasks);
 
   // Input phase
@@ -220,7 +220,12 @@ export default function DiagnosePage() {
       .map((t) => ({
         date: t.completedAt!.slice(0, 10),
         taskType: TASK_LABELS[t.type] ?? t.type,
-        fertilizerName: t.fertilizerUsed,
+        fertilizerName: t.fertilizerUsed
+          ? (fertilizers.find((f) => f.id === t.fertilizerUsed)?.name ?? undefined)
+          : undefined,
+        fertilizerRole: t.fertilizerUsed
+          ? (fertilizers.find((f) => f.id === t.fertilizerUsed)?.role ?? undefined)
+          : undefined,
         note: t.note,
       }));
 
