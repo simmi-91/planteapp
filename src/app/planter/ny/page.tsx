@@ -28,7 +28,7 @@ import {
   buildQuickInfoPrompt,
   buildPlantIdentifyPrompt,
 } from '@/lib/gemini/prompts';
-import { parseGeminiJSON, GeminiCarePlanResponse, GeminiPlantInfoResponse, GeminiIdentifyResponse } from '@/lib/gemini/types';
+import { parseGeminiJSON, GeminiCarePlanResponse, GeminiPlantInfoResponse, GeminiIdentifyResponse, PlantAlternative } from '@/lib/gemini/types';
 import { GeminiPlan, PlantLifecycleEvent } from '@/lib/types';
 import { formatNorwegianDate } from '@/lib/utils/dates';
 
@@ -56,7 +56,9 @@ export default function NyPlantePage() {
   const [geminiLoading, setGeminiLoading] = useState(false);
   const [quickInfoLoading, setQuickInfoLoading] = useState(false);
   const [identifyLoading, setIdentifyLoading] = useState(false);
+  const [plantAlternatives, setPlantAlternatives] = useState<PlantAlternative[]>([]);
   const lastFetchedName = useRef('');
+  const notesAreAiGenerated = useRef(false);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
@@ -72,18 +74,39 @@ export default function NyPlantePage() {
     if (trimmed.toLowerCase() === lastFetchedName.current.toLowerCase()) return;
     lastFetchedName.current = trimmed;
     setQuickInfoLoading(true);
+    setPlantAlternatives([]);
     try {
       const prompt = buildQuickInfoPrompt(name.trim());
       const text = await callGemini(prompt, settings.geminiModel);
       const info = parseGeminiJSON<GeminiPlantInfoResponse>(text);
       if (info.latinName) setLatinName(info.latinName);
       if (info.type) setPlantType(info.type);
-      if (!commonName && name.trim()) setCommonName(name.trim().charAt(0).toUpperCase() + name.trim().slice(1));
+      if (name.trim()) setCommonName(name.trim().charAt(0).toUpperCase() + name.trim().slice(1));
+      if (info.alternatives && info.alternatives.length > 0) setPlantAlternatives(info.alternatives);
+      if (notesAreAiGenerated.current) {
+        setNotes('');
+        notesAreAiGenerated.current = false;
+      }
     } catch (e) {
       console.error('Quick info feil:', e);
     } finally {
       setQuickInfoLoading(false);
     }
+  }
+
+  function handleRetrySearch() {
+    lastFetchedName.current = '';
+    setPlantAlternatives([]);
+    handleNameBlur();
+  }
+
+  function applyAlternative(alt: PlantAlternative) {
+    setName(alt.name);
+    if (alt.latinName) setLatinName(alt.latinName);
+    setPlantType(alt.type);
+    setCommonName(alt.name.charAt(0).toUpperCase() + alt.name.slice(1));
+    lastFetchedName.current = alt.name.toLowerCase();
+    setPlantAlternatives([]);
   }
 
   async function handleGeneratePlan() {
@@ -171,14 +194,18 @@ export default function NyPlantePage() {
       );
       const text = await callGeminiWithImage(prompt, file, settings.geminiModel);
       const info = parseGeminiJSON<GeminiIdentifyResponse>(text);
-      if (info.name && !name.trim()) {
+      if (info.name) {
         setName(info.name);
         lastFetchedName.current = info.name.toLowerCase();
+        setCommonName(info.name.charAt(0).toUpperCase() + info.name.slice(1));
       }
       if (info.latinName) setLatinName(info.latinName);
       if (info.type) setPlantType(info.type);
-      if (info.notes && !notes.trim()) setNotes(info.notes);
-      if (!commonName && info.name) setCommonName(info.name.charAt(0).toUpperCase() + info.name.slice(1));
+      if (info.notes && (!notes.trim() || notesAreAiGenerated.current)) {
+        setNotes(info.notes);
+        notesAreAiGenerated.current = true;
+      }
+      if (info.alternatives && info.alternatives.length > 0) setPlantAlternatives(info.alternatives);
     } catch (e) {
       console.error('Bildeidentifisering feilet:', e);
     } finally {
@@ -288,7 +315,7 @@ export default function NyPlantePage() {
           <Input
             placeholder="F.eks. Tomat, Basilikum…"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { setName(e.target.value); setPlantAlternatives([]); }}
             onBlur={handleNameBlur}
             onKeyDown={(e) => { if (e.key === 'Enter') handleNameBlur(); }}
             className="h-10"
@@ -298,6 +325,33 @@ export default function NyPlantePage() {
               <Loader2 size={12} className="animate-spin shrink-0" />
               <span>Henter planteinformasjon med Gemini…</span>
             </div>
+          )}
+          {!quickInfoLoading && plantAlternatives.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs text-[#8FA882]">Andre forslag — klikk for å bruke:</p>
+              <div className="flex flex-wrap gap-2">
+                {plantAlternatives.map((alt) => (
+                  <button
+                    key={alt.name}
+                    type="button"
+                    onClick={() => applyAlternative(alt)}
+                    className="flex flex-col items-start px-3 py-1.5 rounded-lg border border-[#D4E0CC] bg-white hover:bg-[#F0F4EC] text-left transition-colors"
+                  >
+                    <span className="text-xs font-medium text-[#2D5016]">{alt.name}</span>
+                    {alt.latinName && <span className="text-[10px] text-[#8FA882] italic">{alt.latinName}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {!quickInfoLoading && name.trim() && latinName && (
+            <button
+              type="button"
+              onClick={handleRetrySearch}
+              className="self-start text-xs text-[#8FA882] hover:text-[#2D5016] underline underline-offset-2 transition-colors"
+            >
+              Feil plante? Søk på nytt
+            </button>
           )}
         </div>
 
@@ -444,7 +498,7 @@ export default function NyPlantePage() {
           <Textarea
             placeholder="Egne merknader om planten…"
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => { setNotes(e.target.value); notesAreAiGenerated.current = false; }}
             className="min-h-20 resize-none"
           />
         </div>

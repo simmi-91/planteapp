@@ -283,12 +283,17 @@ By: ${city}
 
 Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal være:
 {
-  "name": "<norsk plantenavn>",
-  "latinName": "<latinsk navn>",
+  "name": "<norsk plantenavn for beste treff>",
+  "latinName": "<latinsk navn for beste treff>",
   "type": "staude" eller "ettårig",
   "suggestedStage": "<kort beskrivelse av plantefasen>",
-  "notes": "<nyttige merknader>"
-}`;
+  "notes": "<nyttige merknader>",
+  "alternatives": [
+    { "name": "<alternativt norsk navn>", "latinName": "<latinsk navn>", "type": "staude" eller "ettårig" }
+  ]
+}
+
+Inkluder 2–3 alternativer i "alternatives" hvis bildet er tvetydig eller planten kan forveksles med andre. Utelat "alternatives" hvis du er sikker på identifikasjonen.`;
 }
 
 export function buildSeasonalTipPrompt({
@@ -318,11 +323,16 @@ export function buildQuickInfoPrompt(plantName: string): string {
 
 Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal være:
 {
-  "latinName": "<latinsk navn>",
+  "latinName": "<latinsk navn for beste treff>",
   "type": "staude" eller "ettårig",
   "suggestedStage": "<kort beskrivelse av plantefasen>",
-  "notes": "<kort nyttig informasjon>"
-}`;
+  "notes": "<kort nyttig informasjon>",
+  "alternatives": [
+    { "name": "<alternativt norsk plantenavn>", "latinName": "<latinsk navn>", "type": "staude" eller "ettårig" }
+  ]
+}
+
+Inkluder 2–3 alternativer i "alternatives" hvis plantenavnet er tvetydig, generisk (f.eks. "rose", "fiken") eller kan peke på flere ulike arter. Utelat "alternatives" hvis plantenavnet er entydig.`;
 }
 
 interface ZoneRecommendationsParams {

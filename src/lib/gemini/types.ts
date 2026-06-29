@@ -22,11 +22,18 @@ export interface GeminiCarePlanResponse {
   }[];
 }
 
+export interface PlantAlternative {
+  name: string;
+  latinName?: string;
+  type: 'staude' | 'ettårig';
+}
+
 export interface GeminiPlantInfoResponse {
   latinName?: string;
   type: 'staude' | 'ettårig';
   suggestedStage?: string;
   notes?: string;
+  alternatives?: PlantAlternative[];
 }
 
 export interface GeminiIdentifyResponse extends GeminiPlantInfoResponse {
