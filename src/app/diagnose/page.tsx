@@ -1,18 +1,20 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Camera, Loader2, Stethoscope, CheckCircle, ChevronDown, Send, ImagePlus, ArrowLeftRight, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { Camera, Loader2, Stethoscope, CheckCircle, ChevronDown, Send, ImagePlus, ArrowLeftRight, RefreshCw, ExternalLink } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
 import { usePlantsStore } from '@/lib/store/plantsStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
 import { PlantLifecycleEvent } from '@/lib/types';
-import { callGeminiChat, GeminiContent } from '@/lib/gemini/client';
+import { callGeminiChat } from '@/lib/gemini/client';
 import { buildDiagnosePrompt, DiagnosePlantContext } from '@/lib/gemini/prompts';
 import { useTasksStore } from '@/lib/store/tasksStore';
 import { parseGeminiJSON, GeminiDiagnoseResponse } from '@/lib/gemini/types';
 import { SimpleMarkdown } from '@/components/ui/SimpleMarkdown';
 import { formatNorwegianDate } from '@/lib/utils/dates';
+import { useDiagnoseStore, DiagnoseChatMsg } from '@/lib/store/diagnoseStore';
 
 type Severity = NonNullable<GeminiDiagnoseResponse['severity']>;
 const SEVERITY_STYLES: Record<Severity, string> = {
@@ -31,10 +33,7 @@ const SEVERITY_TITLES: Record<Severity, string> = {
   alvorlig: 'Alvorlig – planten trenger rask hjelp',
 };
 
-type ChatMsg =
-  | { role: 'ai'; diagnosis: GeminiDiagnoseResponse; raw: string }
-  | { role: 'ai'; text: string }
-  | { role: 'user'; text: string };
+type ChatMsg = DiagnoseChatMsg;
 
 type PickerMode = 'edit' | 'save' | null;
 
@@ -53,32 +52,26 @@ export default function DiagnosePage() {
   const { settings, locations, pots, fertilizers } = useSettingsStore();
   const tasks = useTasksStore((s) => s.tasks);
 
-  // Input phase
-  const [photoFile, setPhotoFile] = useState<File | undefined>();
-  const [photoPreview, setPhotoPreview] = useState<string | undefined>();
-  const [useOwnPlants, setUseOwnPlants] = useState(false);
-  const [hintText, setHintText] = useState('');
-  const [hintPlantId, setHintPlantId] = useState('');
+  // Persistent state (survives navigation within session)
+  const {
+    photoFile, photoPreview, useOwnPlants, hintText, hintPlantId,
+    chatMessages, geminiHistory, savedPlantId, saved,
+    setPhoto, setUseOwnPlants, setHintText, setHintPlantId,
+    setChatMessages, setGeminiHistory, setSavedPlantId, setSaved,
+    reset: resetStore,
+  } = useDiagnoseStore();
 
-  // Plant picker
+  // Ephemeral UI state
   const [pickerMode, setPickerMode] = useState<PickerMode>(null);
   const [pickerSearch, setPickerSearch] = useState('');
   const pickerRef = useRef<HTMLDivElement>(null);
   const pickerInputRef = useRef<HTMLInputElement>(null);
 
-  // Chat phase
-  const [chatMessages, setChatMessages] = useState<ChatMsg[]>([]);
-  const [geminiHistory, setGeminiHistory] = useState<GeminiContent[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const chatEndRef = useRef<HTMLDivElement>(null);
 
-  // Save
-  const [savedPlantId, setSavedPlantId] = useState<string | null | undefined>(undefined);
-  const [saved, setSaved] = useState(false);
-
-  // Confirm dialog
   type ConfirmState = { type: 'reset' } | { type: 'rediagnose'; plantId: string };
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
@@ -172,26 +165,20 @@ export default function DiagnosePage() {
     }
   }
 
+
   function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
-    setPhotoFile(file);
-    setPhotoPreview(URL.createObjectURL(file));
+    setPhoto(file, URL.createObjectURL(file));
     setError(undefined);
   }
 
   function resetAll() {
-    setPhotoFile(undefined);
-    setPhotoPreview(undefined);
-    setChatMessages([]);
-    setGeminiHistory([]);
+    resetStore();
     setChatInput('');
-    setHintText('');
-    setHintPlantId('');
     setPickerMode(null);
-    setSavedPlantId(undefined);
-    setSaved(false);
+    setConfirmState(null);
     setError(undefined);
   }
 
@@ -278,13 +265,13 @@ export default function DiagnosePage() {
         plantCtx ? undefined : (hint || undefined),
         plantCtx
       );
-      const firstContent: GeminiContent = {
-        role: 'user',
+      const firstContent = {
+        role: 'user' as const,
         parts: [{ text: prompt }, { inlineData: { mimeType: mime, data: base64 } }],
       };
       const raw = await callGeminiChat([firstContent], settings.geminiModel);
       const diag = parseGeminiJSON<GeminiDiagnoseResponse>(raw);
-      const modelContent: GeminiContent = { role: 'model', parts: [{ text: raw }] };
+      const modelContent = { role: 'model' as const, parts: [{ text: raw }] };
       setGeminiHistory([firstContent, modelContent]);
       setChatMessages([{ role: 'ai', diagnosis: diag, raw }]);
       if (saveAsPlantId !== undefined) setSavedPlantId(saveAsPlantId);
@@ -309,6 +296,7 @@ export default function DiagnosePage() {
       const { plantId } = cs;
       setHintPlantId(plantId);
       if (plantId) setUseOwnPlants(true);
+
       const newPlant = plantId ? activePlants.find((p) => p.id === plantId) : undefined;
       const newHint = newPlant ? (newPlant.commonName ?? newPlant.name) : '';
       await runDiagnosis(newHint, plantId || undefined);
@@ -323,14 +311,11 @@ export default function DiagnosePage() {
     setChatMessages((prev) => [...prev, { role: 'user', text }]);
     setLoading(true);
     setError(undefined);
-    const newUserContent: GeminiContent = { role: 'user', parts: [{ text }] };
+    const newUserContent = { role: 'user' as const, parts: [{ text }] };
     const newHistory = [...geminiHistory, newUserContent];
     try {
       const responseText = await callGeminiChat(newHistory, settings.geminiModel);
-      const modelContent: GeminiContent = {
-        role: 'model',
-        parts: [{ text: responseText }],
-      };
+      const modelContent = { role: 'model' as const, parts: [{ text: responseText }] };
       setGeminiHistory([...newHistory, modelContent]);
       setChatMessages((prev) => [...prev, { role: 'ai', text: responseText }]);
     } catch (e) {
@@ -531,7 +516,7 @@ export default function DiagnosePage() {
                       {plantSubLabel(selectedHintPlant)}
                     </p>
                   )}
-                  <div className="flex gap-1.5 mt-1.5">
+                  <div className="flex gap-1.5 mt-1.5 flex-wrap">
                     <button
                       type="button"
                       onClick={() => openPicker('edit')}
@@ -546,6 +531,14 @@ export default function DiagnosePage() {
                     >
                       <ImagePlus size={11} /> Nytt bilde
                     </button>
+                    {selectedHintPlant && (
+                      <Link
+                        href={`/planter/${selectedHintPlant.id}`}
+                        className="flex items-center gap-1 text-xs px-2 py-1 rounded-full border border-[#D4E0CC] bg-white hover:bg-[#F0F4EC] text-[#5A8A3A] hover:text-[#2D5016] transition-colors"
+                      >
+                        <ExternalLink size={11} /> Se plante
+                      </Link>
+                    )}
                   </div>
                 </div>
               </div>
