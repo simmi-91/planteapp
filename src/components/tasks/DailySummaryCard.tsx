@@ -7,6 +7,7 @@ import { DailySummaryResponse } from '@/lib/gemini/types';
 export type BatchAction = {
   label: string;
   taskIds: string[];
+  pullTaskIds: string[];
   daysFromToday: number;
 };
 
@@ -18,6 +19,7 @@ interface DailySummaryCardProps {
   sortBy?: SortBy;
   batchActions?: BatchAction[];
   onBatchSnooze?: (action: BatchAction) => Promise<void>;
+  onBatchToday?: (action: BatchAction) => Promise<void>;
   mode?: 'idag' | 'kommende';
 }
 
@@ -27,6 +29,7 @@ export function DailySummaryCard({
   sortBy = 'oppgave',
   batchActions = [],
   onBatchSnooze,
+  onBatchToday,
   mode = 'idag',
 }: DailySummaryCardProps) {
   const storageKey = `batch-done-v1-${new Date().toISOString().slice(0, 10)}`;
@@ -66,6 +69,8 @@ export function DailySummaryCard({
 
   if (!hasContent && !loading) return null;
 
+  function todayKey(label: string) { return label + '|idag'; }
+
   async function handleBatch(action: BatchAction) {
     if (!onBatchSnooze) return;
     setLoadingAction(action.label);
@@ -73,6 +78,21 @@ export function DailySummaryCard({
       await onBatchSnooze(action);
       setDoneActions((prev) => {
         const next = new Set([...prev, action.label]);
+        try { localStorage.setItem(storageKey, JSON.stringify([...next])); } catch {}
+        return next;
+      });
+    } finally {
+      setLoadingAction(null);
+    }
+  }
+
+  async function handleToday(action: BatchAction) {
+    if (!onBatchToday) return;
+    setLoadingAction(todayKey(action.label));
+    try {
+      await onBatchToday(action);
+      setDoneActions((prev) => {
+        const next = new Set([...prev, todayKey(action.label)]);
         try { localStorage.setItem(storageKey, JSON.stringify([...next])); } catch {}
         return next;
       });
@@ -123,29 +143,53 @@ export function DailySummaryCard({
             <div className="flex flex-col gap-1.5 mt-1">
               {[...allBatchLabels].map((label) => {
                 const action = batchActions.find((a) => a.label === label);
-                return doneActions.has(label) ? (
-                  <div
-                    key={label}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#E8F0E0] border border-[#C5D9B8]"
-                  >
+                const donePush = doneActions.has(label);
+                const donePull = doneActions.has(todayKey(label));
+                const hasPull = (action?.pullTaskIds?.length ?? 0) > 0;
+
+                if (donePush) return (
+                  <div key={label} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#E8F0E0] border border-[#C5D9B8]">
                     <Check size={13} className="text-[#7BAE4F] shrink-0" />
                     <span className="text-xs text-[#4A7C2F]">{label.replace('Samle', 'Samlet')}</span>
                   </div>
-                ) : action ? (
-                  <button
-                    key={label}
-                    onClick={() => handleBatch(action)}
-                    disabled={loadingAction !== null}
-                    className="flex items-center gap-2 w-full px-3 py-2 bg-white rounded-lg border border-[#D4E0CC] text-left hover:bg-[#E8F0E0] transition-colors disabled:opacity-50"
-                  >
-                    {loadingAction === label ? (
-                      <Loader2 size={13} className="text-[#7BAE4F] animate-spin shrink-0" />
-                    ) : (
-                      <span className="text-[#7BAE4F] text-sm shrink-0">→</span>
+                );
+
+                if (donePull) return (
+                  <div key={label} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#E8F0E0] border border-[#C5D9B8]">
+                    <Check size={13} className="text-[#7BAE4F] shrink-0" />
+                    <span className="text-xs text-[#4A7C2F]">{label.replace('Samle', 'Gjør').replace(/ til \w+ /, ' i dag ')}</span>
+                  </div>
+                );
+
+                if (!action) return null;
+
+                return (
+                  <div key={label} className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleBatch(action)}
+                      disabled={loadingAction !== null}
+                      className="flex items-center gap-2 flex-1 px-3 py-2 bg-white rounded-lg border border-[#D4E0CC] text-left hover:bg-[#E8F0E0] transition-colors disabled:opacity-50"
+                    >
+                      {loadingAction === label ? (
+                        <Loader2 size={13} className="text-[#7BAE4F] animate-spin shrink-0" />
+                      ) : (
+                        <span className="text-[#7BAE4F] text-sm shrink-0">→</span>
+                      )}
+                      <span className="text-xs text-[#2D5016]">{label}</span>
+                    </button>
+                    {hasPull && onBatchToday && (
+                      <button
+                        onClick={() => handleToday(action)}
+                        disabled={loadingAction !== null}
+                        className="shrink-0 px-3 py-2 bg-white rounded-lg border border-[#D4E0CC] text-xs text-[#8FA882] hover:bg-[#E8F0E0] hover:text-[#2D5016] transition-colors disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {loadingAction === todayKey(label) ? (
+                          <Loader2 size={13} className="text-[#7BAE4F] animate-spin" />
+                        ) : 'Gjør i dag'}
+                      </button>
                     )}
-                    <span className="text-xs text-[#2D5016]">{label}</span>
-                  </button>
-                ) : null;
+                  </div>
+                );
               })}
             </div>
           )}

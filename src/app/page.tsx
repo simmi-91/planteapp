@@ -255,7 +255,7 @@ export default function HjemPage() {
     .filter((t) => {
       if (t.snoozedUntil && t.snoozedUntil > todayISO) return false;
       if (t.completedAt) return t.completedAt.slice(0, 10) === todayISO;
-      return t.dueDate <= todayISO;
+      return t.dueDate <= todayISO || (!!t.snoozedUntil && t.snoozedUntil <= todayISO);
     })
     .map(resolveTask)
     .filter((t): t is TaskWithPlant => t !== null);
@@ -356,6 +356,12 @@ export default function HjemPage() {
     }
   }
 
+  async function handleBatchToday(action: BatchAction) {
+    for (const id of action.pullTaskIds ?? []) {
+      await snoozeTask(id, 0);
+    }
+  }
+
   // Upcoming tasks: next 7 days (excluding today), not completed, not snoozed
   const upcomingDays: { date: string; label: string; tasks: TaskWithPlant[] }[] = [];
   for (let i = 1; i <= 7; i++) {
@@ -424,6 +430,7 @@ export default function HjemPage() {
       actions.push({
         label: `Samle ${BATCH_LABELS[type]} til ${dayName} (${totalCount} oppgaver)`,
         taskIds: toSnooze.map((i) => i.id),
+        pullTaskIds: items.filter((i) => i.date === targetDate).map((i) => i.id),
         daysFromToday,
       });
     }
@@ -532,6 +539,7 @@ export default function HjemPage() {
               sortBy={sortBy}
               batchActions={batchActions}
               onBatchSnooze={handleBatchSnooze}
+              onBatchToday={handleBatchToday}
               mode="idag"
             />
             {todayTasks.length === 0 ? (
