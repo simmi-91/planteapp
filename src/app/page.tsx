@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { Leaf, Plus, ChevronDown, ChevronUp, Droplets, Flower2, Layers } from 'lucide-react';
+import { Leaf, Plus, ChevronDown, ChevronUp, Droplets, Flower2, Layers, SlidersHorizontal, Check, FlowerIcon, MapPin } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { TaskSection } from '@/components/tasks/TaskSection';
 import { PotFertilizingGroup } from '@/components/tasks/PotFertilizingGroup';
@@ -19,6 +19,7 @@ import { TaskCard } from '@/components/tasks/TaskCard';
 import { VacationSection } from '@/components/tasks/VacationSection';
 
 type Tab = 'idag' | 'kommende';
+type SortBy = 'oppgave' | 'plante' | 'plass';
 
 type TaskWithPlant = CareTask & {
   plant: Plant;
@@ -29,6 +30,9 @@ type TaskWithPlant = CareTask & {
 
 export default function HjemPage() {
   const [activeTab, setActiveTab] = useState<Tab>('idag');
+  const [sortBy, setSortBy] = useState<SortBy>('oppgave');
+  const [showCompleted, setShowCompleted] = useState(false);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [seasonalTip, setSeasonalTip] = useState<string | null>(null);
   const [weather, setWeather] = useState<DayForecast[] | null>(null);
   const [fertOpen, setFertOpen] = useState(false);
@@ -43,6 +47,16 @@ export default function HjemPage() {
   const seasonKey = `seasonal-tip-${today.getFullYear()}-${getNorwegianSeason(today).toLowerCase().replace(/\s+/g, '-')}`;
 
   const weatherCacheKey = `weather-forecast-${settings.city}-${todayISO}`;
+
+  useEffect(() => {
+    const s = localStorage.getItem('home-sort-by') as SortBy | null;
+    if (s) setSortBy(s);
+    const c = localStorage.getItem('home-show-completed');
+    if (c !== null) setShowCompleted(c === 'true');
+  }, []);
+
+  useEffect(() => { localStorage.setItem('home-sort-by', sortBy); }, [sortBy]);
+  useEffect(() => { localStorage.setItem('home-show-completed', String(showCompleted)); }, [showCompleted]);
 
   useEffect(() => {
     const stale: string[] = [];
@@ -177,13 +191,12 @@ export default function HjemPage() {
     const existing = oldestOpen.get(key);
     if (!existing || t.dueDate < existing.dueDate) oldestOpen.set(key, t);
   }
-  const todayTasks: TaskWithPlant[] = [
-    ...todayTasksRaw.filter((t) => !t.completedAt && oldestOpen.get(`${t.plantId}-${t.type}`)?.id === t.id),
-    ...todayTasksRaw.filter((t) => !!t.completedAt),
-  ].sort((a, b) => {
-      const aComp = a.completedAt ? 1 : 0;
-      const bComp = b.completedAt ? 1 : 0;
-      if (aComp !== bComp) return aComp - bComp;
+  const todayTasks: TaskWithPlant[] = todayTasksRaw
+    .filter((t) => {
+      if (t.completedAt) return showCompleted;
+      return oldestOpen.get(`${t.plantId}-${t.type}`)?.id === t.id;
+    })
+    .sort((a, b) => {
       const loc = a.locationName.localeCompare(b.locationName, 'nb');
       if (loc !== 0) return loc;
       const zone = a.zoneName.localeCompare(b.zoneName, 'nb');
@@ -287,6 +300,29 @@ export default function HjemPage() {
 
   const TASK_LABELS = TASK_TYPE_LABELS;
 
+  // Grouping for plante view
+  const plantGroupMap = new Map<string, TaskWithPlant[]>();
+  for (const t of todayTasks) {
+    if (!plantGroupMap.has(t.plantId)) plantGroupMap.set(t.plantId, []);
+    plantGroupMap.get(t.plantId)!.push(t);
+  }
+  const plantGroups = [...plantGroupMap.entries()].sort(([, a], [, b]) => {
+    const nameA = a[0].plant.commonName ?? a[0].plant.name;
+    const nameB = b[0].plant.commonName ?? b[0].plant.name;
+    return nameA.localeCompare(nameB, 'nb');
+  });
+
+  // Grouping for plass view
+  const plassGroupMap = new Map<string, TaskWithPlant[]>();
+  for (const t of todayTasks) {
+    const key = t.locationName || 'Ukjent';
+    if (!plassGroupMap.has(key)) plassGroupMap.set(key, []);
+    plassGroupMap.get(key)!.push(t);
+  }
+  const plassGroups = [...plassGroupMap.entries()].sort(([a], [b]) => a.localeCompare(b, 'nb'));
+
+  const filterActive = sortBy !== 'oppgave' || showCompleted;
+
   return (
     <>
       <PageHeader title="Hjem" />
@@ -325,23 +361,37 @@ export default function HjemPage() {
           )}
         </div>
 
-        {/* Tab switcher */}
-        <div role="tablist" className="flex gap-1 bg-[#E8F0E0] rounded-full p-1 mb-4">
-          {(['idag', 'kommende'] as Tab[]).map((tab) => (
+        {/* Tab switcher + filter button */}
+        <div className="flex items-center gap-2 mb-4">
+          <div role="tablist" className="flex gap-1 bg-[#E8F0E0] rounded-full p-1 flex-1">
+            {(['idag', 'kommende'] as Tab[]).map((tab) => (
+              <button
+                key={tab}
+                role="tab"
+                aria-selected={activeTab === tab}
+                onClick={() => setActiveTab(tab)}
+                className={`flex-1 py-1.5 text-sm font-medium rounded-full transition-colors ${
+                  activeTab === tab
+                    ? 'bg-[#2D5016] text-white'
+                    : 'text-[#8FA882] hover:text-[#2D5016]'
+                }`}
+              >
+                {tab === 'idag' ? 'I dag' : 'Kommende'}
+              </button>
+            ))}
+          </div>
+          {activeTab === 'idag' && (
             <button
-              key={tab}
-              role="tab"
-              aria-selected={activeTab === tab}
-              onClick={() => setActiveTab(tab)}
-              className={`flex-1 py-1.5 text-sm font-medium rounded-full transition-colors ${
-                activeTab === tab
-                  ? 'bg-[#2D5016] text-white'
-                  : 'text-[#8FA882] hover:text-[#2D5016]'
-              }`}
+              onClick={() => setFilterSheetOpen(true)}
+              aria-label="Sorter og filtrer"
+              className="relative w-9 h-9 flex items-center justify-center rounded-full bg-[#E8F0E0] text-[#2D5016] shrink-0"
             >
-              {tab === 'idag' ? 'I dag' : 'Kommende'}
+              <SlidersHorizontal size={17} />
+              {filterActive && (
+                <span className="absolute top-1 right-1 w-2 h-2 bg-[#7BAE4F] rounded-full" />
+              )}
             </button>
-          ))}
+          )}
         </div>
 
         {activeTab === 'idag' && (
@@ -351,7 +401,7 @@ export default function HjemPage() {
                 <Leaf size={40} className="text-[#7BAE4F]" />
                 <p className="text-[#8FA882] text-center">Ingen gjøremål for i dag</p>
               </div>
-            ) : (
+            ) : sortBy === 'oppgave' ? (
               <>
                 {(sortedPotGroups.length > 0 || soloFertilizing.length > 0 || completedFertilizing.length > 0) && (
                   <div className="mb-4">
@@ -441,6 +491,40 @@ export default function HjemPage() {
                 />
                 <VacationSection tasks={vacationWatering} />
               </>
+            ) : sortBy === 'plante' ? (
+              <>
+                {plantGroups.map(([plantId, plantTasks]) => (
+                  <TaskSection
+                    key={plantId}
+                    title={plantTasks[0].plant.commonName ?? plantTasks[0].plant.name}
+                    icon={FlowerIcon}
+                    iconClassName="text-[#7BAE4F]"
+                    tasks={plantTasks}
+                    fertilizers={fertilizers}
+                    snoozeDefaultDays={settings.snoozeDefaultDays}
+                    onComplete={handleComplete}
+                    onSnooze={handleSnooze}
+                    onUncomplete={handleUncomplete}
+                  />
+                ))}
+              </>
+            ) : (
+              <>
+                {plassGroups.map(([locationName, locationTasks]) => (
+                  <TaskSection
+                    key={locationName}
+                    title={locationName}
+                    icon={MapPin}
+                    iconClassName="text-[#8FA882]"
+                    tasks={locationTasks}
+                    fertilizers={fertilizers}
+                    snoozeDefaultDays={settings.snoozeDefaultDays}
+                    onComplete={handleComplete}
+                    onSnooze={handleSnooze}
+                    onUncomplete={handleUncomplete}
+                  />
+                ))}
+              </>
             )}
           </>
         )}
@@ -500,6 +584,81 @@ export default function HjemPage() {
       >
         <Plus size={24} />
       </Link>
+
+      {/* Sort/filter bottom sheet */}
+      {filterSheetOpen && (
+        <>
+          <div
+            className="fixed inset-0 bg-black/40 z-[55]"
+            onClick={() => setFilterSheetOpen(false)}
+          />
+          <div className="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl z-[60] pb-20">
+            <div className="p-6 pb-4">
+              <h2 className="text-base font-bold text-[#2D5016] mb-3">Sorter etter</h2>
+              <div className="flex flex-col gap-2 mb-5">
+                {([
+                  { value: 'oppgave' as SortBy, label: 'Oppgave', Icon: Layers },
+                  { value: 'plante' as SortBy, label: 'Plante', Icon: FlowerIcon },
+                  { value: 'plass' as SortBy, label: 'Plass', Icon: MapPin },
+                ]).map(({ value, label, Icon }) => (
+                  <button
+                    key={value}
+                    onClick={() => setSortBy(value)}
+                    className={`flex items-center gap-3 px-4 py-3 rounded-xl border transition-colors ${
+                      sortBy === value
+                        ? 'border-[#2D5016] bg-[#E8F0E0]'
+                        : 'border-[#D4E0CC] bg-white'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                      sortBy === value ? 'bg-[#2D5016]/10' : 'bg-[#F0F4EC]'
+                    }`}>
+                      <Icon size={15} className={sortBy === value ? 'text-[#2D5016]' : 'text-[#8FA882]'} />
+                    </div>
+                    <span className="flex-1 text-sm font-medium text-[#2D5016] text-left">{label}</span>
+                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                      sortBy === value ? 'border-[#2D5016] bg-[#2D5016]' : 'border-[#D4E0CC]'
+                    }`}>
+                      {sortBy === value && <Check size={11} className="text-white" strokeWidth={3} />}
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <h2 className="text-base font-bold text-[#2D5016] mb-3">Filter</h2>
+              <button
+                onClick={() => setShowCompleted((v) => !v)}
+                className="flex items-center gap-3 w-full px-4 py-3 rounded-xl border border-[#D4E0CC] bg-white"
+              >
+                <div className="w-8 h-8 rounded-full bg-[#F0F4EC] flex items-center justify-center">
+                  <Check size={15} className="text-[#8FA882]" />
+                </div>
+                <span className="flex-1 text-sm font-medium text-[#2D5016] text-left">Vis fullførte oppgaver</span>
+                <div
+                  className={`w-11 h-6 rounded-full transition-colors relative shrink-0 ${
+                    showCompleted ? 'bg-[#7BAE4F]' : 'bg-[#D4E0CC]'
+                  }`}
+                >
+                  <div
+                    className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                      showCompleted ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </div>
+              </button>
+            </div>
+
+            <div className="px-6 pt-2">
+              <button
+                onClick={() => setFilterSheetOpen(false)}
+                className="w-full py-3 bg-[#2D5016] text-white rounded-full text-sm font-semibold"
+              >
+                Lukk
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }
