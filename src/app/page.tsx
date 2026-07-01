@@ -11,13 +11,15 @@ import { useTasksStore } from '@/lib/store/tasksStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
 import { toISODate, addDays, fromISODate, formatDayLabel, formatFullNorwegianDate, getNorwegianSeason, getISOWeek } from '@/lib/utils/dates';
 import { callGemini } from '@/lib/gemini/client';
-import { buildSeasonalTipPrompt } from '@/lib/gemini/prompts';
+import { buildSeasonalTipPrompt, buildDailySummaryPrompt, DailySummaryParams } from '@/lib/gemini/prompts';
+import { parseGeminiJSON, DailySummaryResponse } from '@/lib/gemini/types';
 import { fetchWeatherForecast, weatherEmoji, DayForecast } from '@/lib/weather/client';
 import { TASK_BADGE_STYLES, TASK_TYPE_LABELS } from '@/lib/constants/taskStyles';
 import { CareTask, Plant, TaskType } from '@/lib/types';
 import { TaskCard } from '@/components/tasks/TaskCard';
 import { VacationSection } from '@/components/tasks/VacationSection';
 import { PlantGroupCard } from '@/components/tasks/PlantGroupCard';
+import { DailySummaryCard, BatchAction } from '@/components/tasks/DailySummaryCard';
 
 type Tab = 'idag' | 'kommende';
 type SortBy = 'oppgave' | 'plante' | 'plass';
@@ -34,6 +36,8 @@ export default function HjemPage() {
   const [sortBy, setSortBy] = useState<SortBy>('oppgave');
   const [showCompleted, setShowCompleted] = useState(false);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [dailySummary, setDailySummary] = useState<DailySummaryResponse | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
   const [seasonalTip, setSeasonalTip] = useState<string | null>(null);
   const [weather, setWeather] = useState<DayForecast[] | null>(null);
   const [fertOpen, setFertOpen] = useState(false);
@@ -157,6 +161,78 @@ export default function HjemPage() {
     }
   }, [tasks, todayISO]);
 
+  useEffect(() => {
+    if (!settings.geminiModel || !tasks.length || !plants.length) return;
+    const todayStr = toISODate(new Date());
+    const uncompletedCount = tasks.filter(
+      (t) => !t.completedAt && t.dueDate <= todayStr && (!t.snoozedUntil || t.snoozedUntil <= todayStr)
+    ).length;
+    const summaryKey = `daily-ai-summary-v1-${todayStr}-${uncompletedCount}`;
+    const cached = localStorage.getItem(summaryKey);
+    if (cached) {
+      try { setDailySummary(parseGeminiJSON<DailySummaryResponse>(cached)); } catch { /* ignore */ }
+      return;
+    }
+
+    const DAY_NAMES = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+    const locMap = new Map<string, { name: string; isOutdoor: boolean; tasks: { plantName: string; type: string; daysOverdue: number }[] }>();
+    for (const task of tasks) {
+      if (task.completedAt) continue;
+      if (task.snoozedUntil && task.snoozedUntil > todayStr) continue;
+      if (task.dueDate > todayStr) continue;
+      const plant = plants.find((p) => p.id === task.plantId);
+      if (!plant) continue;
+      const location = locations.find((l) => l.id === plant.locationId);
+      if (!location) continue;
+      if (!locMap.has(location.id)) {
+        locMap.set(location.id, { name: location.name, isOutdoor: location.isOutdoor, tasks: [] });
+      }
+      const daysOverdue = task.dueDate < todayStr
+        ? Math.round((new Date(todayStr).getTime() - new Date(task.dueDate).getTime()) / 86_400_000)
+        : 0;
+      locMap.get(location.id)!.tasks.push({ plantName: plant.commonName ?? plant.name, type: task.type, daysOverdue });
+    }
+
+    const upcomingByDay: DailySummaryParams['upcomingByDay'] = [];
+    for (let i = 1; i <= 3; i++) {
+      const date = toISODate(addDays(new Date(), i));
+      const dayTasks: { plantName: string; type: string; locationName: string }[] = [];
+      for (const task of tasks) {
+        if (task.completedAt) continue;
+        if (task.snoozedUntil && task.snoozedUntil > date) continue;
+        const effective = task.snoozedUntil && task.snoozedUntil > task.dueDate ? task.snoozedUntil : task.dueDate;
+        if (effective !== date) continue;
+        const plant = plants.find((p) => p.id === task.plantId);
+        if (!plant) continue;
+        const location = locations.find((l) => l.id === plant.locationId);
+        dayTasks.push({ plantName: plant.commonName ?? plant.name, type: task.type, locationName: location?.name ?? '' });
+      }
+      if (dayTasks.length > 0) {
+        upcomingByDay.push({ date, dayName: DAY_NAMES[new Date(date).getDay()], tasks: dayTasks });
+      }
+    }
+
+    const todayByLocation = [...locMap.values()];
+    if (todayByLocation.length === 0 && upcomingByDay.length === 0) return;
+
+    setSummaryLoading(true);
+    const prompt = buildDailySummaryPrompt({
+      today: todayStr,
+      todayDayName: DAY_NAMES[new Date().getDay()],
+      todayByLocation,
+      upcomingByDay,
+    });
+    callGemini(prompt, settings.geminiModel)
+      .then((text) => {
+        const data = parseGeminiJSON<DailySummaryResponse>(text);
+        localStorage.setItem(summaryKey, JSON.stringify(data));
+        setDailySummary(data);
+      })
+      .catch(() => {})
+      .finally(() => setSummaryLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayISO, settings.geminiModel, tasks.length, plants.length]);
+
   function resolveTask(task: CareTask): TaskWithPlant | null {
     const plant = plants.find((p) => p.id === task.plantId);
     if (!plant) return null;
@@ -274,6 +350,12 @@ export default function HjemPage() {
     await uncompleteTask(taskId);
   }
 
+  async function handleBatchSnooze(action: BatchAction) {
+    for (const id of action.taskIds) {
+      await snoozeTask(id, action.daysFromToday);
+    }
+  }
+
   // Upcoming tasks: next 7 days (excluding today), not completed, not snoozed
   const upcomingDays: { date: string; label: string; tasks: TaskWithPlant[] }[] = [];
   for (let i = 1; i <= 7; i++) {
@@ -300,6 +382,53 @@ export default function HjemPage() {
   }
 
   const TASK_LABELS = TASK_TYPE_LABELS;
+
+  // Batch action detection
+  const batchActions: BatchAction[] = (() => {
+    const BATCHABLE = new Set(['gjødsling', 'ompotting', 'hypping', 'sprøyting', 'beskjæring']);
+    const BATCH_LABELS: Record<string, string> = {
+      gjødsling: 'gjødsling',
+      ompotting: 'ompotting',
+      hypping: 'hypping',
+      sprøyting: 'bladsprøyting',
+      beskjæring: 'beskjæring',
+    };
+    const DAY_NAMES = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+    const byType = new Map<string, { date: string; id: string }[]>();
+
+    for (const t of todayTasksRaw) {
+      if (t.completedAt || !BATCHABLE.has(t.type)) continue;
+      if (!byType.has(t.type)) byType.set(t.type, []);
+      byType.get(t.type)!.push({ date: todayISO, id: t.id });
+    }
+    for (const { date, tasks: dayTasks } of upcomingDays.slice(0, 3)) {
+      for (const t of dayTasks) {
+        if (!BATCHABLE.has(t.type)) continue;
+        if (!byType.has(t.type)) byType.set(t.type, []);
+        byType.get(t.type)!.push({ date, id: t.id });
+      }
+    }
+
+    const actions: BatchAction[] = [];
+    for (const [type, items] of byType) {
+      const uniqueDates = [...new Set(items.map((i) => i.date))].sort();
+      if (uniqueDates.length < 2) continue;
+      const targetDate = uniqueDates.at(-1)!;
+      const daysFromToday = Math.round(
+        (new Date(targetDate).getTime() - new Date(todayISO).getTime()) / 86_400_000
+      );
+      const toSnooze = items.filter((i) => i.date < targetDate);
+      if (toSnooze.length === 0) continue;
+      const dayName = DAY_NAMES[new Date(targetDate).getDay()];
+      const totalCount = toSnooze.length + items.filter((i) => i.date === targetDate).length;
+      actions.push({
+        label: `Samle ${BATCH_LABELS[type]} til ${dayName} (${totalCount} oppgaver)`,
+        taskIds: toSnooze.map((i) => i.id),
+        daysFromToday,
+      });
+    }
+    return actions;
+  })();
 
   // Grouping for plante view
   const plantGroupMap = new Map<string, TaskWithPlant[]>();
@@ -397,6 +526,14 @@ export default function HjemPage() {
 
         {activeTab === 'idag' && (
           <>
+            <DailySummaryCard
+              summary={dailySummary}
+              loading={summaryLoading}
+              sortBy={sortBy}
+              batchActions={batchActions}
+              onBatchSnooze={handleBatchSnooze}
+              mode="idag"
+            />
             {todayTasks.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 gap-3">
                 <Leaf size={40} className="text-[#7BAE4F]" />
@@ -528,6 +665,7 @@ export default function HjemPage() {
                       tasks={locationTasks}
                       fertilizers={fertilizers}
                       snoozeDefaultDays={settings.snoozeDefaultDays}
+                      subtitle={dailySummary?.byLocation?.[locationName]}
                       onComplete={handleComplete}
                       onSnooze={handleSnooze}
                       onUncomplete={handleUncomplete}
@@ -569,6 +707,11 @@ export default function HjemPage() {
 
         {activeTab === 'kommende' && (
           <>
+            <DailySummaryCard
+              summary={dailySummary}
+              loading={summaryLoading}
+              mode="kommende"
+            />
             {upcomingDays.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 gap-3">
                 <Leaf size={40} className="text-[#7BAE4F]" />

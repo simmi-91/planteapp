@@ -76,6 +76,13 @@ export interface PlantPlacementResponse {
   notes?: string;
 }
 
+export interface DailySummaryResponse {
+  byLocation: Record<string, string>;
+  indoor: string | null;
+  outdoor: string | null;
+  upcoming: string | null;
+}
+
 export function parseGeminiJSON<T>(text: string): T {
   // Extract JSON object between first { and last } to handle any surrounding text or fencing
   const start = text.indexOf('{');

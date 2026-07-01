@@ -50,7 +50,7 @@ export default function LoggPage() {
   const [filter, setFilter] = useState<FilterType>('alle');
 
   const completedTasks = tasks
-    .filter((t) => t.completedAt !== undefined)
+    .filter((t) => !!t.completedAt)
     .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
 
   const filtered = completedTasks.filter((t) => matchesFilter(t, filter));

@@ -632,3 +632,92 @@ Hvis planten har et problem:
 
 Viktig: Kun dette første svaret skal være JSON. Hvis brukeren stiller oppfølgingsspørsmål, svar med vanlig norsk tekst — ikke JSON.`;
 }
+
+const TASK_TYPE_LABELS_NO: Record<string, string> = {
+  vanning: 'vanning',
+  gjødsling: 'gjødsling',
+  ompotting: 'ompotting',
+  hypping: 'hypping',
+  sprøyting: 'bladsprøyting',
+  beskjæring: 'beskjæring',
+};
+
+export interface DailySummaryParams {
+  today: string;
+  todayDayName: string;
+  todayByLocation: {
+    name: string;
+    isOutdoor: boolean;
+    tasks: { plantName: string; type: string; daysOverdue: number }[];
+  }[];
+  upcomingByDay: {
+    date: string;
+    dayName: string;
+    tasks: { plantName: string; type: string; locationName: string }[];
+  }[];
+}
+
+export function buildDailySummaryPrompt(params: DailySummaryParams): string {
+  const { today, todayDayName, todayByLocation, upcomingByDay } = params;
+
+  const indoorLocs = todayByLocation.filter((l) => !l.isOutdoor && l.tasks.length > 0);
+  const outdoorLocs = todayByLocation.filter((l) => l.isOutdoor && l.tasks.length > 0);
+
+  function formatTasks(tasks: { plantName: string; type: string; daysOverdue: number }[]) {
+    return tasks
+      .map((t) => `${t.plantName} (${TASK_TYPE_LABELS_NO[t.type] ?? t.type}${t.daysOverdue > 0 ? `, ${t.daysOverdue}d sent` : ''})`)
+      .join(', ');
+  }
+
+  const todaySection = [
+    indoorLocs.length > 0
+      ? `Inne:\n${indoorLocs.map((l) => `- ${l.name}: ${formatTasks(l.tasks)}`).join('\n')}`
+      : null,
+    outdoorLocs.length > 0
+      ? `Ute:\n${outdoorLocs.map((l) => `- ${l.name}: ${formatTasks(l.tasks)}`).join('\n')}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const upcomingSection =
+    upcomingByDay.length > 0
+      ? upcomingByDay
+          .map(
+            (d) =>
+              `${d.dayName} ${d.date}:\n${d.tasks
+                .map((t) => `- ${t.locationName}: ${t.plantName} (${TASK_TYPE_LABELS_NO[t.type] ?? t.type})`)
+                .join('\n')}`
+          )
+          .join('\n')
+      : 'Ingen kommende oppgaver de neste 3 dagene.';
+
+  const locationNames = [...new Set(todayByLocation.map((l) => l.name))];
+
+  return `Du er en norsk hageassistent. Lag et kort daglig sammendrag basert på disse planteoppgavene.
+
+Dato i dag: ${today} (${todayDayName})
+
+OPPGAVER I DAG:
+${todaySection || 'Ingen oppgaver i dag.'}
+
+KOMMENDE (neste 3 dager):
+${upcomingSection}
+
+Regler:
+- Vanning er viktig å gjøre på riktig dag — ikke anbefal å utsette den.
+- Andre oppgaver (gjødsling, beskjæring, hypping, ompotting, bladsprøyting) kan gjerne samles til "rundedager".
+- Hold det knapp — maks 1–2 setninger per lokasjon/gruppe. Ingen unødvendige innledninger.
+- Skriv uformell, hjelpsom norsk.
+- "byLocation" skal inneholde nøyaktig disse lokasjonsnøklene (kun de med oppgaver i dag): ${locationNames.map((n) => `"${n}"`).join(', ') || 'ingen'}.
+- "indoor" og "outdoor" er overordnet sammendrag for henholdsvis inne- og uteplanter (null hvis ingen oppgaver).
+- "upcoming" er en setning om hva som kommer de neste dagene (null hvis ingenting).
+
+Svar KUN med JSON (ingen markdown):
+{
+  "byLocation": { ${locationNames.map((n) => `"${n}": "..."`).join(', ')} },
+  "indoor": "..." eller null,
+  "outdoor": "..." eller null,
+  "upcoming": "..." eller null
+}`;
+}

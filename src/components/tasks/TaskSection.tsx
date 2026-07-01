@@ -20,6 +20,7 @@ interface TaskSectionProps {
   fertilizers: Fertilizer[];
   snoozeDefaultDays: number;
   hideBadge?: boolean;
+  subtitle?: string;
   children?: React.ReactNode;
   onComplete: (taskId: string, note?: string, fertilizerUsed?: string) => Promise<void>;
   onSnooze: (taskId: string, days: number, note?: string) => void;
@@ -34,6 +35,7 @@ export function TaskSection({
   fertilizers,
   snoozeDefaultDays,
   hideBadge = false,
+  subtitle,
   children,
   onComplete,
   onSnooze,
@@ -54,7 +56,7 @@ export function TaskSection({
   return (
     <div className="mb-4">
       <button
-        className="flex items-center gap-2 w-full text-left mb-2 px-1"
+        className="flex items-center gap-2 w-full text-left mb-1 px-1"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
@@ -68,6 +70,9 @@ export function TaskSection({
           <ChevronDown size={14} className="text-[#8FA882]" />
         )}
       </button>
+      {subtitle && (
+        <p className="text-xs text-[#8FA882] italic px-1 mb-2 leading-relaxed">{subtitle}</p>
+      )}
       {open && (
         <div className="flex flex-col gap-2">
           {children ?? tasks.map((t) => (
