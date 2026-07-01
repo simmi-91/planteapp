@@ -8,6 +8,7 @@ import { CheckInDialog } from './CheckInDialog';
 import { SnoozeDialog } from './SnoozeDialog';
 import { useLongPress } from '@/lib/hooks/useLongPress';
 import { TASK_BADGE_STYLES, TASK_TYPE_LABELS as TASK_LABELS } from '@/lib/constants/taskStyles';
+import { useTasksStore } from '@/lib/store/tasksStore';
 
 interface TaskCardProps {
   task: CareTask;
@@ -37,6 +38,7 @@ export function TaskCard({
   onUncomplete,
 }: TaskCardProps) {
   const router = useRouter();
+  const deleteTask = useTasksStore((s) => s.deleteTask);
   const completed = !!task.completedAt;
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
@@ -193,6 +195,7 @@ export function TaskCard({
         onClose={() => setSnoozeOpen(false)}
         snoozeDefaultDays={snoozeDefaultDays}
         onConfirm={(days, note) => onSnooze(task.id, days, note)}
+        onDelete={() => deleteTask(task.id)}
       />
     </>
   );

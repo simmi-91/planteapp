@@ -20,6 +20,7 @@ interface TaskSectionProps {
   fertilizers: Fertilizer[];
   snoozeDefaultDays: number;
   hideBadge?: boolean;
+  children?: React.ReactNode;
   onComplete: (taskId: string, note?: string, fertilizerUsed?: string) => Promise<void>;
   onSnooze: (taskId: string, days: number, note?: string) => void;
   onUncomplete: (taskId: string) => Promise<void>;
@@ -33,6 +34,7 @@ export function TaskSection({
   fertilizers,
   snoozeDefaultDays,
   hideBadge = false,
+  children,
   onComplete,
   onSnooze,
   onUncomplete,
@@ -68,7 +70,7 @@ export function TaskSection({
       </button>
       {open && (
         <div className="flex flex-col gap-2">
-          {tasks.map((t) => (
+          {children ?? tasks.map((t) => (
             <TaskCard
               key={t.id}
               task={t}

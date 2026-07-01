@@ -17,6 +17,7 @@ import { TASK_BADGE_STYLES, TASK_TYPE_LABELS } from '@/lib/constants/taskStyles'
 import { CareTask, Plant, TaskType } from '@/lib/types';
 import { TaskCard } from '@/components/tasks/TaskCard';
 import { VacationSection } from '@/components/tasks/VacationSection';
+import { PlantGroupCard } from '@/components/tasks/PlantGroupCard';
 
 type Tab = 'idag' | 'kommende';
 type SortBy = 'oppgave' | 'plante' | 'plass';
@@ -492,13 +493,10 @@ export default function HjemPage() {
                 <VacationSection tasks={vacationWatering} />
               </>
             ) : sortBy === 'plante' ? (
-              <>
+              <div className="flex flex-col gap-2">
                 {plantGroups.map(([plantId, plantTasks]) => (
-                  <TaskSection
+                  <PlantGroupCard
                     key={plantId}
-                    title={plantTasks[0].plant.commonName ?? plantTasks[0].plant.name}
-                    icon={FlowerIcon}
-                    iconClassName="text-[#7BAE4F]"
                     tasks={plantTasks}
                     fertilizers={fertilizers}
                     snoozeDefaultDays={settings.snoozeDefaultDays}
@@ -507,23 +505,63 @@ export default function HjemPage() {
                     onUncomplete={handleUncomplete}
                   />
                 ))}
-              </>
+              </div>
             ) : (
               <>
-                {plassGroups.map(([locationName, locationTasks]) => (
-                  <TaskSection
-                    key={locationName}
-                    title={locationName}
-                    icon={MapPin}
-                    iconClassName="text-[#8FA882]"
-                    tasks={locationTasks}
-                    fertilizers={fertilizers}
-                    snoozeDefaultDays={settings.snoozeDefaultDays}
-                    onComplete={handleComplete}
-                    onSnooze={handleSnooze}
-                    onUncomplete={handleUncomplete}
-                  />
-                ))}
+                {plassGroups.map(([locationName, locationTasks]) => {
+                  const byPlant = new Map<string, typeof locationTasks>();
+                  for (const t of locationTasks) {
+                    if (!byPlant.has(t.plantId)) byPlant.set(t.plantId, []);
+                    byPlant.get(t.plantId)!.push(t);
+                  }
+                  const plantEntries = [...byPlant.entries()].sort(([, a], [, b]) =>
+                    (a[0].plant.commonName ?? a[0].plant.name).localeCompare(
+                      b[0].plant.commonName ?? b[0].plant.name, 'nb'
+                    )
+                  );
+                  return (
+                    <TaskSection
+                      key={locationName}
+                      title={locationName}
+                      icon={MapPin}
+                      iconClassName="text-[#8FA882]"
+                      tasks={locationTasks}
+                      fertilizers={fertilizers}
+                      snoozeDefaultDays={settings.snoozeDefaultDays}
+                      onComplete={handleComplete}
+                      onSnooze={handleSnooze}
+                      onUncomplete={handleUncomplete}
+                    >
+                      {plantEntries.map(([plantId, plantTasks]) =>
+                        plantTasks.length > 1 ? (
+                          <PlantGroupCard
+                            key={plantId}
+                            tasks={plantTasks}
+                            fertilizers={fertilizers}
+                            snoozeDefaultDays={settings.snoozeDefaultDays}
+                            onComplete={handleComplete}
+                            onSnooze={handleSnooze}
+                            onUncomplete={handleUncomplete}
+                          />
+                        ) : (
+                          <TaskCard
+                            key={plantTasks[0].id}
+                            task={plantTasks[0]}
+                            plant={plantTasks[0].plant}
+                            locationName={plantTasks[0].locationName}
+                            zoneName={plantTasks[0].zoneName}
+                            potName={plantTasks[0].potName}
+                            fertilizers={fertilizers}
+                            snoozeDefaultDays={settings.snoozeDefaultDays}
+                            onComplete={handleComplete}
+                            onSnooze={handleSnooze}
+                            onUncomplete={handleUncomplete}
+                          />
+                        )
+                      )}
+                    </TaskSection>
+                  );
+                })}
               </>
             )}
           </>
@@ -592,7 +630,7 @@ export default function HjemPage() {
             className="fixed inset-0 bg-black/40 z-[55]"
             onClick={() => setFilterSheetOpen(false)}
           />
-          <div className="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl z-[60] pb-20">
+          <div className="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl z-[60] pb-20 md:bottom-auto md:top-1/2 md:left-1/2 md:right-auto md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-sm md:rounded-2xl md:pb-6">
             <div className="p-6 pb-4">
               <h2 className="text-base font-bold text-[#2D5016] mb-3">Sorter etter</h2>
               <div className="flex flex-col gap-2 mb-5">

@@ -6,7 +6,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -16,6 +15,7 @@ interface SnoozeDialogProps {
   onClose: () => void;
   snoozeDefaultDays: number;
   onConfirm: (days: number, note?: string) => void;
+  onDelete?: () => void;
 }
 
 const DAYS_OPTIONS = [1, 2, 3] as const;
@@ -25,6 +25,7 @@ export function SnoozeDialog({
   onClose,
   snoozeDefaultDays,
   onConfirm,
+  onDelete,
 }: SnoozeDialogProps) {
   const [days, setDays] = useState<number>(
     ([1, 2, 3] as number[]).includes(snoozeDefaultDays) ? snoozeDefaultDays : 2
@@ -76,17 +77,28 @@ export function SnoozeDialog({
           />
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={handleClose}>
-            Avbryt
-          </Button>
-          <Button
-            className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80"
-            onClick={handleConfirm}
-          >
-            Utsett
-          </Button>
-        </DialogFooter>
+        <div className="flex flex-col gap-2 pt-2">
+          <div className="flex gap-2">
+            <Button variant="outline" className="flex-1" onClick={handleClose}>
+              Avbryt
+            </Button>
+            <Button
+              className="flex-1 bg-[#2D5016] text-white hover:bg-[#2D5016]/80"
+              onClick={handleConfirm}
+            >
+              Utsett
+            </Button>
+          </div>
+          {onDelete && (
+            <Button
+              variant="outline"
+              className="w-full text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+              onClick={() => { onDelete(); onClose(); }}
+            >
+              Slett oppgave
+            </Button>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
