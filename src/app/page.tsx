@@ -200,7 +200,7 @@ export default function HjemPage() {
       for (const task of tasks) {
         if (task.completedAt) continue;
         if (task.snoozedUntil && task.snoozedUntil > date) continue;
-        const effective = task.snoozedUntil && task.snoozedUntil > task.dueDate ? task.snoozedUntil : task.dueDate;
+        const effective = task.snoozedUntil && task.snoozedUntil >= todayStr ? task.snoozedUntil : task.dueDate;
         if (effective !== date) continue;
         const plant = plants.find((p) => p.id === task.plantId);
         if (!plant) continue;
@@ -370,7 +370,7 @@ export default function HjemPage() {
       .filter((t) => {
         if (t.completedAt) return false;
         if (t.snoozedUntil && t.snoozedUntil > date) return false;
-        const effectiveDate = t.snoozedUntil && t.snoozedUntil > t.dueDate ? t.snoozedUntil : t.dueDate;
+        const effectiveDate = t.snoozedUntil && t.snoozedUntil >= todayISO ? t.snoozedUntil : t.dueDate;
         return effectiveDate === date;
       })
       .map(resolveTask)
