@@ -84,6 +84,7 @@ export default function DiagnosePage() {
 
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
+  const chatTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const activePlants = plants.filter((p) => !p.archivedAt);
 
@@ -318,6 +319,7 @@ export default function DiagnosePage() {
     const text = chatInput.trim();
     if (!text || loading) return;
     setChatInput('');
+    if (chatTextareaRef.current) chatTextareaRef.current.style.height = '2.5rem';
     setChatMessages((prev) => [...prev, { role: 'user', text }]);
     setLoading(true);
     setError(undefined);
@@ -650,14 +652,21 @@ export default function DiagnosePage() {
 
             {/* Chat input */}
             <div className="flex gap-2">
-              <input
-                type="text"
+              <textarea
+                ref={chatTextareaRef}
+                rows={1}
                 value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
+                onChange={(e) => {
+                  setChatInput(e.target.value);
+                  const el = e.target;
+                  el.style.height = 'auto';
+                  el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+                }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); } }}
                 placeholder="Skriv en oppfølging…"
                 disabled={loading}
-                className="flex-1 h-10 px-3 rounded-lg border border-[#D4E0CC] bg-white text-sm text-[#2D5016] outline-none focus:border-[#7BAE4F] focus:ring-2 focus:ring-[#7BAE4F]/20 disabled:opacity-50"
+                className="flex-1 px-3 py-2.5 rounded-lg border border-[#D4E0CC] bg-white text-sm text-[#2D5016] outline-none focus:border-[#7BAE4F] focus:ring-2 focus:ring-[#7BAE4F]/20 disabled:opacity-50 resize-none overflow-y-auto leading-5"
+                style={{ minHeight: '2.5rem', maxHeight: '6rem' }}
               />
               <button
                 type="button"
