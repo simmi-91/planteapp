@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Plus, Leaf, Sparkles, Archive, List, LayoutGrid, AlignJustify, Palmtree, Check, Loader2 } from 'lucide-react';
+import { Plus, Leaf, Sparkles, Archive, List, LayoutGrid, AlignJustify, Palmtree, Check, Loader2, Droplet } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -43,7 +43,7 @@ export default function PlanterPage() {
 
   const [search, setSearch] = useState('');
   const [filterBy, setFilterBy] = useState('alle');
-  const [sortBy, setSortBy] = useState<'navn' | 'lokasjon' | 'nyest'>('navn');
+  const [sortBy, setSortBy] = useState<'navn' | 'lokasjon' | 'nyest' | 'frekvens'>('navn');
   const [view, setView] = useState<ViewMode>('liste');
 
   // Selection / bulk mode
@@ -54,12 +54,13 @@ export default function PlanterPage() {
   const [bulkSaving, setBulkSaving] = useState(false);
 
   useEffect(() => {
+    document.title = 'Planter · Planteapp';
     const savedView = localStorage.getItem(VIEW_KEY) as ViewMode | null;
     if (savedView && ['liste', 'tiles', 'mini'].includes(savedView)) setView(savedView);
     const savedFilter = sessionStorage.getItem(FILTER_KEY);
     if (savedFilter) setFilterBy(savedFilter);
-    const savedSort = sessionStorage.getItem(SORT_KEY) as 'navn' | 'lokasjon' | 'nyest' | null;
-    if (savedSort && ['navn', 'lokasjon', 'nyest'].includes(savedSort)) setSortBy(savedSort);
+    const savedSort = sessionStorage.getItem(SORT_KEY) as 'navn' | 'lokasjon' | 'nyest' | 'frekvens' | null;
+    if (savedSort && ['navn', 'lokasjon', 'nyest', 'frekvens'].includes(savedSort)) setSortBy(savedSort);
     const savedSearch = sessionStorage.getItem(SEARCH_KEY);
     if (savedSearch) setSearch(savedSearch);
   }, []);
@@ -74,7 +75,7 @@ export default function PlanterPage() {
     sessionStorage.setItem(FILTER_KEY, v);
   }
 
-  function changeSortBy(v: 'navn' | 'lokasjon' | 'nyest') {
+  function changeSortBy(v: 'navn' | 'lokasjon' | 'nyest' | 'frekvens') {
     setSortBy(v);
     sessionStorage.setItem(SORT_KEY, v);
   }
@@ -180,6 +181,11 @@ export default function PlanterPage() {
       if (sortBy === 'nyest') {
         return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
       }
+      if (sortBy === 'frekvens') {
+        const freqA = a.geminiPlan ? 1 / a.geminiPlan.wateringIntervalDays : 0;
+        const freqB = b.geminiPlan ? 1 / b.geminiPlan.wateringIntervalDays : 0;
+        return freqA - freqB;
+      }
       const locA = locations.find((l) => l.id === a.locationId);
       const locB = locations.find((l) => l.id === b.locationId);
       const zoneA = locA?.zones.find((z) => z.id === a.zoneId);
@@ -271,15 +277,16 @@ export default function PlanterPage() {
             <Select
               value={sortBy}
               onValueChange={(v) => changeSortBy(v as typeof sortBy)}
-              items={{ lokasjon: 'Lokasjon', navn: 'Navn A–Å', nyest: 'Nyest først' }}
+              items={{ lokasjon: 'Lokasjon', navn: 'Navn A–Å', nyest: 'Nyest først', frekvens: 'Sjelden → hyppig' }}
             >
-              <SelectTrigger className="w-32 h-9" aria-label="Sorter">
+              <SelectTrigger className="w-36 h-9" aria-label="Sorter">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="lokasjon">Lokasjon</SelectItem>
                 <SelectItem value="navn">Navn A–Å</SelectItem>
                 <SelectItem value="nyest">Nyest først</SelectItem>
+                <SelectItem value="frekvens">Sjelden → hyppig</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -390,6 +397,16 @@ export default function PlanterPage() {
                       </p>
                     )}
                     <div className="flex flex-wrap gap-1 mt-1">
+                      {sortBy === 'frekvens' && (
+                        <span
+                          title={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
+                          aria-label={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
+                          className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-500 border border-blue-200 font-medium"
+                        >
+                          <Droplet size={10} aria-hidden="true" />
+                          {plant.geminiPlan ? `${plant.geminiPlan.wateringIntervalDays}d` : '—'}
+                        </span>
+                      )}
                       {plant.status === 'dvale' && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
                           I dvale
@@ -459,8 +476,18 @@ export default function PlanterPage() {
                     <p className="text-xs text-[#8FA882] truncate">
                       {typeLabel(plant.type)}{location ? ` · ${location.name}` : ''}
                     </p>
-                    {(plant.status === 'dvale' || isOnVacation(plant) || !plant.geminiPlan) && (
+                    {(sortBy === 'frekvens' || plant.status === 'dvale' || isOnVacation(plant) || !plant.geminiPlan) && (
                       <div className="flex flex-wrap gap-1 mt-1">
+                        {sortBy === 'frekvens' && (
+                          <span
+                            title={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
+                            aria-label={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
+                            className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-500 border border-blue-200 font-medium"
+                          >
+                            <Droplet size={9} aria-hidden="true" />
+                            {plant.geminiPlan ? `${plant.geminiPlan.wateringIntervalDays}d` : '—'}
+                          </span>
+                        )}
                         {plant.status === 'dvale' && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
                             Dvale
@@ -530,6 +557,16 @@ export default function PlanterPage() {
                   {location && (
                     <span className="text-xs text-[#8FA882] shrink-0 hidden xs:inline truncate max-w-24">
                       {location.name}{zone ? ` · ${zone.name}` : ''}{pot ? ` · ${pot.name}` : ''}
+                    </span>
+                  )}
+                  {sortBy === 'frekvens' && (
+                    <span
+                      title={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
+                      aria-label={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
+                      className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-500 border border-blue-200 font-medium shrink-0"
+                    >
+                      <Droplet size={9} aria-hidden="true" />
+                      {plant.geminiPlan ? `${plant.geminiPlan.wateringIntervalDays}d` : '—'}
                     </span>
                   )}
                   {plant.status === 'dvale' && (
