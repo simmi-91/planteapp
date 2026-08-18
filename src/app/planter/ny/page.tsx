@@ -139,6 +139,7 @@ export default function NyPlantePage() {
         city: settings.city,
         fertilizers,
         lifecycleHistory,
+        notes: notes.trim() || undefined,
         luxSummer: zone?.luxSummer,
         luxWinter: zone?.luxWinter,
         windowDirection: zone?.windowDirection,
@@ -256,7 +257,7 @@ export default function NyPlantePage() {
       }
 
       await generateTasksForPlant({ ...newPlant, geminiPlan });
-      router.push('/planter');
+      router.replace('/planter');
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Kunne ikke lagre plante.');
       setSaving(false);

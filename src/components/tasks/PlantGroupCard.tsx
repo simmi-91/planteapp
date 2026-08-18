@@ -9,6 +9,7 @@ import { SnoozeDialog } from './SnoozeDialog';
 import { useLongPress } from '@/lib/hooks/useLongPress';
 import { TASK_BADGE_STYLES, TASK_TYPE_LABELS as TASK_LABELS } from '@/lib/constants/taskStyles';
 import { useTasksStore } from '@/lib/store/tasksStore';
+import { ExitPhase, useExitingList } from '@/lib/hooks/useExitingList';
 
 type TaskWithPlant = CareTask & {
   plant: Plant;
@@ -30,6 +31,7 @@ function TaskRow({
   task,
   fertilizers,
   snoozeDefaultDays,
+  exitPhase,
   onComplete,
   onSnooze,
   onUncomplete,
@@ -37,6 +39,7 @@ function TaskRow({
   task: TaskWithPlant;
   fertilizers: Fertilizer[];
   snoozeDefaultDays: number;
+  exitPhase?: ExitPhase;
   onComplete: PlantGroupCardProps['onComplete'];
   onSnooze: PlantGroupCardProps['onSnooze'];
   onUncomplete: PlantGroupCardProps['onUncomplete'];
@@ -63,8 +66,15 @@ function TaskRow({
     onLongPress: () => setCheckInOpen(true),
   });
 
+  const collapsing = exitPhase === 'collapsing';
+
   return (
     <>
+      <div
+        className="grid transition-[grid-template-rows,opacity] duration-[380ms] ease-in-out"
+        style={{ gridTemplateRows: collapsing ? '0fr' : '1fr', opacity: collapsing ? 0 : 1 }}
+      >
+        <div className={`overflow-hidden min-h-0 ${exitPhase ? 'pointer-events-none' : ''}`}>
       <div className={`flex items-center gap-2 px-3 py-2.5 border-t border-[#E8F0E0] ${completed ? 'opacity-50' : ''}`}>
         <div className="flex-1 min-w-0">
           <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-medium ${TASK_BADGE_STYLES[task.type]}`}>
@@ -114,6 +124,8 @@ function TaskRow({
           />
         )}
       </div>
+        </div>
+      </div>
 
       <CheckInDialog
         open={checkInOpen}
@@ -145,6 +157,7 @@ export function PlantGroupCard({
 }: PlantGroupCardProps) {
   const router = useRouter();
   const { plant, locationName, zoneName, potName } = tasks[0];
+  const displayedTasks = useExitingList(tasks);
 
   return (
     <div className="bg-white rounded-xl border border-[#D4E0CC] shadow-sm overflow-hidden">
@@ -167,12 +180,13 @@ export function PlantGroupCard({
         </div>
       </button>
 
-      {tasks.map((task) => (
+      {displayedTasks.map((task) => (
         <TaskRow
           key={task.id}
           task={task}
           fertilizers={fertilizers}
           snoozeDefaultDays={snoozeDefaultDays}
+          exitPhase={task._exitPhase}
           onComplete={onComplete}
           onSnooze={onSnooze}
           onUncomplete={onUncomplete}

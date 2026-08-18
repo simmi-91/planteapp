@@ -15,6 +15,7 @@ import {
     ChevronDown,
     ChevronUp,
     Palmtree,
+    Copy,
 } from "lucide-react";
 import {
     Select,
@@ -52,12 +53,14 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
     const { id } = use(params);
     const router = useRouter();
 
-    const { plants, updatePlant, updatePlantStatus, deletePlant, archivePlant } = usePlantsStore();
-    const { tasks, deleteTasksForPlant, completeTask, doNowTask, uncompleteTask, setTasks } = useTasksStore();
+    const { plants, addPlant, updatePlant, updatePlantStatus, deletePlant, archivePlant } = usePlantsStore();
+    const { tasks, deleteTasksForPlant, completeTask, doNowTask, uncompleteTask, setTasks, generateTasksForPlant } = useTasksStore();
     const { locations, pots, fertilizers, settings, updatePot } = useSettingsStore();
 
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [archiveOpen, setArchiveOpen] = useState(false);
+    const [duplicateOpen, setDuplicateOpen] = useState(false);
+    const [duplicating, setDuplicating] = useState<false | "plain" | "history">(false);
     const [doNowType, setDoNowType] = useState<TaskType>("vanning");
     const [doNowOpen, setDoNowOpen] = useState(false);
     const [archiveNote, setArchiveNote] = useState("");
@@ -136,7 +139,59 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
     async function handleDelete() {
         await deleteTasksForPlant(plant!.id);
         await deletePlant(plant!.id);
-        router.push("/planter");
+        router.replace("/planter");
+    }
+
+    async function handleDuplicate(includeHistory: boolean) {
+        const original = plant!;
+        setDuplicating(includeHistory ? "history" : "plain");
+        try {
+            const newPlant = await addPlant({
+                name: `${original.name} (kopi)`,
+                commonName: original.commonName ? `${original.commonName} (kopi)` : undefined,
+                latinName: original.latinName,
+                type: original.type,
+                status: original.status,
+                locationId: original.locationId,
+                zoneId: original.zoneId,
+                potId: original.potId,
+                inGround: original.inGround,
+                potDiameterCm: original.potDiameterCm,
+                potHeightCm: original.potHeightCm,
+                photo: original.photo,
+                lifecycleHistory: includeHistory ? original.lifecycleHistory : [],
+                geminiPlan: original.geminiPlan,
+                notes: original.notes,
+            });
+
+            if (includeHistory) {
+                const completedLog = tasks.filter((t) => t.plantId === original.id && t.completedAt);
+                if (completedLog.length > 0) {
+                    const res = await fetch("/api/tasks", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(
+                            completedLog.map((t) => ({
+                                plantId: newPlant.id,
+                                type: t.type,
+                                dueDate: t.dueDate,
+                                completedAt: t.completedAt,
+                                note: t.note,
+                                fertilizerUsed: t.fertilizerUsed,
+                            }))
+                        ),
+                    });
+                    const copiedTasks: CareTask[] = await res.json();
+                    setTasks([...tasks, ...copiedTasks]);
+                }
+            }
+
+            await generateTasksForPlant({ ...newPlant, geminiPlan: original.geminiPlan });
+            setDuplicateOpen(false);
+            router.push(`/planter/${newPlant.id}`);
+        } finally {
+            setDuplicating(false);
+        }
     }
 
     async function handleDoNow(note?: string, fertilizerUsed?: string, date?: string, alsoWater?: boolean) {
@@ -186,7 +241,7 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
         try {
             await deleteTasksForPlant(plant!.id);
             await archivePlant(plant!.id, archiveNote.trim() || undefined);
-            router.push("/planter");
+            router.replace("/planter");
         } finally {
             setArchiving(false);
         }
@@ -658,6 +713,12 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                         </Button>
                         <Button
                             variant="outline"
+                            className="flex-1 h-10 min-w-24"
+                            onClick={() => setDuplicateOpen(true)}>
+                            <Copy size={14} /> Dupliser
+                        </Button>
+                        <Button
+                            variant="outline"
                             className="flex-1 h-10 min-w-28 text-amber-700 border-amber-300 hover:bg-amber-50"
                             onClick={() => setArchiveOpen(true)}>
                             <Archive size={14} /> Avslutt sesong
@@ -774,6 +835,62 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                             onClick={handleArchive}
                             disabled={archiving}>
                             {archiving ? "Arkiverer…" : "Avslutt sesong"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Duplicate dialog */}
+            <Dialog
+                open={duplicateOpen}
+                onOpenChange={(o) => {
+                    if (!o && !duplicating) setDuplicateOpen(false);
+                }}>
+                <DialogContent showCloseButton={false}>
+                    <DialogHeader>
+                        <DialogTitle>Dupliser plante</DialogTitle>
+                    </DialogHeader>
+                    <p className="text-sm text-[#8FA882]">
+                        Opprett en kopi av{" "}
+                        <span className="font-semibold text-[#2D5016]">
+                            {plant.commonName ?? plant.name}
+                        </span>{" "}
+                        med samme plassering og pleieplan.
+                    </p>
+                    <div className="flex flex-col gap-2 py-1">
+                        <button
+                            type="button"
+                            onClick={() => handleDuplicate(false)}
+                            disabled={!!duplicating}
+                            className="flex flex-col items-start gap-0.5 px-4 py-3 rounded-xl border border-[#D4E0CC] bg-white hover:border-[#2D5016] hover:bg-[#F0F4EC] transition-colors text-left disabled:opacity-50">
+                            <span className="text-sm font-medium text-[#2D5016] flex items-center gap-2">
+                                {duplicating === "plain" && <Loader2 size={13} className="animate-spin" />}
+                                Bare plante og posisjon
+                            </span>
+                            <span className="text-xs text-[#8FA882]">
+                                Samme sted, sone, potte og pleieplan — uten historikk eller logg.
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleDuplicate(true)}
+                            disabled={!!duplicating}
+                            className="flex flex-col items-start gap-0.5 px-4 py-3 rounded-xl border border-[#D4E0CC] bg-white hover:border-[#2D5016] hover:bg-[#F0F4EC] transition-colors text-left disabled:opacity-50">
+                            <span className="text-sm font-medium text-[#2D5016] flex items-center gap-2">
+                                {duplicating === "history" && <Loader2 size={13} className="animate-spin" />}
+                                Inkluder historikk og logg
+                            </span>
+                            <span className="text-xs text-[#8FA882]">
+                                Kopierer i tillegg hendelseshistorikk og gjøremålslogg.
+                            </span>
+                        </button>
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setDuplicateOpen(false)}
+                            disabled={!!duplicating}>
+                            Avbryt
                         </Button>
                     </DialogFooter>
                 </DialogContent>

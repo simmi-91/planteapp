@@ -167,4 +167,5 @@ export interface AppSettings {
   netatmoDeviceId?: string;
   netatmoAccessToken?: string;
   netatmoRefreshToken?: string;
+  defaultFertilizerId?: string | null;
 }

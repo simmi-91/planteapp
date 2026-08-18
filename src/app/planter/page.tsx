@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Plus, Leaf, Sparkles, Archive, List, LayoutGrid, AlignJustify, Palmtree, Check, Loader2, Droplet } from 'lucide-react';
+import { Plus, Leaf, Sparkles, Archive, List, LayoutGrid, AlignJustify, Palmtree, Check, Loader2, Droplet, X, Flower2, Sprout, Mountain, ShowerHead, Scissors, CircleFadingPlus, CircleSlash, ToggleLeft, ToggleRight, type LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ import { useSettingsStore } from '@/lib/store/settingsStore';
 import { useTasksStore } from '@/lib/store/tasksStore';
 import { CheckInDialog } from '@/components/tasks/CheckInDialog';
 import { TaskType, CareTask } from '@/lib/types';
+import { addDays, toISODate } from '@/lib/utils/dates';
 
 type ViewMode = 'liste' | 'tiles' | 'mini';
 
@@ -26,14 +27,40 @@ const VIEW_KEY = 'plant-list-view';
 const FILTER_KEY = 'plant-list-filter';
 const SORT_KEY = 'plant-list-sort';
 const SEARCH_KEY = 'plant-list-search';
+const SHOW_LABELS_KEY = 'plant-list-show-labels';
 
 const TASK_TYPE_LABELS: Record<TaskType, string> = {
   vanning: 'Vanning',
   gjødsling: 'Gjødsling',
   ompotting: 'Ompotting',
   hypping: 'Hypping',
-  sprøyting: 'Sprøyting',
+  sprøyting: 'Bladdusj',
   beskjæring: 'Beskjæring',
+};
+
+const CARE_ICONS: Record<TaskType, LucideIcon> = {
+  vanning: Droplet,
+  gjødsling: Flower2,
+  ompotting: Sprout,
+  hypping: Mountain,
+  sprøyting: ShowerHead,
+  beskjæring: Scissors,
+};
+
+const CARE_ICON_COLORS: Record<TaskType, string> = {
+  vanning: 'text-blue-500',
+  gjødsling: 'text-yellow-600',
+  ompotting: 'text-orange-500',
+  hypping: 'text-violet-500',
+  sprøyting: 'text-cyan-600',
+  beskjæring: 'text-rose-500',
+};
+
+const TASK_TYPE_ORDER: TaskType[] = ['vanning', 'gjødsling', 'ompotting', 'hypping', 'sprøyting', 'beskjæring'];
+
+const TYPE_ICONS: Record<'staude' | 'ettårig', LucideIcon> = {
+  staude: CircleFadingPlus,
+  ettårig: CircleSlash,
 };
 
 export default function PlanterPage() {
@@ -45,6 +72,14 @@ export default function PlanterPage() {
   const [filterBy, setFilterBy] = useState('alle');
   const [sortBy, setSortBy] = useState<'navn' | 'lokasjon' | 'nyest' | 'frekvens'>('navn');
   const [view, setView] = useState<ViewMode>('liste');
+  const [showLabels, setShowLabels] = useState(false);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+
+  // Shared "icon badge" text visibility: label text shows inline from md
+  // screens up by default, and stays available via title/aria-label
+  // hover-tooltip on small screens where only the icon is visible — unless
+  // the user has toggled "vis tekst", which forces it on at every size.
+  const iconLabelTextClass = showLabels ? 'inline' : 'hidden md:inline';
 
   // Selection / bulk mode
   const [selectionMode, setSelectionMode] = useState(false);
@@ -63,11 +98,19 @@ export default function PlanterPage() {
     if (savedSort && ['navn', 'lokasjon', 'nyest', 'frekvens'].includes(savedSort)) setSortBy(savedSort);
     const savedSearch = sessionStorage.getItem(SEARCH_KEY);
     if (savedSearch) setSearch(savedSearch);
+    const savedShowLabels = sessionStorage.getItem(SHOW_LABELS_KEY);
+    if (savedShowLabels !== null) setShowLabels(savedShowLabels === 'true');
+    setPrefsLoaded(true);
   }, []);
 
   function changeView(v: ViewMode) {
     setView(v);
     localStorage.setItem(VIEW_KEY, v);
+  }
+
+  function changeShowLabels(v: boolean) {
+    setShowLabels(v);
+    sessionStorage.setItem(SHOW_LABELS_KEY, String(v));
   }
 
   function changeFilter(v: string) {
@@ -101,10 +144,10 @@ export default function PlanterPage() {
   }
 
   function toggleSelectAll() {
-    if (selectedIds.size === filtered.length) {
+    if (selectedIds.size === selectablePlants.length) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(filtered.map((p) => p.id)));
+      setSelectedIds(new Set(selectablePlants.map((p) => p.id)));
     }
   }
 
@@ -200,11 +243,73 @@ export default function PlanterPage() {
       );
     });
 
+  const selectablePlants = filtered.filter((p) => p.status !== 'dvale');
+
   const typeLabel = (type: string) => type.charAt(0).toUpperCase() + type.slice(1);
 
   function isOnVacation(plant: (typeof plants)[number]): boolean {
     if (plant.potId) return pots.find((p) => p.id === plant.potId)?.onVacation ?? false;
     return plant.onVacation ?? false;
+  }
+
+  // Latest completion state ('today' | 'yesterday') per plant + task type,
+  // used to show small colored care icons on plant cards.
+  const recentCompletions = useMemo(() => {
+    const now = new Date();
+    const todayStr = toISODate(now);
+    const yesterdayStr = toISODate(addDays(now, -1));
+    const map = new Map<string, 'today' | 'yesterday'>();
+    for (const t of tasks) {
+      if (!t.completedAt) continue;
+      const d = t.completedAt.slice(0, 10);
+      if (d !== todayStr && d !== yesterdayStr) continue;
+      const key = `${t.plantId}-${t.type}`;
+      if (map.get(key) === 'today') continue;
+      map.set(key, d === todayStr ? 'today' : 'yesterday');
+    }
+    return map;
+  }, [tasks]);
+
+  function renderCareIcons(plantId: string, size = 11): ReactNode {
+    const entries = TASK_TYPE_ORDER
+      .map((type) => ({ type, state: recentCompletions.get(`${plantId}-${type}`) }))
+      .filter((e): e is { type: TaskType; state: 'today' | 'yesterday' } => !!e.state);
+    if (entries.length === 0) return null;
+    return (
+      <>
+        {entries.map(({ type, state }) => {
+          const Icon = CARE_ICONS[type];
+          const full = `${TASK_TYPE_LABELS[type]} ${state === 'today' ? 'i dag' : 'i går'}`;
+          const colorClass = state === 'today' ? CARE_ICON_COLORS[type] : 'text-gray-300';
+          return (
+            <span
+              key={type}
+              title={full}
+              aria-label={full}
+              className={`inline-flex items-center gap-0.5 font-medium ${colorClass}`}
+            >
+              <Icon size={size} aria-hidden="true" />
+              <span className={`${iconLabelTextClass} text-[10px]`}>{TASK_TYPE_LABELS[type]}</span>
+            </span>
+          );
+        })}
+      </>
+    );
+  }
+
+  function renderTypeIcon(type: 'staude' | 'ettårig'): ReactNode {
+    const Icon = TYPE_ICONS[type];
+    const label = typeLabel(type);
+    return (
+      <span
+        title={label}
+        aria-label={label}
+        className="hidden min-[600px]:inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-[#F0F4EC] text-[#8FA882] border border-[#D4E0CC] font-medium shrink-0"
+      >
+        <Icon size={11} aria-hidden="true" />
+        <span className={iconLabelTextClass}>{label}</span>
+      </span>
+    );
   }
 
   return (
@@ -225,13 +330,25 @@ export default function PlanterPage() {
 
       <div className="px-4 py-4 pb-24 flex flex-col gap-3 max-w-lg mx-auto">
         {/* Search */}
-        <Input
-          aria-label="Søk etter plante"
-          placeholder="Søk etter plante…"
-          value={search}
-          onChange={(e) => changeSearch(e.target.value)}
-          className="h-10"
-        />
+        <div className="relative">
+          <Input
+            aria-label="Søk etter plante"
+            placeholder="Søk etter plante…"
+            value={search}
+            onChange={(e) => changeSearch(e.target.value)}
+            className="h-10 pr-9"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => changeSearch('')}
+              aria-label="Tøm søkefelt"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-full text-[#8FA882] hover:bg-[#F0F4EC] hover:text-[#2D5016] transition-colors"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
         {/* Filters + view toggle */}
         <div className="flex gap-2 items-end">
@@ -303,10 +420,10 @@ export default function PlanterPage() {
                 type="button"
                 title={label}
                 aria-label={label}
-                aria-pressed={view === key}
+                aria-pressed={prefsLoaded && view === key}
                 onClick={() => changeView(key)}
                 className={`flex items-center justify-center w-9 h-full transition-colors ${
-                  view === key
+                  prefsLoaded && view === key
                     ? 'bg-[#2D5016] text-white'
                     : 'text-[#8FA882] hover:bg-[#F0F4EC]'
                 }`}
@@ -317,6 +434,30 @@ export default function PlanterPage() {
           </div>
         </div>
 
+        {/* Plant count + icon-label toggle */}
+        {prefsLoaded && (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm text-[#8FA882]">
+              {activePlants.length} plante{activePlants.length !== 1 ? 'r' : ''}
+              {filterBy !== 'alle' && (
+                <> → {filtered.length} plante{filtered.length !== 1 ? 'r' : ''}</>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => changeShowLabels(!showLabels)}
+              aria-pressed={showLabels}
+              title={showLabels ? 'Skjul merkelapper' : 'Vis merkelapper'}
+              className={`md:hidden flex items-center gap-1 text-xs font-medium transition-colors shrink-0 ${
+                showLabels ? 'text-[#2D5016]' : 'text-[#8FA882] hover:text-[#2D5016]'
+              }`}
+            >
+              {showLabels ? <ToggleRight size={16} aria-hidden="true" /> : <ToggleLeft size={16} aria-hidden="true" />}
+              Merkelapper
+            </button>
+          </div>
+        )}
+
         {/* Select all row – only in selection mode */}
         {selectionMode && (
           <div className="flex items-center justify-between py-1">
@@ -326,15 +467,19 @@ export default function PlanterPage() {
               onClick={toggleSelectAll}
               className="text-sm font-medium text-[#2D5016] hover:text-[#2D5016]/70 transition-colors"
             >
-              {selectedIds.size === filtered.length
+              {selectedIds.size === selectablePlants.length
                 ? 'Fjern alle'
-                : `Velg alle (${filtered.length})`}
+                : `Velg alle (${selectablePlants.length})`}
             </button>
           </div>
         )}
 
         {/* Plant list */}
-        {filtered.length === 0 ? (
+        {!prefsLoaded ? (
+          <div className="flex flex-col items-center justify-center py-16 gap-3">
+            <Loader2 size={32} aria-hidden="true" className="text-[#7BAE4F] animate-spin" />
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
             <Leaf size={40} aria-hidden="true" className="text-[#7BAE4F]" />
             <p className="text-[#8FA882] text-center">
@@ -381,7 +526,7 @@ export default function PlanterPage() {
                   )}
                   <div className="flex-shrink-0 w-16 h-16 rounded-full overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
                     {plant.photo ? (
-                      <img src={plant.photo} alt={plant.name} className="w-full h-full object-cover" />
+                      <img src={plant.photo} alt={plant.name} loading="lazy" className="w-full h-full object-cover" />
                     ) : (
                       <Leaf size={26} className="text-[#7BAE4F]" />
                     )}
@@ -389,14 +534,14 @@ export default function PlanterPage() {
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-[#2D5016] truncate">
                       {plant.commonName ?? plant.name}
-                      <span className="font-normal text-[#8FA882] ml-1.5">· {typeLabel(plant.type)}</span>
                     </p>
                     {location && zone && (
                       <p className="text-xs text-[#8FA882] truncate mt-0.5">
                         {location.name} · {zone.name}{pot ? ` · ${pot.name}` : ''}
                       </p>
                     )}
-                    <div className="flex flex-wrap gap-1 mt-1">
+                    <div className="flex flex-wrap items-center gap-1 mt-1 max-w-[50%] md:max-w-none">
+                      {renderTypeIcon(plant.type)}
                       {sortBy === 'frekvens' && (
                         <span
                           title={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
@@ -413,15 +558,16 @@ export default function PlanterPage() {
                         </span>
                       )}
                       {isOnVacation(plant) && (
-                        <span className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-teal-50 text-teal-600 border border-teal-200 font-medium">
-                          <Palmtree size={10} /> Ferie
+                        <span title="Ferie" aria-label="Ferie" className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-teal-50 text-teal-600 border border-teal-200 font-medium">
+                          <Palmtree size={10} /> <span className={iconLabelTextClass}>Ferie</span>
                         </span>
                       )}
                       {!plant.geminiPlan && (
-                        <span className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200 font-medium">
-                          <Sparkles size={10} /> Mangler pleieplan
+                        <span title="Mangler pleieplan" aria-label="Mangler pleieplan" className="flex items-center gap-0.5 text-xs px-2 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200 font-medium">
+                          <Sparkles size={10} /> <span className={iconLabelTextClass}>Mangler pleieplan</span>
                         </span>
                       )}
+                      {renderCareIcons(plant.id, 12)}
                     </div>
                   </div>
                 </Link>
@@ -430,7 +576,7 @@ export default function PlanterPage() {
           </div>
         ) : view === 'tiles' ? (
           /* ── Tiles ── */
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
             {filtered.map((plant) => {
               const location = locations.find((l) => l.id === plant.locationId);
               const isSelected = selectedIds.has(plant.id);
@@ -464,7 +610,7 @@ export default function PlanterPage() {
                   )}
                   <div className="w-full aspect-square bg-[#F0F4EC] flex items-center justify-center overflow-hidden">
                     {plant.photo ? (
-                      <img src={plant.photo} alt={plant.name} className="w-full h-full object-cover" />
+                      <img src={plant.photo} alt={plant.name} loading="lazy" className="w-full h-full object-cover" />
                     ) : (
                       <Leaf size={32} className="text-[#7BAE4F]" />
                     )}
@@ -473,38 +619,40 @@ export default function PlanterPage() {
                     <p className="font-semibold text-sm text-[#2D5016] truncate">
                       {plant.commonName ?? plant.name}
                     </p>
-                    <p className="text-xs text-[#8FA882] truncate">
-                      {typeLabel(plant.type)}{location ? ` · ${location.name}` : ''}
-                    </p>
-                    {(sortBy === 'frekvens' || plant.status === 'dvale' || isOnVacation(plant) || !plant.geminiPlan) && (
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {sortBy === 'frekvens' && (
-                          <span
-                            title={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
-                            aria-label={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
-                            className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-500 border border-blue-200 font-medium"
-                          >
-                            <Droplet size={9} aria-hidden="true" />
-                            {plant.geminiPlan ? `${plant.geminiPlan.wateringIntervalDays}d` : '—'}
-                          </span>
-                        )}
-                        {plant.status === 'dvale' && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
-                            Dvale
-                          </span>
-                        )}
-                        {isOnVacation(plant) && (
-                          <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-600 border border-teal-200 font-medium">
-                            <Palmtree size={9} /> Ferie
-                          </span>
-                        )}
-                        {!plant.geminiPlan && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200 font-medium">
-                            Ingen plan
-                          </span>
-                        )}
-                      </div>
+                    {location && (
+                      <p className="text-xs text-[#8FA882] truncate">
+                        {location.name}
+                      </p>
                     )}
+                    <div className="flex flex-wrap items-center gap-1 mt-1">
+                      {renderTypeIcon(plant.type)}
+                      {sortBy === 'frekvens' && (
+                        <span
+                          title={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
+                          aria-label={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
+                          className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-500 border border-blue-200 font-medium"
+                        >
+                          <Droplet size={9} aria-hidden="true" />
+                          {plant.geminiPlan ? `${plant.geminiPlan.wateringIntervalDays}d` : '—'}
+                        </span>
+                      )}
+                      {plant.status === 'dvale' && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
+                          Dvale
+                        </span>
+                      )}
+                      {isOnVacation(plant) && (
+                        <span title="Ferie" aria-label="Ferie" className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-600 border border-teal-200 font-medium">
+                          <Palmtree size={9} /> <span className={iconLabelTextClass}>Ferie</span>
+                        </span>
+                      )}
+                      {!plant.geminiPlan && (
+                        <span title="Mangler pleieplan" aria-label="Mangler pleieplan" className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200 font-medium">
+                          <Sparkles size={9} /> <span className={iconLabelTextClass}>Mangler pleieplan</span>
+                        </span>
+                      )}
+                      {renderCareIcons(plant.id, 11)}
+                    </div>
                   </div>
                 </Link>
               );
@@ -546,7 +694,7 @@ export default function PlanterPage() {
                   )}
                   <div className="flex-shrink-0 w-8 h-8 rounded-lg overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
                     {plant.photo ? (
-                      <img src={plant.photo} alt={plant.name} className="w-full h-full object-cover" />
+                      <img src={plant.photo} alt={plant.name} loading="lazy" className="w-full h-full object-cover" />
                     ) : (
                       <Leaf size={14} className="text-[#7BAE4F]" />
                     )}
@@ -559,32 +707,37 @@ export default function PlanterPage() {
                       {location.name}{zone ? ` · ${zone.name}` : ''}{pot ? ` · ${pot.name}` : ''}
                     </span>
                   )}
-                  {sortBy === 'frekvens' && (
-                    <span
-                      title={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
-                      aria-label={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
-                      className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-500 border border-blue-200 font-medium shrink-0"
-                    >
-                      <Droplet size={9} aria-hidden="true" />
-                      {plant.geminiPlan ? `${plant.geminiPlan.wateringIntervalDays}d` : '—'}
-                    </span>
-                  )}
-                  {plant.status === 'dvale' && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium shrink-0">
-                      Dvale
-                    </span>
-                  )}
-                  {isOnVacation(plant) && (
-                    <span title="Ferie vanning" aria-label="Ferie vanning" className="shrink-0 flex items-center">
-                      <Palmtree size={12} aria-hidden="true" className="text-teal-500" />
-                    </span>
-                  )}
-                  {!plant.geminiPlan && (
-                    <span title="Mangler pleieplan" aria-label="Mangler pleieplan" className="shrink-0 flex items-center">
-                      <Sparkles size={12} aria-hidden="true" className="text-slate-400" />
-                    </span>
-                  )}
-                  <span className="text-xs text-[#8FA882] shrink-0">{typeLabel(plant.type)}</span>
+                  <div className="flex flex-wrap items-center justify-end gap-1 max-w-[50%] shrink-0">
+                    {sortBy === 'frekvens' && (
+                      <span
+                        title={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
+                        aria-label={plant.geminiPlan ? `Vannes hver ${plant.geminiPlan.wateringIntervalDays}. dag` : 'Ingen pleieplan'}
+                        className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-500 border border-blue-200 font-medium"
+                      >
+                        <Droplet size={9} aria-hidden="true" />
+                        {plant.geminiPlan ? `${plant.geminiPlan.wateringIntervalDays}d` : '—'}
+                      </span>
+                    )}
+                    {plant.status === 'dvale' && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
+                        Dvale
+                      </span>
+                    )}
+                    {isOnVacation(plant) && (
+                      <span title="Ferie vanning" aria-label="Ferie vanning" className="flex items-center gap-0.5 text-teal-500">
+                        <Palmtree size={12} aria-hidden="true" />
+                        <span className={`${iconLabelTextClass} text-[10px] font-medium`}>Ferie</span>
+                      </span>
+                    )}
+                    {!plant.geminiPlan && (
+                      <span title="Mangler pleieplan" aria-label="Mangler pleieplan" className="flex items-center gap-0.5 text-slate-400">
+                        <Sparkles size={12} aria-hidden="true" />
+                        <span className={`${iconLabelTextClass} text-[10px] font-medium`}>Mangler pleieplan</span>
+                      </span>
+                    )}
+                    {renderCareIcons(plant.id, 11)}
+                    {renderTypeIcon(plant.type)}
+                  </div>
                 </Link>
               );
             })}

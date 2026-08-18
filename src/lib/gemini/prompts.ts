@@ -27,6 +27,7 @@ interface CarePlanParams {
   fertilizers?: Fertilizer[];
   lifecycleHistory?: PlantLifecycleEvent[];
   recentLog?: CareLogEntry[];
+  notes?: string;
   luxSummer?: number;
   luxWinter?: number;
   windowDirection?: string;
@@ -69,6 +70,7 @@ export function buildCarePlanPrompt(params: CarePlanParams): string {
     fertilizers,
     lifecycleHistory,
     recentLog,
+    notes,
     luxSummer,
     luxWinter,
     windowDirection,
@@ -114,6 +116,8 @@ export function buildCarePlanPrompt(params: CarePlanParams): string {
       }).join('\n')}`
     : '';
 
+  const notesPart = notes ? `\nPlantens egne notater: ${notes}` : '';
+
   const activeFertilizers = fertilizers?.filter((f) => f.active) ?? [];
   const fertilizerNames = activeFertilizers.map((f) => `"${f.name}"`).join(', ');
   const fertPart = activeFertilizers.length > 0
@@ -138,18 +142,22 @@ Regler for gjødselvalg (følg disse nøyaktig):
 
   const lightDesc = buildLightDescription({ lightCondition, luxSummer, luxWinter, windowDirection, distanceToWindowM });
 
+  const notesInstruction = notes
+    ? `\n\nVIKTIG — plantens egne notater (se over) kan inneholde spesifikke instruksjoner fra eieren, f.eks. et eksakt vanningsintervall, en spesifikk vannmengde, eller et unntak fra normal pleie. Slike konkrete instruksjoner i notatene SKAL følges nøyaktig og overstyrer generelle anbefalinger for planteart/sone/lys — bruk dem direkte i "wateringIntervalDays", "wateringNotes", "fertilizingIntervalDays" osv. der de er relevante.`
+    : '';
+
   return `Du er en norsk hageekspert. Lag en detaljert pleieplan for følgende plante. ${SOURCES}
 
 Plante: ${name}${latinPart}
 Type: ${type}
-Status: ${status === 'dvale' ? 'I dvale / vinterhvile' : 'Aktiv / i vekst'}${historyPart}${logPart}
+Status: ${status === 'dvale' ? 'I dvale / vinterhvile' : 'Aktiv / i vekst'}${historyPart}${logPart}${notesPart}
 Dato i dag: ${today}
 By: ${city}
 Lokasjon: ${locationDesc}
 Sone: ${zoneDesc}
 Lysforhold: ${lightDesc}${tempPart}
 Regnutsatt: ${isRainExposed ? 'Ja' : 'Nei'}
-${potPart}${fertPart}
+${potPart}${fertPart}${notesInstruction}
 
 Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal være:
 {
@@ -164,7 +172,7 @@ Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal væ
   "hyppingNotes": "<fremgangsmåte og formål — utelat hvis ikke aktuelt>",
   "pruningDates": ["<ISO-dato>, kun hvis beskjæring er aktuelt — ellers utelat"],
   "pruningNotes": "<hva som skal beskjæres, teknikk og formål — utelat hvis ingen datoer>",
-  "mistingIntervalDays": <heltall, kun for planter der bladsprøyting er aktuelt — ellers utelat>,
+  "mistingIntervalDays": <heltall, kun for planter der bladdusj er aktuelt — ellers utelat>,
   "mistingNotes": "<hva å bruke (vann, kalkfritt vann, neem-olje e.l.) og teknikk — utelat hvis ikke aktuelt>",
   "hardeningSchedule": "<herdingsplan som tekst, eller null>",
   "annualPlan": [{"month": <1-12>, "action": "<handling>", "notes": "<valgfritt>"}],
@@ -534,7 +542,7 @@ export interface DiagnosePlantContext {
   recentLog?: CareLogEntry[];
 }
 
-export function buildDiagnosePrompt(today: string, city: string, plantHint?: string, plant?: DiagnosePlantContext): string {
+export function buildDiagnosePrompt(today: string, city: string, plantHint?: string, plant?: DiagnosePlantContext, userContext?: string): string {
   const lightLabels: Record<string, string> = { 'full-sol': 'Full sol', halvskygge: 'Halvskygge', skygge: 'Skygge' };
 
   let plantSection = '';
@@ -603,12 +611,16 @@ Bruk denne informasjonen aktivt i diagnosen — f.eks. kan pleieloggen avsløre 
     plantSection = `\nBrukerens hint: Dette er sannsynligvis ${plantHint}.\n`;
   }
 
+  const userContextPart = userContext?.trim()
+    ? `\nBrukerens egen beskrivelse før analyse: ${userContext.trim()}\n`
+    : '';
+
   return `Du er en norsk planteekspert. Se nøye på bildet og vurder plantens helsetilstand. ${SOURCES}
 
 Dato i dag: ${today}
 By: ${city}
-${plantSection}
-Analyser bildet objektivt. Planten kan se frisk ut — i så fall skal du si det. Vurder om du ser tegn på sykdommer, skadedyr, næringsmangel, overvannings- eller tørkeskader. Hvis planten ser frisk og fin ut, rapporter det.
+${plantSection}${userContextPart}
+Analyser bildet objektivt, og ta hensyn til brukerens egen beskrivelse over dersom den er oppgitt. Planten kan se frisk ut — i så fall skal du si det. Vurder om du ser tegn på sykdommer, skadedyr, næringsmangel, overvannings- eller tørkeskader. Hvis planten ser frisk og fin ut, rapporter det.
 
 Svar KUN med JSON (ingen markdown, ingen forklaringer). JSON-strukturen skal være:
 
@@ -638,7 +650,7 @@ const TASK_TYPE_LABELS_NO: Record<string, string> = {
   gjødsling: 'gjødsling',
   ompotting: 'ompotting',
   hypping: 'hypping',
-  sprøyting: 'bladsprøyting',
+  sprøyting: 'bladdusj',
   beskjæring: 'beskjæring',
 };
 
@@ -706,7 +718,7 @@ ${upcomingSection}
 
 Regler:
 - Vanning er viktig å gjøre på riktig dag — ikke anbefal å utsette den.
-- Andre oppgaver (gjødsling, beskjæring, hypping, ompotting, bladsprøyting) kan gjerne samles til "rundedager".
+- Andre oppgaver (gjødsling, beskjæring, hypping, ompotting, bladdusj) kan gjerne samles til "rundedager".
 - Hold det knapp — maks 1–2 setninger per lokasjon/gruppe. Ingen unødvendige innledninger.
 - Skriv uformell, hjelpsom norsk.
 - "byLocation" skal inneholde nøyaktig disse lokasjonsnøklene (kun de med oppgaver i dag): ${locationNames.map((n) => `"${n}"`).join(', ') || 'ingen'}.

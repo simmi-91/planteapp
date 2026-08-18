@@ -15,6 +15,7 @@ interface DiagnoseState {
   useOwnPlants: boolean;
   hintText: string;
   hintPlantId: string;
+  userContext: string;
   chatMessages: DiagnoseChatMsg[];
   geminiHistory: GeminiContent[];
   savedPlantId: string | null | undefined;
@@ -24,6 +25,7 @@ interface DiagnoseState {
   setUseOwnPlants: (v: boolean) => void;
   setHintText: (v: string) => void;
   setHintPlantId: (v: string) => void;
+  setUserContext: (v: string) => void;
   setChatMessages: (msgs: DiagnoseChatMsg[] | ((prev: DiagnoseChatMsg[]) => DiagnoseChatMsg[])) => void;
   setGeminiHistory: (h: GeminiContent[] | ((prev: GeminiContent[]) => GeminiContent[])) => void;
   setSavedPlantId: (id: string | null | undefined) => void;
@@ -37,6 +39,7 @@ const initialState = {
   useOwnPlants: false,
   hintText: '',
   hintPlantId: '',
+  userContext: '',
   chatMessages: [] as DiagnoseChatMsg[],
   geminiHistory: [] as GeminiContent[],
   savedPlantId: undefined as string | null | undefined,
@@ -50,6 +53,7 @@ export const useDiagnoseStore = create<DiagnoseState>()((set) => ({
   setUseOwnPlants: (v) => set({ useOwnPlants: v }),
   setHintText: (v) => set({ hintText: v }),
   setHintPlantId: (v) => set({ hintPlantId: v }),
+  setUserContext: (v) => set({ userContext: v }),
   setChatMessages: (msgs) =>
     set((state) => ({
       chatMessages: typeof msgs === 'function' ? msgs(state.chatMessages) : msgs,

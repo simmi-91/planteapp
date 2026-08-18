@@ -117,7 +117,7 @@ export function GeminiPlanDisplay({ plan, isLoading }: GeminiPlanDisplayProps) {
           {plan.mistingIntervalDays && (
             <div>
               <h3 className="text-xs font-bold text-[#2D5016] uppercase tracking-wide mb-1">
-                Sprøyting av blader
+                Bladdusj
               </h3>
               <p className="text-sm text-[#2D5016]">Hver {plan.mistingIntervalDays}. dag</p>
               {plan.mistingNotes && (

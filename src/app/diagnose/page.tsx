@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Camera, Loader2, Stethoscope, CheckCircle, ChevronDown, Send, ImagePlus, ArrowLeftRight, RefreshCw, ExternalLink } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { usePlantsStore } from '@/lib/store/plantsStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
 import { PlantLifecycleEvent } from '@/lib/types';
@@ -54,9 +55,9 @@ export default function DiagnosePage() {
 
   // Persistent state (survives navigation within session)
   const {
-    photoFile, photoPreview, useOwnPlants, hintText, hintPlantId,
+    photoFile, photoPreview, useOwnPlants, hintText, hintPlantId, userContext,
     chatMessages, geminiHistory, savedPlantId, saved,
-    setPhoto, setUseOwnPlants, setHintText, setHintPlantId,
+    setPhoto, setUseOwnPlants, setHintText, setHintPlantId, setUserContext,
     setChatMessages, setGeminiHistory, setSavedPlantId, setSaved,
     reset: resetStore,
   } = useDiagnoseStore();
@@ -198,7 +199,7 @@ export default function DiagnosePage() {
       gjødsling: 'Gjødsling',
       ompotting: 'Ompotting',
       hypping: 'Hypping',
-      sprøyting: 'Sprøyting',
+      sprøyting: 'Bladdusj',
       beskjæring: 'Beskjæring',
     };
 
@@ -263,7 +264,8 @@ export default function DiagnosePage() {
         formatNorwegianDate(new Date()),
         settings.city,
         plantCtx ? undefined : (hint || undefined),
-        plantCtx
+        plantCtx,
+        userContext || undefined
       );
       const firstContent = {
         role: 'user' as const,
@@ -479,6 +481,20 @@ export default function DiagnosePage() {
                   </datalist>
                 </>
               )}
+            </div>
+
+            {/* Extra context for the AI's first assessment */}
+            <div className="bg-white rounded-xl border border-[#D4E0CC] p-3 flex flex-col gap-2">
+              <p className="text-sm font-medium text-[#2D5016]">
+                Ekstra info <span className="text-[#8FA882] font-normal">(valgfritt)</span>
+              </p>
+              <Textarea
+                aria-label="Ekstra info til AI-vurderingen"
+                placeholder="F.eks. symptomer du har lagt merke til, når det startet, eller noe du lurer på…"
+                value={userContext}
+                onChange={(e) => setUserContext(e.target.value)}
+                className="min-h-16 resize-none text-sm"
+              />
             </div>
 
             {/* Analyze button */}

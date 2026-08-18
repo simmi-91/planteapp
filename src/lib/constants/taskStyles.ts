@@ -14,6 +14,16 @@ export const TASK_TYPE_LABELS: Record<TaskType, string> = {
   gjødsling: 'Gjødsling',
   ompotting: 'Ompotting',
   hypping: 'Hypping',
-  sprøyting: 'Sprøyting',
+  sprøyting: 'Bladdusj',
   beskjæring: 'Beskjæring',
+};
+
+export type SectionColor = 'blue' | 'amber' | 'neutral';
+
+// Header background + shared icon/text color + wrapping border per section,
+// so each task section reads as one clearly bordered, color-coded group.
+export const SECTION_COLOR_STYLES: Record<SectionColor, { header: string; text: string; border: string }> = {
+  blue: { header: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200' },
+  amber: { header: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
+  neutral: { header: 'bg-[#F0F4EC]', text: 'text-[#5A7A40]', border: 'border-[#D4E0CC]' },
 };

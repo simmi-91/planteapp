@@ -20,13 +20,14 @@ import {
 } from '@/components/ui/select';
 import { TaskType, Fertilizer } from '@/lib/types';
 import { toISODate } from '@/lib/utils/dates';
+import { useSettingsStore } from '@/lib/store/settingsStore';
 
 const TASK_LABELS: Record<TaskType, string> = {
   vanning: 'vanning',
   gjødsling: 'gjødsling',
   ompotting: 'ompotting',
   hypping: 'hypping',
-  sprøyting: 'sprøyting av blader',
+  sprøyting: 'bladdusj',
   beskjæring: 'beskjæring',
 };
 
@@ -45,8 +46,10 @@ export function CheckInDialog({
   fertilizers,
   onConfirm,
 }: CheckInDialogProps) {
+  const defaultFertilizerId = useSettingsStore((s) => s.settings.defaultFertilizerId);
+
   const [note, setNote] = useState('');
-  const [fertilizerUsed, setFertilizerUsed] = useState('');
+  const [fertilizerUsed, setFertilizerUsed] = useState(defaultFertilizerId ?? '');
   const [date, setDate] = useState(() => toISODate(new Date()));
   const [alsoWater, setAlsoWater] = useState(true);
 
@@ -59,7 +62,7 @@ export function CheckInDialog({
       taskType === 'gjødsling' ? alsoWater : undefined,
     );
     setNote('');
-    setFertilizerUsed('');
+    setFertilizerUsed(defaultFertilizerId ?? '');
     setDate(toISODate(new Date()));
     setAlsoWater(true);
     onClose();
@@ -67,7 +70,7 @@ export function CheckInDialog({
 
   function handleClose() {
     setNote('');
-    setFertilizerUsed('');
+    setFertilizerUsed(defaultFertilizerId ?? '');
     setDate(toISODate(new Date()));
     setAlsoWater(true);
     onClose();

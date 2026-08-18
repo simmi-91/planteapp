@@ -76,7 +76,7 @@ export default function ArkivPage() {
       await restorePlant(id);
       const plant = plants.find((p) => p.id === id);
       if (plant) await generateTasksForPlant({ ...plant, archivedAt: undefined });
-      router.push('/planter');
+      router.replace('/planter');
     } finally {
       setRestoringId(null);
     }

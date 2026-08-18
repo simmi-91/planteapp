@@ -133,6 +133,7 @@ export default function RedigerPlantePage({
         fertilizers,
         lifecycleHistory: plant?.lifecycleHistory,
         recentLog,
+        notes: notes.trim() || undefined,
         luxSummer: zone?.luxSummer,
         luxWinter: zone?.luxWinter,
         windowDirection: zone?.windowDirection,
@@ -235,7 +236,7 @@ export default function RedigerPlantePage({
         await generateTasksForPlant({ ...p, geminiPlan, status, locationId, zoneId });
       }
 
-      router.push(`/planter/${id}`);
+      router.replace(`/planter/${id}`);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Kunne ikke lagre endringer.');
       setSaving(false);

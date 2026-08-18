@@ -228,9 +228,33 @@ async function readFile<T>(filename: string, fallback: T): Promise<T> {
   }
 }
 
+// Serializes writes per filename so overlapping requests can't interleave,
+// and writes atomically (temp file + rename) so a reader never sees a
+// partially-written file.
+const writeQueues = new Map<string, Promise<unknown>>();
+
 async function writeFile(filename: string, data: unknown): Promise<void> {
-  await ensureDataDir();
-  await fs.writeFile(path.join(DATA_DIR, filename), JSON.stringify(data, null, 2), 'utf-8');
+  const targetPath = path.join(DATA_DIR, filename);
+  const tempPath = path.join(
+    DATA_DIR,
+    `.${filename}.${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.tmp`
+  );
+  const content = JSON.stringify(data, null, 2);
+
+  const previous = writeQueues.get(filename) ?? Promise.resolve();
+  const task = previous.catch(() => {}).then(async () => {
+    await ensureDataDir();
+    try {
+      await fs.writeFile(tempPath, content, 'utf-8');
+      await fs.rename(tempPath, targetPath);
+    } catch (err) {
+      await fs.unlink(tempPath).catch(() => {});
+      throw err;
+    }
+  });
+
+  writeQueues.set(filename, task);
+  await task;
 }
 
 const SEED_PLANTS: Plant[] = [

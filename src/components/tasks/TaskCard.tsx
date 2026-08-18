@@ -9,6 +9,7 @@ import { SnoozeDialog } from './SnoozeDialog';
 import { useLongPress } from '@/lib/hooks/useLongPress';
 import { TASK_BADGE_STYLES, TASK_TYPE_LABELS as TASK_LABELS } from '@/lib/constants/taskStyles';
 import { useTasksStore } from '@/lib/store/tasksStore';
+import { ExitPhase } from '@/lib/hooks/useExitingList';
 
 interface TaskCardProps {
   task: CareTask;
@@ -19,6 +20,9 @@ interface TaskCardProps {
   fertilizers: Fertilizer[];
   snoozeDefaultDays: number;
   hideBadge?: boolean;
+  exitPhase?: ExitPhase;
+  /** Hide the "Sted · Sone" line — use when a group header above already shows it. */
+  hideLocation?: boolean;
   onComplete: (taskId: string, note?: string, fertilizerUsed?: string, date?: string, alsoWater?: boolean) => Promise<void>;
   onSnooze: (taskId: string, days: number, note?: string) => void;
   onUncomplete: (taskId: string) => Promise<void>;
@@ -33,6 +37,8 @@ export function TaskCard({
   fertilizers,
   snoozeDefaultDays,
   hideBadge = false,
+  exitPhase,
+  hideLocation = false,
   onComplete,
   onSnooze,
   onUncomplete,
@@ -70,8 +76,15 @@ export function TaskCard({
     onLongPress: () => setCheckInOpen(true),
   });
 
+  const collapsing = exitPhase === 'collapsing';
+
   return (
     <>
+      <div
+        className="grid transition-[grid-template-rows,opacity] duration-[380ms] ease-in-out"
+        style={{ gridTemplateRows: collapsing ? '0fr' : '1fr', opacity: collapsing ? 0 : 1 }}
+      >
+        <div className={`overflow-hidden min-h-0 ${exitPhase ? 'pointer-events-none' : ''}`}>
       <div className={`flex items-center gap-3 bg-white rounded-xl border px-3 shadow-sm transition-opacity ${completed ? 'py-1.5 opacity-50' : 'py-3'} border-[#D4E0CC]`}>
         {/* Plant photo — click to navigate to plant page */}
         <button
@@ -112,9 +125,13 @@ export function TaskCard({
           </p>
           {!completed && (
             <>
-              <p className="text-xs text-[#8FA882] truncate">
-                {locationName} · {zoneName}{potName ? ` · ${potName}` : ''}
-              </p>
+              {hideLocation ? (
+                potName && <p className="text-xs text-[#8FA882] truncate">{potName}</p>
+              ) : (
+                <p className="text-xs text-[#8FA882] truncate">
+                  {locationName} · {zoneName}{potName ? ` · ${potName}` : ''}
+                </p>
+              )}
               {!hideBadge && (
                 <span
                   className={`inline-block mt-1 text-xs px-2 py-0.5 rounded-full font-medium ${TASK_BADGE_STYLES[task.type]}`}
@@ -177,6 +194,8 @@ export function TaskCard({
               aria-label={`Merk ${TASK_LABELS[task.type].toLowerCase()} som fullført for ${plant.commonName ?? plant.name} (hold for notat)`}
             />
           )}
+        </div>
+      </div>
         </div>
       </div>
 

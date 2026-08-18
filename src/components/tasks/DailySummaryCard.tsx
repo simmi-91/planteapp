@@ -157,7 +157,7 @@ export function DailySummaryCard({
                 if (donePull) return (
                   <div key={label} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#E8F0E0] border border-[#C5D9B8]">
                     <Check size={13} className="text-[#7BAE4F] shrink-0" />
-                    <span className="text-xs text-[#4A7C2F]">{label.replace('Samle', 'Gjør').replace(/ til \w+ /, ' i dag ')}</span>
+                    <span className="text-xs text-[#4A7C2F]">{label.replace('Samle', 'Gjør').replace(/ til .+? \(/, ' i dag (')}</span>
                   </div>
                 );
 

@@ -47,6 +47,10 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
+  /* Widen the app's main content column (max-w-lg) on larger screens —
+     doesn't affect mobile, since it's just an upper bound. */
+  --container-lg: 64rem;
+
   /* Plant app colors */
   --color-plant-bg: #F0F4EC;
   --color-plant-card: #FFFFFF;

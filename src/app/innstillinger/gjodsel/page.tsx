@@ -32,7 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Plus, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
+import { Plus, Trash2, ToggleLeft, ToggleRight, Star } from 'lucide-react';
 
 const TYPE_LABELS: Record<FertilizerType, string> = {
   granulat: 'Granulat',
@@ -95,7 +95,7 @@ function splitLines(s: string): string[] {
 }
 
 export default function GjodselPage() {
-  const { fertilizers, addFertilizer, updateFertilizer, deleteFertilizer } = useSettingsStore();
+  const { fertilizers, addFertilizer, updateFertilizer, deleteFertilizer, settings, updateSettings } = useSettingsStore();
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingFert, setEditingFert] = useState<Fertilizer | null>(null);
@@ -160,8 +160,17 @@ export default function GjodselPage() {
   function doDelete() {
     if (deleteId) {
       deleteFertilizer(deleteId);
+      if (settings.defaultFertilizerId === deleteId) {
+        updateSettings({ defaultFertilizerId: null });
+      }
       setDeleteId(null);
     }
+  }
+
+  function toggleDefault(fertId: string) {
+    updateSettings({
+      defaultFertilizerId: settings.defaultFertilizerId === fertId ? null : fertId,
+    });
   }
 
   return (
@@ -193,6 +202,11 @@ export default function GjodselPage() {
                     Tom / inaktiv
                   </Badge>
                 )}
+                {settings.defaultFertilizerId === fert.id && (
+                  <Badge variant="secondary" className="text-[10px] bg-amber-50 text-amber-600">
+                    Standard
+                  </Badge>
+                )}
               </div>
               {fert.npkRatio && (
                 <p className="text-xs text-plant-muted mt-0.5">NPK: {fert.npkRatio}</p>
@@ -201,6 +215,17 @@ export default function GjodselPage() {
                 {ROLE_LABELS[fert.role]} · {RELEASE_LABELS[fert.releaseSpeed]}
                 {fert.quantityNote ? ` · ${fert.quantityNote}` : ''}
               </p>
+            </button>
+            <button
+              onClick={() => toggleDefault(fert.id)}
+              className="p-1.5 rounded-lg text-plant-muted hover:text-plant-primary transition-colors shrink-0"
+              aria-label={settings.defaultFertilizerId === fert.id ? 'Fjern som standard gjødsel' : 'Sett som standard gjødsel'}
+              title={settings.defaultFertilizerId === fert.id ? 'Standard gjødsel' : 'Sett som standard'}
+            >
+              <Star
+                size={18}
+                className={settings.defaultFertilizerId === fert.id ? 'fill-amber-400 text-amber-400' : ''}
+              />
             </button>
             <button
               onClick={() => updateFertilizer(fert.id, { active: !fert.active })}
