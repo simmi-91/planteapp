@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useSettingsStore } from '@/lib/store/settingsStore';
 import { Fertilizer, FertilizerType, Composition, ReleaseSpeed, Role } from '@/lib/types';
@@ -39,6 +39,8 @@ const TYPE_LABELS: Record<FertilizerType, string> = {
   flytende: 'Flytende',
   annet: 'Annet',
 };
+
+const TYPE_ORDER: FertilizerType[] = ['flytende', 'granulat', 'annet'];
 
 const ROLE_LABELS: Record<Role, string> = {
   hovednæring: 'Hovednæring',
@@ -96,6 +98,16 @@ function splitLines(s: string): string[] {
 
 export default function GjodselPage() {
   const { fertilizers, addFertilizer, updateFertilizer, deleteFertilizer, settings, updateSettings } = useSettingsStore();
+
+  const sortedFertilizers = useMemo(() => {
+    return [...fertilizers].sort((a, b) => {
+      const typeDiff = TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type);
+      if (typeDiff !== 0) return typeDiff;
+      const activeDiff = Number(b.active) - Number(a.active);
+      if (activeDiff !== 0) return activeDiff;
+      return a.name.localeCompare(b.name, 'nb');
+    });
+  }, [fertilizers]);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingFert, setEditingFert] = useState<Fertilizer | null>(null);
@@ -182,7 +194,7 @@ export default function GjodselPage() {
           <p className="text-center text-plant-muted py-8">Ingen gjødsel lagt til ennå.</p>
         )}
 
-        {fertilizers.map((fert) => (
+        {sortedFertilizers.map((fert) => (
           <div
             key={fert.id}
             className={`bg-white rounded-xl border shadow-sm px-4 py-3 flex items-center gap-3 transition-colors ${
