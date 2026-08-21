@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Leaf, BellMinus, Check, Loader2 } from 'lucide-react';
+import { Leaf, BellMinus, Check, Loader2, SoapDispenserDroplet } from 'lucide-react';
 import { CareTask, Plant, Fertilizer, TaskType } from '@/lib/types';
 import { CheckInDialog } from './CheckInDialog';
 import { SnoozeDialog } from './SnoozeDialog';
@@ -24,6 +24,8 @@ interface TaskCardProps {
   exitPhase?: ExitPhase;
   /** Hide the "Sted · Sone" line — use when a group header above already shows it. */
   hideLocation?: boolean;
+  /** Fertilizer currently declared as "in the watering can" — see WateringCanSelector. */
+  canFertilizerId?: string;
   onComplete: (taskId: string, note?: string, fertilizerUsed?: string, date?: string, alsoWater?: boolean) => Promise<void>;
   onSnooze: (taskId: string, days: number, note?: string) => void;
   onUncomplete: (taskId: string) => Promise<void>;
@@ -40,6 +42,7 @@ export function TaskCard({
   hideBadge = false,
   exitPhase,
   hideLocation = false,
+  canFertilizerId,
   onComplete,
   onSnooze,
   onUncomplete,
@@ -72,15 +75,18 @@ export function TaskCard({
     ? Math.round((new Date(todayISO).getTime() - new Date(task.dueDate).getTime()) / 86_400_000)
     : 0;
 
+  const useCan = task.type === 'gjødsling' && !!canFertilizerId;
+
   async function handleShortPress() {
     if (completing) return;
     setCompleting(true);
     try {
-      const recommendedFertId =
+      const fertilizerId =
         task.type === 'gjødsling'
-          ? findRecommendedFertilizer(fertilizers, plant.geminiPlan?.fertilizingRecommendedType)?.id
+          ? canFertilizerId ?? findRecommendedFertilizer(fertilizers, plant.geminiPlan?.fertilizingRecommendedType)?.id
           : undefined;
-      await onComplete(task.id, undefined, recommendedFertId);
+      // Fertilizing straight from the can also counts as watering that plant.
+      await onComplete(task.id, undefined, fertilizerId, undefined, useCan);
       setJustCompleted(true);
       justCompletedTimer.current = setTimeout(() => setJustCompleted(false), 1200);
     } finally {
@@ -207,9 +213,19 @@ export function TaskCard({
           ) : (
             <button
               {...checkInPress}
-              className="w-8 h-8 flex items-center justify-center rounded-full border-2 border-[#D4E0CC] hover:border-[#2D5016] hover:bg-[#F0F4EC] active:bg-[#D4E0CC] active:scale-90 transition-all select-none"
-              aria-label={`Merk ${TASK_LABELS[task.type].toLowerCase()} som fullført for ${plant.commonName ?? plant.name} (hold for notat)`}
-            />
+              className="relative w-8 h-8 flex items-center justify-center rounded-full border-2 border-[#D4E0CC] hover:border-[#2D5016] hover:bg-[#F0F4EC] active:bg-[#D4E0CC] active:scale-90 transition-all select-none"
+              aria-label={
+                useCan
+                  ? `Gjødsle og vann fra kannen for ${plant.commonName ?? plant.name} (hold for notat)`
+                  : `Merk ${TASK_LABELS[task.type].toLowerCase()} som fullført for ${plant.commonName ?? plant.name} (hold for notat)`
+              }
+            >
+              {useCan && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-500 ring-2 ring-white flex items-center justify-center">
+                  <SoapDispenserDroplet size={9} className="text-white" aria-hidden="true" />
+                </span>
+              )}
+            </button>
           )}
         </div>
       </div>

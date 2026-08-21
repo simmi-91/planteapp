@@ -18,9 +18,17 @@ function sameIds(a: Set<string>, b: Set<string>): boolean {
 /**
  * Keeps items that just disappeared from `items` rendered a bit longer so a
  * dim → squeeze-collapse exit animation can play, instead of the row vanishing
- * instantly. Exiting items are kept in their original position (not appended
- * at the end) — otherwise React re-parents the DOM node to wherever it ends
- * up in the array, which looks like the card jumping/animating somewhere else.
+ * instantly.
+ *
+ * Live items are always rendered in `items`' own (fresh, caller-sorted) order
+ * — this hook does not keep its own separate ordering for them. Only ghosts
+ * (items mid-exit) need explicit positioning: each is reinserted next to its
+ * last-known still-present neighbor, so it doesn't jump elsewhere while
+ * animating out. Earlier versions appended every id new to this hook — including
+ * ones simply revealed by a filter change, like toggling "show completed" —
+ * to the end of a persistent order array, which fragmented location groups
+ * (the same room's header would appear twice: once for its normal tasks,
+ * once more wherever the newly-revealed completed ones landed).
  *
  * Removal detection happens synchronously during render, via React's
  * "adjusting state when a prop changes" pattern (comparing against a
@@ -39,7 +47,6 @@ export function useExitingList<T extends { id: string }>(
   items: T[]
 ): (T & { _exitPhase?: ExitPhase })[] {
   const [exiting, setExiting] = useState<Map<string, { task: T; phase: ExitPhase }>>(new Map());
-  const [order, setOrder] = useState<string[]>(() => items.map((t) => t.id));
   const [prevItemsById, setPrevItemsById] = useState<Map<string, T>>(
     () => new Map(items.map((t) => [t.id, t]))
   );
@@ -61,13 +68,6 @@ export function useExitingList<T extends { id: string }>(
       for (const id of reappeared) next.delete(id);
       setExiting(next);
     }
-
-    setOrder((prevOrder) => {
-      const known = new Set(prevOrder);
-      const additions = items.map((t) => t.id).filter((id) => !known.has(id));
-      if (additions.length === 0) return prevOrder;
-      return [...prevOrder, ...additions];
-    });
 
     setPrevItemsById(new Map(items.map((t) => [t.id, t])));
   }
@@ -101,7 +101,6 @@ export function useExitingList<T extends { id: string }>(
             next.delete(id);
             return next;
           });
-          setOrder((o) => o.filter((x) => x !== id));
         }, EXIT_COLLAPSE_MS);
         timers.current.add(collapseTimer);
       }, EXIT_DIM_MS);
@@ -111,15 +110,33 @@ export function useExitingList<T extends { id: string }>(
 
   useEffect(() => () => { timers.current.forEach(clearTimeout); }, []);
 
-  const itemsMap = useMemo(() => new Map(items.map((t) => [t.id, t])), [items]);
-
   return useMemo(() => {
-    return order.flatMap((id) => {
-      const real = itemsMap.get(id);
-      if (real) return [real];
-      const ex = exiting.get(id);
-      if (ex) return [{ ...ex.task, _exitPhase: ex.phase }];
-      return [];
-    });
-  }, [order, itemsMap, exiting]);
+    const result: (T & { _exitPhase?: ExitPhase })[] = items.map((t) => ({ ...t }));
+    if (exiting.size === 0) return result;
+
+    const liveIds = new Set(items.map((t) => t.id));
+    const lastKnownOrder = [...prevItemsById.keys()];
+
+    for (const [id, ex] of exiting) {
+      const ghost = { ...ex.task, _exitPhase: ex.phase };
+      const oldIdx = lastKnownOrder.indexOf(id);
+
+      let insertAt = result.length;
+      let predecessorId: string | null = null;
+      for (let i = oldIdx - 1; i >= 0; i--) {
+        if (liveIds.has(lastKnownOrder[i])) { predecessorId = lastKnownOrder[i]; break; }
+      }
+      if (predecessorId) {
+        insertAt = result.findIndex((r) => r.id === predecessorId) + 1;
+      } else {
+        let successorId: string | null = null;
+        for (let i = oldIdx + 1; i < lastKnownOrder.length; i++) {
+          if (liveIds.has(lastKnownOrder[i])) { successorId = lastKnownOrder[i]; break; }
+        }
+        insertAt = successorId ? result.findIndex((r) => r.id === successorId) : 0;
+      }
+      result.splice(insertAt, 0, ghost);
+    }
+    return result;
+  }, [items, exiting, prevItemsById]);
 }

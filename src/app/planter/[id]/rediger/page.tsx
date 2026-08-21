@@ -181,6 +181,10 @@ export default function RedigerPlantePage({
   }
 
   async function handleSave() {
+    // Guards against a double-click/double-tap firing two overlapping saves
+    // before the disabled-button re-render lands — each would independently
+    // delete-then-regenerate this plant's tasks, leaving duplicates.
+    if (saving) return;
     const missing: string[] = [];
     if (!name.trim()) missing.push('plantenavn');
     if (!locationId) missing.push('lokasjon');

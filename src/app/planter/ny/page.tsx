@@ -213,6 +213,10 @@ export default function NyPlantePage() {
   }
 
   async function handleSave() {
+    // Guards against a double-click/double-tap firing two overlapping saves
+    // before the disabled-button re-render lands, which would each create a
+    // full duplicate set of tasks for the new plant.
+    if (saving) return;
     const missing: string[] = [];
     if (!name.trim()) missing.push('plantenavn');
     if (!locationId) missing.push('lokasjon');

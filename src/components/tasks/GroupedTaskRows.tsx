@@ -24,6 +24,8 @@ interface GroupedTaskRowsProps {
   hideBadge?: boolean;
   /** Override the default TaskCard row with a custom renderer (e.g. a lighter-weight suggestion row). */
   renderItem?: RenderTaskItem;
+  /** Fertilizer currently declared as "in the watering can" — see WateringCanSelector. */
+  canFertilizerId?: string;
   onComplete: (taskId: string, note?: string, fertilizerUsed?: string, date?: string, alsoWater?: boolean) => Promise<void>;
   onSnooze: (taskId: string, days: number, note?: string) => void;
   onUncomplete: (taskId: string) => Promise<void>;
@@ -41,6 +43,7 @@ export function GroupedTaskRows({
   snoozeDefaultDays,
   hideBadge = false,
   renderItem,
+  canFertilizerId,
   onComplete,
   onSnooze,
   onUncomplete,
@@ -82,6 +85,7 @@ export function GroupedTaskRows({
           hideBadge={hideBadge}
           hideLocation
           exitPhase={t._exitPhase}
+          canFertilizerId={canFertilizerId}
           onComplete={onComplete}
           onSnooze={onSnooze}
           onUncomplete={onUncomplete}

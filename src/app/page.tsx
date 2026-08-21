@@ -51,6 +51,7 @@ import { useExitingList } from "@/lib/hooks/useExitingList";
 import { VacationSection } from "@/components/tasks/VacationSection";
 import { PlantGroupCard } from "@/components/tasks/PlantGroupCard";
 import { DailySummaryCard, BatchAction } from "@/components/tasks/DailySummaryCard";
+import { WateringCanSelector, NO_CAN } from "@/components/tasks/WateringCanSelector";
 
 type Tab = "idag" | "kommende";
 type SortBy = "oppgave" | "plante" | "plass";
@@ -66,6 +67,8 @@ export default function HjemPage() {
     const [activeTab, setActiveTab] = useState<Tab>("idag");
     const [sortBy, setSortBy] = useState<SortBy>("oppgave");
     const [showCompleted, setShowCompleted] = useState(false);
+    const [canFertilizerId, setCanFertilizerId] = useState(NO_CAN);
+    const [prefsLoaded, setPrefsLoaded] = useState(false);
     const [filterSheetOpen, setFilterSheetOpen] = useState(false);
     const [dailySummary, setDailySummary] = useState<DailySummaryResponse | null>(null);
     const [summaryLoading, setSummaryLoading] = useState(false);
@@ -91,14 +94,29 @@ export default function HjemPage() {
         if (s) setSortBy(s);
         const c = localStorage.getItem("home-show-completed");
         if (c !== null) setShowCompleted(c === "true");
+        // Session-scoped: what's in the can only makes sense for the current
+        // watering round, not as a lasting preference across visits.
+        const can = sessionStorage.getItem("home-can-fertilizer-id");
+        if (can) setCanFertilizerId(can);
+        setPrefsLoaded(true);
     }, []);
 
+    // Gate persisting on prefsLoaded so this doesn't fire on the very first
+    // render (before the load effect above has applied) and overwrite the
+    // just-loaded value with the pre-load default — the write effect and the
+    // read effect above both run on that same initial pass.
     useEffect(() => {
+        if (!prefsLoaded) return;
         localStorage.setItem("home-sort-by", sortBy);
-    }, [sortBy]);
+    }, [sortBy, prefsLoaded]);
     useEffect(() => {
+        if (!prefsLoaded) return;
         localStorage.setItem("home-show-completed", String(showCompleted));
-    }, [showCompleted]);
+    }, [showCompleted, prefsLoaded]);
+    useEffect(() => {
+        if (!prefsLoaded) return;
+        sessionStorage.setItem("home-can-fertilizer-id", canFertilizerId);
+    }, [canFertilizerId, prefsLoaded]);
 
     useEffect(() => {
         const stale: string[] = [];
@@ -416,8 +434,18 @@ export default function HjemPage() {
         return (fa.potName ?? "").localeCompare(fb.potName ?? "", "nb");
     });
 
-    const displayedSoloFertilizing = useExitingList(soloFertilizing);
-    const displayedCompletedFertilizing = useExitingList(completedFertilizing);
+    // Open + completed solo tasks are rendered together, sorted by
+    // location/zone/pot, so a room keeps one place in the list regardless of
+    // completion state instead of splitting into two separate blocks (which
+    // repeats that room's header) when "vis fullførte oppgaver" is on.
+    const soloFertilizingAll = [...soloFertilizing, ...completedFertilizing].sort((a, b) => {
+        const loc = a.locationName.localeCompare(b.locationName, "nb");
+        if (loc !== 0) return loc;
+        const zone = a.zoneName.localeCompare(b.zoneName, "nb");
+        if (zone !== 0) return zone;
+        return (a.potName ?? "").localeCompare(b.potName ?? "", "nb");
+    });
+    const displayedSoloFertilizing = useExitingList(soloFertilizingAll);
 
     async function handleComplete(
         taskId: string,
@@ -725,6 +753,11 @@ export default function HjemPage() {
                                             <div
                                                 id="fert-section"
                                                 className="flex flex-col gap-2 p-2 bg-white">
+                                                <WateringCanSelector
+                                                    fertilizers={fertilizers}
+                                                    value={canFertilizerId}
+                                                    onChange={setCanFertilizerId}
+                                                />
                                                 {sortedPotGroups.map(([potId, groupTasks]) => (
                                                     <PotFertilizingGroup
                                                         key={potId}
@@ -742,15 +775,7 @@ export default function HjemPage() {
                                                     fertilizers={fertilizers}
                                                     snoozeDefaultDays={settings.snoozeDefaultDays}
                                                     hideBadge
-                                                    onComplete={handleComplete}
-                                                    onSnooze={handleSnooze}
-                                                    onUncomplete={handleUncomplete}
-                                                />
-                                                <GroupedTaskRows
-                                                    tasks={displayedCompletedFertilizing}
-                                                    fertilizers={fertilizers}
-                                                    snoozeDefaultDays={settings.snoozeDefaultDays}
-                                                    hideBadge
+                                                    canFertilizerId={canFertilizerId === NO_CAN ? undefined : canFertilizerId}
                                                     onComplete={handleComplete}
                                                     onSnooze={handleSnooze}
                                                     onUncomplete={handleUncomplete}

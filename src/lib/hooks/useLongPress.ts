@@ -14,6 +14,18 @@ export function useLongPress({ onShortPress, onLongPress, delay = 500 }: LongPre
     triggered.current = false;
     timerRef.current = setTimeout(() => {
       triggered.current = true;
+      // The mouse button is still physically down at this point (mouseup
+      // hasn't fired yet — that's what would normally cancel the timer).
+      // onLongPress() typically opens a dialog right under the pointer's
+      // original position; the trailing mouseup for THIS SAME press then
+      // lands outside the newly-opened dialog and gets misread by its
+      // dismissable-layer as an outside click, closing it instantly unless
+      // the mouse is dragged onto the dialog first. Swallow that one
+      // trailing event before any dialog gets a chance to see it.
+      const swallow = (e: Event) => e.stopImmediatePropagation();
+      document.addEventListener('mouseup', swallow, { capture: true, once: true });
+      document.addEventListener('pointerup', swallow, { capture: true, once: true });
+      document.addEventListener('click', swallow, { capture: true, once: true });
       onLongPress();
     }, delay);
   }, [onLongPress, delay]);

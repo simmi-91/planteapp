@@ -14,11 +14,13 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { TaskType, Fertilizer, Role } from '@/lib/types';
+import { TaskType, Fertilizer, FertilizerType, Role } from '@/lib/types';
 import { toISODate } from '@/lib/utils/dates';
 import { findRecommendedFertilizer } from '@/lib/utils/fertilizer';
 import { useSettingsStore } from '@/lib/store/settingsStore';
@@ -39,6 +41,14 @@ const ROLE_LABELS: Record<Role, string> = {
   supplement: 'Supplement',
   kalsiumkilde: 'Kalsiumkilde',
 };
+
+const TYPE_LABELS: Record<FertilizerType, string> = {
+  granulat: 'Granulat',
+  flytende: 'Flytende',
+  annet: 'Annet',
+};
+
+const TYPE_ORDER: FertilizerType[] = ['flytende', 'granulat', 'annet'];
 
 interface CheckInDialogProps {
   open: boolean;
@@ -77,11 +87,18 @@ export function CheckInDialog({
 
   const sortedFertilizers = fertilizers
     ? [...fertilizers].sort((a, b) => {
-        if (a.id === recommendedFert?.id) return -1;
-        if (b.id === recommendedFert?.id) return 1;
-        return 0;
+        const typeDiff = TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type);
+        if (typeDiff !== 0) return typeDiff;
+        return a.name.localeCompare(b.name, 'nb');
       })
     : undefined;
+
+  const fertilizerGroups = sortedFertilizers
+    ? TYPE_ORDER.map((type) => ({
+        type,
+        items: sortedFertilizers.filter((f) => f.type === type),
+      })).filter((g) => g.items.length > 0)
+    : [];
 
   function handleConfirm() {
     const todayISO = toISODate(new Date());
@@ -145,11 +162,16 @@ export function CheckInDialog({
                   <SelectValue placeholder="Velg gjødsel…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {sortedFertilizers.map((f) => (
-                    <SelectItem key={f.id} value={f.id}>
-                      {f.name}
-                      {f.id === recommendedFert?.id ? ' · Anbefalt' : ` · ${ROLE_LABELS[f.role]}`}
-                    </SelectItem>
+                  {fertilizerGroups.map((group) => (
+                    <SelectGroup key={group.type}>
+                      <SelectLabel>{TYPE_LABELS[group.type]}</SelectLabel>
+                      {group.items.map((f) => (
+                        <SelectItem key={f.id} value={f.id}>
+                          {f.name}
+                          {f.id === recommendedFert?.id ? ' · Anbefalt' : ` · ${ROLE_LABELS[f.role]}`}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   ))}
                 </SelectContent>
               </Select>
