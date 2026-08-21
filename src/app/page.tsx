@@ -773,6 +773,7 @@ export default function HjemPage() {
                                             plant={t.plant}
                                             potName={t.potName}
                                             exitPhase={t._exitPhase}
+                                            fertilizers={fertilizers}
                                             onComplete={handleComplete}
                                             onUncomplete={handleUncomplete}
                                         />

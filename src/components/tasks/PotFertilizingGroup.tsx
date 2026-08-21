@@ -272,6 +272,7 @@ export function PotFertilizingGroup({
         onClose={() => setCheckInOpen(false)}
         taskType="gjødsling"
         fertilizers={fertilizers}
+        recommendedFertilizerType={aiResult?.fertilizerToUse ?? firstTask.plant.geminiPlan?.fertilizingRecommendedType}
         onConfirm={(note, fertilizerUsed, date, alsoWater) => completeAll(note, fertilizerUsed, date, alsoWater)}
       />
 

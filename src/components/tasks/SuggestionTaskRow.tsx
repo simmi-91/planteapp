@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Leaf, Loader2, Check } from 'lucide-react';
-import { CareTask, Plant, TaskType } from '@/lib/types';
+import { CareTask, Plant, TaskType, Fertilizer } from '@/lib/types';
 import { ExitPhase } from '@/lib/hooks/useExitingList';
+import { findRecommendedFertilizer } from '@/lib/utils/fertilizer';
 
 const SUGGESTION_TEXT: Record<TaskType, string> = {
   vanning: 'Kan trenge vanning',
@@ -20,7 +21,8 @@ interface SuggestionTaskRowProps {
   plant: Plant;
   potName?: string;
   exitPhase?: ExitPhase;
-  onComplete: (taskId: string) => Promise<void>;
+  fertilizers?: Fertilizer[];
+  onComplete: (taskId: string, note?: string, fertilizerUsed?: string) => Promise<void>;
   onUncomplete: (taskId: string) => Promise<void>;
 }
 
@@ -34,6 +36,7 @@ export function SuggestionTaskRow({
   plant,
   potName,
   exitPhase,
+  fertilizers,
   onComplete,
   onUncomplete,
 }: SuggestionTaskRowProps) {
@@ -106,7 +109,11 @@ export function SuggestionTaskRow({
               onClick={async () => {
                 setCompleting(true);
                 try {
-                  await onComplete(task.id);
+                  const recommendedFertId =
+                    task.type === 'gjødsling'
+                      ? findRecommendedFertilizer(fertilizers, plant.geminiPlan?.fertilizingRecommendedType)?.id
+                      : undefined;
+                  await onComplete(task.id, undefined, recommendedFertId);
                   setJustCompleted(true);
                   justCompletedTimer.current = setTimeout(() => setJustCompleted(false), 1200);
                 } finally { setCompleting(false); }

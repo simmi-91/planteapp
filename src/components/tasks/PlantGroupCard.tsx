@@ -8,6 +8,7 @@ import { CheckInDialog } from './CheckInDialog';
 import { SnoozeDialog } from './SnoozeDialog';
 import { useLongPress } from '@/lib/hooks/useLongPress';
 import { TASK_BADGE_STYLES, TASK_TYPE_LABELS as TASK_LABELS } from '@/lib/constants/taskStyles';
+import { findRecommendedFertilizer } from '@/lib/utils/fertilizer';
 import { useTasksStore } from '@/lib/store/tasksStore';
 import { ExitPhase, useExitingList } from '@/lib/hooks/useExitingList';
 
@@ -72,7 +73,11 @@ function TaskRow({
       if (completing) return;
       setCompleting(true);
       try {
-        await onComplete(task.id);
+        const recommendedFertId =
+          task.type === 'gjødsling'
+            ? findRecommendedFertilizer(fertilizers, task.plant.geminiPlan?.fertilizingRecommendedType)?.id
+            : undefined;
+        await onComplete(task.id, undefined, recommendedFertId);
         setJustCompleted(true);
         justCompletedTimer.current = setTimeout(() => setJustCompleted(false), 1200);
       } finally { setCompleting(false); }
@@ -146,6 +151,7 @@ function TaskRow({
         onClose={() => setCheckInOpen(false)}
         taskType={task.type}
         fertilizers={task.type === 'gjødsling' ? fertilizers : undefined}
+        recommendedFertilizerType={task.type === 'gjødsling' ? task.plant.geminiPlan?.fertilizingRecommendedType : undefined}
         onConfirm={(note, fertilizerUsed, date, alsoWater) =>
           onComplete(task.id, note, fertilizerUsed, date, alsoWater)
         }

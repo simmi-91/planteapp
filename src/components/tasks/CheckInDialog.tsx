@@ -18,8 +18,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { TaskType, Fertilizer } from '@/lib/types';
+import { TaskType, Fertilizer, Role } from '@/lib/types';
 import { toISODate } from '@/lib/utils/dates';
+import { findRecommendedFertilizer } from '@/lib/utils/fertilizer';
 import { useSettingsStore } from '@/lib/store/settingsStore';
 
 const TASK_LABELS: Record<TaskType, string> = {
@@ -31,11 +32,21 @@ const TASK_LABELS: Record<TaskType, string> = {
   beskjæring: 'beskjæring',
 };
 
+const ROLE_LABELS: Record<Role, string> = {
+  hovednæring: 'Hovednæring',
+  biostimulant: 'Biostimulant',
+  jordforbedrer: 'Jordforbedrer',
+  supplement: 'Supplement',
+  kalsiumkilde: 'Kalsiumkilde',
+};
+
 interface CheckInDialogProps {
   open: boolean;
   onClose: () => void;
   taskType: TaskType;
   fertilizers?: Fertilizer[];
+  /** The plant's recommended fertilizer (geminiPlan.fertilizingRecommendedType), matched to a Fertilizer by name. */
+  recommendedFertilizerType?: string;
   onConfirm: (note?: string, fertilizerUsed?: string, date?: string, alsoWater?: boolean) => void;
 }
 
@@ -44,14 +55,33 @@ export function CheckInDialog({
   onClose,
   taskType,
   fertilizers,
+  recommendedFertilizerType,
   onConfirm,
 }: CheckInDialogProps) {
   const defaultFertilizerId = useSettingsStore((s) => s.settings.defaultFertilizerId);
 
+  const recommendedFert = findRecommendedFertilizer(fertilizers, recommendedFertilizerType);
+  const initialFertilizerId = recommendedFert?.id ?? defaultFertilizerId ?? '';
+
   const [note, setNote] = useState('');
-  const [fertilizerUsed, setFertilizerUsed] = useState(defaultFertilizerId ?? '');
+  const [fertilizerUsed, setFertilizerUsed] = useState(initialFertilizerId);
   const [date, setDate] = useState(() => toISODate(new Date()));
   const [alsoWater, setAlsoWater] = useState(true);
+
+  const selectedFert = fertilizers?.find((f) => f.id === fertilizerUsed);
+  const showRoleMismatch =
+    !!recommendedFert &&
+    !!selectedFert &&
+    selectedFert.id !== recommendedFert.id &&
+    selectedFert.role !== recommendedFert.role;
+
+  const sortedFertilizers = fertilizers
+    ? [...fertilizers].sort((a, b) => {
+        if (a.id === recommendedFert?.id) return -1;
+        if (b.id === recommendedFert?.id) return 1;
+        return 0;
+      })
+    : undefined;
 
   function handleConfirm() {
     const todayISO = toISODate(new Date());
@@ -62,7 +92,7 @@ export function CheckInDialog({
       taskType === 'gjødsling' ? alsoWater : undefined,
     );
     setNote('');
-    setFertilizerUsed(defaultFertilizerId ?? '');
+    setFertilizerUsed(initialFertilizerId);
     setDate(toISODate(new Date()));
     setAlsoWater(true);
     onClose();
@@ -70,7 +100,7 @@ export function CheckInDialog({
 
   function handleClose() {
     setNote('');
-    setFertilizerUsed(defaultFertilizerId ?? '');
+    setFertilizerUsed(initialFertilizerId);
     setDate(toISODate(new Date()));
     setAlsoWater(true);
     onClose();
@@ -103,21 +133,33 @@ export function CheckInDialog({
             className="min-h-20 resize-none"
           />
 
-          {taskType === 'gjødsling' && fertilizers && fertilizers.length > 0 && (
+          {taskType === 'gjødsling' && sortedFertilizers && sortedFertilizers.length > 0 && (
             <div className="flex flex-col gap-1.5">
               <label className="text-sm text-[#2D5016] font-medium">Gjødsel brukt</label>
-              <Select value={fertilizerUsed} onValueChange={(v) => setFertilizerUsed(v ?? '')}>
+              <Select
+                value={fertilizerUsed}
+                onValueChange={(v) => setFertilizerUsed(v ?? '')}
+                items={Object.fromEntries(sortedFertilizers.map((f) => [f.id, f.name]))}
+              >
                 <SelectTrigger className="w-full h-9">
                   <SelectValue placeholder="Velg gjødsel…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {fertilizers.map((f) => (
+                  {sortedFertilizers.map((f) => (
                     <SelectItem key={f.id} value={f.id}>
                       {f.name}
+                      {f.id === recommendedFert?.id ? ' · Anbefalt' : ` · ${ROLE_LABELS[f.role]}`}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {showRoleMismatch && selectedFert && recommendedFert && (
+                <p className="text-xs text-amber-600">
+                  {selectedFert.name} er {ROLE_LABELS[selectedFert.role].toLowerCase()}, ikke{' '}
+                  {ROLE_LABELS[recommendedFert.role].toLowerCase()} — dekker ikke nødvendigvis
+                  samme behov som {recommendedFert.name}.
+                </p>
+              )}
             </div>
           )}
           {taskType === 'gjødsling' && (
