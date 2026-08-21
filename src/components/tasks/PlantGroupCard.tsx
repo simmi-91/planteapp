@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Leaf, BellMinus, Check, Loader2 } from 'lucide-react';
 import { CareTask, Plant, Fertilizer } from '@/lib/types';
@@ -48,8 +48,18 @@ function TaskRow({
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [uncompleting, setUncompleting] = useState(false);
+  // Kept true for a moment after completion so the checkmark renders at
+  // least once, even if the task leaves this list (and becomes an
+  // exit-animation ghost carrying a pre-completion snapshot) in the same
+  // update — otherwise the ring briefly looks unchecked, like it failed.
+  const [justCompleted, setJustCompleted] = useState(false);
+  const justCompletedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (justCompletedTimer.current) clearTimeout(justCompletedTimer.current);
+  }, []);
   const deleteTask = useTasksStore((s) => s.deleteTask);
   const completed = !!task.completedAt;
+  const showCompleted = completed || justCompleted;
 
   const todayISO = new Date().toISOString().slice(0, 10);
   const daysOverdue =
@@ -61,7 +71,11 @@ function TaskRow({
     onShortPress: async () => {
       if (completing) return;
       setCompleting(true);
-      try { await onComplete(task.id); } finally { setCompleting(false); }
+      try {
+        await onComplete(task.id);
+        setJustCompleted(true);
+        justCompletedTimer.current = setTimeout(() => setJustCompleted(false), 1200);
+      } finally { setCompleting(false); }
     },
     onLongPress: () => setCheckInOpen(true),
   });
@@ -75,7 +89,7 @@ function TaskRow({
         style={{ gridTemplateRows: collapsing ? '0fr' : '1fr', opacity: collapsing ? 0 : 1 }}
       >
         <div className={`overflow-hidden min-h-0 ${exitPhase ? 'pointer-events-none' : ''}`}>
-      <div className={`flex items-center gap-2 px-3 py-2.5 border-t border-[#E8F0E0] ${completed ? 'opacity-50' : ''}`}>
+      <div className={`flex items-center gap-2 px-3 py-2.5 border-t border-[#E8F0E0] ${showCompleted ? 'opacity-50' : ''}`}>
         <div className="flex-1 min-w-0">
           <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-medium ${TASK_BADGE_STYLES[task.type]}`}>
             {TASK_LABELS[task.type]}
@@ -85,7 +99,7 @@ function TaskRow({
           )}
         </div>
 
-        {!completed && (
+        {!showCompleted && (
           <button
             onClick={() => setSnoozeOpen(true)}
             className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-[#F0F4EC] transition-colors shrink-0"
@@ -95,7 +109,7 @@ function TaskRow({
           </button>
         )}
 
-        {completed ? (
+        {showCompleted ? (
           uncompleting ? (
             <div className="w-7 h-7 flex items-center justify-center">
               <Loader2 size={15} className="text-[#7BAE4F] animate-spin" />

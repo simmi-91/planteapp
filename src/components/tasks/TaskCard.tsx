@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Leaf, BellMinus, Check, Loader2 } from 'lucide-react';
 import { CareTask, Plant, Fertilizer, TaskType } from '@/lib/types';
@@ -51,6 +51,16 @@ export function TaskCard({
   const [expanded, setExpanded] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [uncompleting, setUncompleting] = useState(false);
+  // Kept true for a moment after completion so the checkmark renders at
+  // least once, even though the task may vanish from its list (and become
+  // an exit-animation ghost carrying a pre-completion snapshot) in the very
+  // same update — otherwise the ring briefly looks unchecked, like it failed.
+  const [justCompleted, setJustCompleted] = useState(false);
+  const justCompletedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (justCompletedTimer.current) clearTimeout(justCompletedTimer.current);
+  }, []);
+  const showCompleted = completed || justCompleted;
 
   const hasFertInfo = task.type === 'gjødsling' && !!plant.geminiPlan?.fertilizingRecommendedType;
   const hasWaterInfo = task.type === 'vanning' && !!plant.geminiPlan?.wateringNotes;
@@ -66,6 +76,8 @@ export function TaskCard({
     setCompleting(true);
     try {
       await onComplete(task.id);
+      setJustCompleted(true);
+      justCompletedTimer.current = setTimeout(() => setJustCompleted(false), 1200);
     } finally {
       setCompleting(false);
     }
@@ -85,11 +97,11 @@ export function TaskCard({
         style={{ gridTemplateRows: collapsing ? '0fr' : '1fr', opacity: collapsing ? 0 : 1 }}
       >
         <div className={`overflow-hidden min-h-0 ${exitPhase ? 'pointer-events-none' : ''}`}>
-      <div className={`flex items-center gap-3 bg-white rounded-xl border px-3 shadow-sm transition-opacity ${completed ? 'py-1.5 opacity-50' : 'py-3'} border-[#D4E0CC]`}>
+      <div className={`flex items-center gap-3 bg-white rounded-xl border px-3 shadow-sm transition-opacity ${showCompleted ? 'py-1.5 opacity-50' : 'py-3'} border-[#D4E0CC]`}>
         {/* Plant photo — click to navigate to plant page */}
         <button
           onClick={() => router.push(`/planter/${plant.id}`)}
-          className={`relative flex-shrink-0 cursor-pointer hover:opacity-70 transition-all ${completed ? 'w-7 h-7' : 'w-12 h-12'}`}
+          className={`relative flex-shrink-0 cursor-pointer hover:opacity-70 transition-all ${showCompleted ? 'w-7 h-7' : 'w-12 h-12'}`}
           aria-label={`Gå til ${plant.commonName ?? plant.name}`}
           title={`Gå til ${plant.commonName ?? plant.name}`}
         >
@@ -120,10 +132,10 @@ export function TaskCard({
           aria-expanded={hasExpandableInfo ? expanded : undefined}
           onKeyDown={hasExpandableInfo ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded((v) => !v); } } : undefined}
         >
-          <p className={`font-semibold text-sm truncate ${completed ? 'line-through text-[#8FA882]' : 'text-[#2D5016]'}`}>
+          <p className={`font-semibold text-sm truncate ${showCompleted ? 'line-through text-[#8FA882]' : 'text-[#2D5016]'}`}>
             {plant.commonName ?? plant.name}
           </p>
-          {!completed && (
+          {!showCompleted && (
             <>
               {hideLocation ? (
                 potName && <p className="text-xs text-[#8FA882] truncate">{potName}</p>
@@ -156,7 +168,7 @@ export function TaskCard({
 
         {/* Right section: snooze + checkbox */}
         <div className="flex items-center gap-2 flex-shrink-0">
-          {!completed && (
+          {!showCompleted && (
             <button
               onClick={() => setSnoozeOpen(true)}
               className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#F0F4EC] transition-colors"
@@ -166,7 +178,7 @@ export function TaskCard({
             </button>
           )}
 
-          {completed ? (
+          {showCompleted ? (
             uncompleting ? (
               <div className="w-8 h-8 flex items-center justify-center">
                 <Loader2 size={18} className="text-[#7BAE4F] animate-spin" />

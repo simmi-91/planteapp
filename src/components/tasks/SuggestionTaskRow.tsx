@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Leaf, Loader2, Check } from 'lucide-react';
 import { CareTask, Plant, TaskType } from '@/lib/types';
@@ -40,6 +40,16 @@ export function SuggestionTaskRow({
   const completed = !!task.completedAt;
   const [completing, setCompleting] = useState(false);
   const [uncompleting, setUncompleting] = useState(false);
+  // Kept true for a moment after completion so the checkmark renders at
+  // least once, even if the task leaves this list (and becomes an
+  // exit-animation ghost carrying a pre-completion snapshot) in the same
+  // update — otherwise the ring briefly looks unchecked, like it failed.
+  const [justCompleted, setJustCompleted] = useState(false);
+  const justCompletedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (justCompletedTimer.current) clearTimeout(justCompletedTimer.current);
+  }, []);
+  const showCompleted = completed || justCompleted;
   const collapsing = exitPhase === 'collapsing';
 
   return (
@@ -51,7 +61,7 @@ export function SuggestionTaskRow({
         <div className="flex items-center gap-2.5 py-1.5">
           <Link
             href={`/planter/${plant.id}`}
-            className={`flex items-center gap-2.5 flex-1 min-w-0 ${completed ? 'opacity-50' : 'hover:opacity-80'} transition-opacity`}
+            className={`flex items-center gap-2.5 flex-1 min-w-0 ${showCompleted ? 'opacity-50' : 'hover:opacity-80'} transition-opacity`}
           >
             <div className="flex-shrink-0 w-8 h-8 rounded-full overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
               {plant.photo ? (
@@ -61,7 +71,7 @@ export function SuggestionTaskRow({
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <p className={`text-sm truncate ${completed ? 'line-through text-[#8FA882]' : 'font-medium text-[#2D5016]'}`}>
+              <p className={`text-sm truncate ${showCompleted ? 'line-through text-[#8FA882]' : 'font-medium text-[#2D5016]'}`}>
                 {plant.commonName ?? plant.name}
               </p>
               <p className="text-xs text-[#8FA882] truncate">
@@ -70,7 +80,7 @@ export function SuggestionTaskRow({
             </div>
           </Link>
 
-          {completed ? (
+          {showCompleted ? (
             uncompleting ? (
               <div className="w-7 h-7 flex items-center justify-center shrink-0">
                 <Loader2 size={14} className="text-[#7BAE4F] animate-spin" />
@@ -95,7 +105,11 @@ export function SuggestionTaskRow({
             <button
               onClick={async () => {
                 setCompleting(true);
-                try { await onComplete(task.id); } finally { setCompleting(false); }
+                try {
+                  await onComplete(task.id);
+                  setJustCompleted(true);
+                  justCompletedTimer.current = setTimeout(() => setJustCompleted(false), 1200);
+                } finally { setCompleting(false); }
               }}
               className="w-7 h-7 flex items-center justify-center rounded-full border-2 border-[#D4E0CC] hover:border-[#2D5016] hover:bg-[#F0F4EC] active:scale-90 transition-all shrink-0"
               aria-label={`Merk ${SUGGESTION_TEXT[task.type].toLowerCase()} som gjort for ${plant.commonName ?? plant.name}`}
