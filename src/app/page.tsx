@@ -672,6 +672,18 @@ export default function HjemPage() {
                             </div>
                         ) : sortBy === "oppgave" ? (
                             <>
+                                <TaskSection
+                                    title="Vanning"
+                                    icon={Droplets}
+                                    color="blue"
+                                    tasks={wateringTasks}
+                                    fertilizers={fertilizers}
+                                    snoozeDefaultDays={settings.snoozeDefaultDays}
+                                    hideBadge
+                                    onComplete={handleComplete}
+                                    onSnooze={handleSnooze}
+                                    onUncomplete={handleUncomplete}
+                                />
                                 {(sortedPotGroups.length > 0 ||
                                     soloFertilizing.length > 0 ||
                                     completedFertilizing.length > 0) && (
@@ -747,18 +759,6 @@ export default function HjemPage() {
                                         )}
                                     </div>
                                 )}
-                                <TaskSection
-                                    title="Vanning"
-                                    icon={Droplets}
-                                    color="blue"
-                                    tasks={wateringTasks}
-                                    fertilizers={fertilizers}
-                                    snoozeDefaultDays={settings.snoozeDefaultDays}
-                                    hideBadge
-                                    onComplete={handleComplete}
-                                    onSnooze={handleSnooze}
-                                    onUncomplete={handleUncomplete}
-                                />
                                 <TaskSection
                                     title="Annet"
                                     icon={Layers}

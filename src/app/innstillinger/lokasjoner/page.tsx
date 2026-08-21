@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useSettingsStore } from '@/lib/store/settingsStore';
@@ -168,6 +168,38 @@ export default function LokasjonsPage() {
 
   const [addLocationDialogOpen, setAddLocationDialogOpen] = useState(false);
   const [addLocationForm, setAddLocationForm] = useState<LocationFormData>(emptyLocationForm());
+
+  const [justCreatedFromPlantForm, setJustCreatedFromPlantForm] = useState(false);
+
+  // Landed here from the ny/rediger plant-form after creating a new
+  // location/zone inline — jump straight into editing it and explain why.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const newId = params.get('ny');
+    const type = params.get('type');
+    if (!newId || !type) return;
+
+    if (type === 'location') {
+      const loc = useSettingsStore.getState().locations.find((l) => l.id === newId);
+      if (loc) {
+        setExpanded((prev) => ({ ...prev, [loc.id]: true }));
+        openEditLocation(loc);
+        setJustCreatedFromPlantForm(true);
+      }
+    } else if (type === 'zone') {
+      const parentId = params.get('loc');
+      const parent = useSettingsStore.getState().locations.find((l) => l.id === parentId);
+      const zone = parent?.zones.find((z) => z.id === newId);
+      if (parent && zone) {
+        setExpanded((prev) => ({ ...prev, [parent.id]: true }));
+        openEditZone(parent.id, zone);
+        setJustCreatedFromPlantForm(true);
+      }
+    }
+
+    window.history.replaceState(null, '', window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function toggleExpanded(id: string) {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -520,11 +552,22 @@ export default function LokasjonsPage() {
         </DialogContent>
       </Dialog>
 
-      <Sheet open={locationSheetOpen} onOpenChange={setLocationSheetOpen}>
+      <Sheet
+        open={locationSheetOpen}
+        onOpenChange={(o) => {
+          setLocationSheetOpen(o);
+          if (!o) setJustCreatedFromPlantForm(false);
+        }}
+      >
         <SheetContent side="right">
           <SheetHeader>
             <SheetTitle>Rediger lokasjon</SheetTitle>
           </SheetHeader>
+          {justCreatedFromPlantForm && (
+            <p className="mx-4 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-700">
+              Lagt til fra planteskjemaet — fyll gjerne inn flere detaljer her.
+            </p>
+          )}
           <div className="flex-1 overflow-y-auto px-4 space-y-4 py-4">
             <div className="space-y-1.5">
               <Label htmlFor="edit-loc-name">Navn *</Label>
@@ -593,11 +636,22 @@ export default function LokasjonsPage() {
         </SheetContent>
       </Sheet>
 
-      <Sheet open={zoneSheetOpen} onOpenChange={setZoneSheetOpen}>
+      <Sheet
+        open={zoneSheetOpen}
+        onOpenChange={(o) => {
+          setZoneSheetOpen(o);
+          if (!o) setJustCreatedFromPlantForm(false);
+        }}
+      >
         <SheetContent side="right">
           <SheetHeader>
             <SheetTitle>{editingZone ? 'Rediger sone' : 'Legg til sone'}</SheetTitle>
           </SheetHeader>
+          {justCreatedFromPlantForm && (
+            <p className="mx-4 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-700">
+              Lagt til fra planteskjemaet — fyll gjerne inn flere detaljer her.
+            </p>
+          )}
           <div className="flex-1 overflow-y-auto px-4 space-y-4 py-4">
             <div className="space-y-1.5">
               <Label htmlFor="zone-name">Navn *</Label>

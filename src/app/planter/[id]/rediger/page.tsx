@@ -7,17 +7,12 @@ import { useToast } from '@/lib/hooks/useToast';
 import { Toast } from '@/components/ui/toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PotSelector } from '@/components/plants/PotSelector';
+import { LocationCombobox } from '@/components/plants/LocationCombobox';
+import { ZoneCombobox } from '@/components/plants/ZoneCombobox';
 import { GeminiPlanDisplay } from '@/components/plants/GeminiPlanDisplay';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { usePlantsStore } from '@/lib/store/plantsStore';
 import { useTasksStore } from '@/lib/store/tasksStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
@@ -62,6 +57,9 @@ export default function RedigerPlantePage({
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const { toast, showToast, dismissToast } = useToast();
+  const [createdLocOrZone, setCreatedLocOrZone] = useState<
+    { type: 'location'; id: string } | { type: 'zone'; locationId: string; id: string } | null
+  >(null);
 
   const isDirty =
     name.trim() !== (plant?.name ?? '') ||
@@ -236,7 +234,15 @@ export default function RedigerPlantePage({
         await generateTasksForPlant({ ...p, geminiPlan, status, locationId, zoneId });
       }
 
-      router.replace(`/planter/${id}`);
+      if (createdLocOrZone?.type === 'location') {
+        router.replace(`/innstillinger/lokasjoner?ny=${createdLocOrZone.id}&type=location`);
+      } else if (createdLocOrZone?.type === 'zone') {
+        router.replace(
+          `/innstillinger/lokasjoner?ny=${createdLocOrZone.id}&type=zone&loc=${createdLocOrZone.locationId}`
+        );
+      } else {
+        router.replace(`/planter/${id}`);
+      }
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Kunne ikke lagre endringer.');
       setSaving(false);
@@ -247,7 +253,7 @@ export default function RedigerPlantePage({
     <>
       <PageHeader title="Rediger plante" backHref={`/planter/${id}`} />
 
-      <div className="px-4 py-4 pb-24 flex flex-col gap-4 max-w-lg mx-auto">
+      <div className="px-4 py-4 pb-24 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4 max-w-lg mx-auto">
         {/* Plant name */}
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-medium text-[#2D5016]">Plantenavn *</label>
@@ -281,52 +287,53 @@ export default function RedigerPlantePage({
           />
         </div>
 
-        {/* Plant type */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-[#2D5016]">Plantetype</label>
-          <div className="flex gap-2">
-            {(['ettårig', 'staude'] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setPlantType(t)}
-                className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                  plantType === t
-                    ? 'bg-[#2D5016] text-white border-[#2D5016]'
-                    : 'bg-white text-[#2D5016] border-[#D4E0CC] hover:bg-[#F0F4EC]'
-                }`}
-              >
-                {t.charAt(0).toUpperCase() + t.slice(1)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Status toggle for stauder */}
-        {plantType === 'staude' && (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-[#2D5016]">Status</label>
+        {/* Plant type + Status */}
+        <div className="flex flex-wrap gap-3">
+          <div className="flex flex-col gap-1.5 flex-1 min-w-32">
+            <label className="text-sm font-medium text-[#2D5016]">Plantetype</label>
             <div className="flex gap-2">
-              {(['aktiv', 'dvale'] as const).map((s) => (
+              {(['ettårig', 'staude'] as const).map((t) => (
                 <button
-                  key={s}
+                  key={t}
                   type="button"
-                  onClick={() => setStatus(s)}
+                  onClick={() => setPlantType(t)}
                   className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                    status === s
+                    plantType === t
                       ? 'bg-[#2D5016] text-white border-[#2D5016]'
                       : 'bg-white text-[#2D5016] border-[#D4E0CC] hover:bg-[#F0F4EC]'
                   }`}
                 >
-                  {s === 'aktiv' ? 'Aktiv' : 'I dvale'}
+                  {t.charAt(0).toUpperCase() + t.slice(1)}
                 </button>
               ))}
             </div>
           </div>
-        )}
+
+          {plantType === 'staude' && (
+            <div className="flex flex-col gap-1.5 flex-1 min-w-32">
+              <label className="text-sm font-medium text-[#2D5016]">Status</label>
+              <div className="flex gap-2">
+                {(['aktiv', 'dvale'] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setStatus(s)}
+                    className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                      status === s
+                        ? 'bg-[#2D5016] text-white border-[#2D5016]'
+                        : 'bg-white text-[#2D5016] border-[#D4E0CC] hover:bg-[#F0F4EC]'
+                    }`}
+                  >
+                    {s === 'aktiv' ? 'Aktiv' : 'I dvale'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Notes */}
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 md:col-span-2">
           <label className="text-sm font-medium text-[#2D5016]">Notater</label>
           <Textarea
             placeholder="Egne merknader om planten…"
@@ -337,57 +344,42 @@ export default function RedigerPlantePage({
         </div>
 
         {/* Location + Zone */}
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 md:col-span-2">
           <div className="flex flex-col gap-1.5 flex-1 min-w-40">
-          <label className="text-sm font-medium text-[#2D5016]">Lokasjon *</label>
-          <Select
-            value={locationId}
-            onValueChange={(v) => {
-              setLocationId(v ?? '');
-              setZoneId('');
-              setPotId(undefined);
-            }}
-            items={Object.fromEntries(locations.map((l) => [l.id, l.name]))}
-          >
-            <SelectTrigger className="w-full h-10">
-              <SelectValue placeholder="Velg lokasjon…" />
-            </SelectTrigger>
-            <SelectContent>
-              {locations.map((l) => (
-                <SelectItem key={l.id} value={l.id}>
-                  {l.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <label className="text-sm font-medium text-[#2D5016]">Lokasjon *</label>
+            <LocationCombobox
+              value={locationId}
+              onChange={(v) => {
+                setLocationId(v);
+                setZoneId('');
+                setPotId(undefined);
+              }}
+              onCreated={(loc) => setCreatedLocOrZone({ type: 'location', id: loc.id })}
+            />
           </div>
 
           {locationId && !potId && (
             <div className="flex flex-col gap-1.5 flex-1 min-w-40">
               <label className="text-sm font-medium text-[#2D5016]">Sone *</label>
-              <Select
+              <ZoneCombobox
+                locationId={locationId}
                 value={zoneId}
-                onValueChange={(v) => setZoneId(v ?? '')}
-                items={Object.fromEntries(availableZones.map((z) => [z.id, z.name]))}
-              >
-                <SelectTrigger className="w-full h-10">
-                  <SelectValue placeholder="Velg sone…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableZones.map((z) => (
-                    <SelectItem key={z.id} value={z.id}>
-                      {z.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onChange={setZoneId}
+                onCreated={(zone) => setCreatedLocOrZone({ type: 'zone', locationId, id: zone.id })}
+              />
             </div>
           )}
         </div>
+        {createdLocOrZone && (
+          <p className="text-xs text-[#8FA882] -mt-2 md:col-span-2">
+            {createdLocOrZone.type === 'location' ? 'Ny lokasjon' : 'Ny sone'} opprettes med
+            standardverdier. Du sendes til innstillinger for å fylle inn flere detaljer etter lagring.
+          </p>
+        )}
 
         {/* Pot selector (outdoor only) — comes before zone, auto-fills zone */}
         {locationId && (
-          <>
+          <div className="flex flex-col gap-4 md:col-span-2">
             <PotSelector
               locationId={locationId}
               zones={availableZones}
@@ -427,11 +419,11 @@ export default function RedigerPlantePage({
                 </div>
               </div>
             )}
-          </>
+          </div>
         )}
 
         {/* Photo */}
-        <div className="flex gap-3 items-start">
+        <div className="flex gap-3 items-start md:col-span-2">
           <div className="w-24 h-24 rounded-xl overflow-hidden border border-[#D4E0CC] bg-[#F0F4EC] flex items-center justify-center shrink-0">
             {photoUrl ? (
               <img src={photoUrl} alt="Plantefoto" className="w-full h-full object-cover" />
@@ -454,7 +446,7 @@ export default function RedigerPlantePage({
               className="flex items-center justify-center gap-1.5 h-9 rounded-lg border border-[#D4E0CC] bg-white text-sm text-[#2D5016] hover:bg-[#F0F4EC] transition-colors"
             >
               <ImageIcon size={15} />
-              {photoUrl ? 'Bytt fra galleri' : 'Velg fra galleri'}
+              {photoUrl ? 'Last opp fra galleri' : 'Velg fra galleri'}
             </button>
           </div>
           <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handlePhotoChange} className="hidden" />
@@ -466,7 +458,7 @@ export default function RedigerPlantePage({
           type="button"
           onClick={handleGeneratePlan}
           disabled={geminiLoading}
-          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-10 gap-2 w-full"
+          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-10 gap-2 w-full md:col-span-2"
         >
           {geminiLoading ? (
             <Loader2 size={16} className="animate-spin" />
@@ -476,16 +468,18 @@ export default function RedigerPlantePage({
           {geminiLoading ? 'Genererer…' : 'Regenerer pleieplan med Gemini'}
         </Button>
 
-        <GeminiPlanDisplay plan={geminiPlan} isLoading={geminiLoading} />
+        <div className="md:col-span-2">
+          <GeminiPlanDisplay plan={geminiPlan} isLoading={geminiLoading} />
+        </div>
 
-        <p className="text-xs text-[#8FA882]">* Obligatorisk felt</p>
+        <p className="text-xs text-[#8FA882] md:col-span-2">* Obligatorisk felt</p>
 
         {/* Save button */}
         <Button
           type="button"
           onClick={handleSave}
           disabled={!isDirty || saving}
-          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-11 w-full font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-11 w-full font-semibold disabled:opacity-40 disabled:cursor-not-allowed md:col-span-2"
         >
           {saving ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
           {saving ? 'Lagrer…' : 'Lagre endringer'}

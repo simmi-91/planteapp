@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -16,6 +16,10 @@ import {
     ChevronUp,
     Palmtree,
     Copy,
+    Camera,
+    ImageIcon,
+    ChevronLeft,
+    ChevronRight,
 } from "lucide-react";
 import {
     Select,
@@ -45,7 +49,7 @@ import { useSettingsStore } from "@/lib/store/settingsStore";
 import { callGemini } from "@/lib/gemini/client";
 import { buildPlantPlacementPrompt } from "@/lib/gemini/prompts";
 import { parseGeminiJSON, PlantPlacementResponse, PlantPlacement, GeminiDiagnoseResponse } from "@/lib/gemini/types";
-import { toISODate, formatLifecycleDate } from "@/lib/utils/dates";
+import { toISODate, fromISODate, formatLifecycleDate, formatNorwegianDate, photoDateFromFilename } from "@/lib/utils/dates";
 import { TaskType, CareTask, LIFECYCLE_EVENT_LABELS, PlantLifecycleEvent } from "@/lib/types";
 import { TASK_BADGE_STYLES, TASK_TYPE_LABELS as TASK_LABELS } from "@/lib/constants/taskStyles";
 
@@ -76,6 +80,11 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
     const [placementLoading, setPlacementLoading] = useState(false);
     const [placementError, setPlacementError] = useState<string | null>(null);
     const [placementResult, setPlacementResult] = useState<PlantPlacementResponse | null>(null);
+
+    const [photoUploading, setPhotoUploading] = useState(false);
+    const cameraInputRef = useRef<HTMLInputElement>(null);
+    const galleryInputRef = useRef<HTMLInputElement>(null);
+    const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
     const plant = plants.find((p) => p.id === id);
 
@@ -142,13 +151,34 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
         router.replace("/planter");
     }
 
+    async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        e.target.value = "";
+        setPhotoUploading(true);
+        try {
+            const fd = new FormData();
+            fd.append("photo", file);
+            const res = await fetch(`/api/plants/${plant!.id}/photo`, {
+                method: "POST",
+                body: fd,
+            });
+            if (res.ok) {
+                const { photo, photoHistory } = await res.json();
+                await updatePlant(plant!.id, { photo, photoHistory });
+            }
+        } finally {
+            setPhotoUploading(false);
+        }
+    }
+
     async function handleDuplicate(includeHistory: boolean) {
         const original = plant!;
         setDuplicating(includeHistory ? "history" : "plain");
         try {
             const newPlant = await addPlant({
-                name: `${original.name} (kopi)`,
-                commonName: original.commonName ? `${original.commonName} (kopi)` : undefined,
+                name: original.name,
+                commonName: `${original.commonName ?? original.name} (kopi)`,
                 latinName: original.latinName,
                 type: original.type,
                 status: original.status,
@@ -302,6 +332,11 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
         setPlacementMinimized(false);
     }
 
+    const allPhotos = [
+        ...(plant.photo ? [{ photo: plant.photo, date: photoDateFromFilename(plant.photo), stage: undefined as string | undefined }] : []),
+        ...plant.photoHistory,
+    ].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+
     return (
         <>
             <PageHeader
@@ -316,7 +351,7 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
 
             <div className="pb-24 max-w-lg mx-auto">
                 {/* Photo */}
-                <div className="w-full aspect-square max-h-64 overflow-hidden bg-[#F0F4EC] flex items-center justify-center">
+                <div className="w-full aspect-square max-h-64 overflow-hidden bg-[#F0F4EC] flex items-center justify-center relative">
                     {plant.photo ? (
                         <img
                             src={plant.photo}
@@ -326,6 +361,33 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                     ) : (
                         <Leaf size={64} className="text-[#7BAE4F]" />
                     )}
+                    {photoUploading && (
+                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                            <Loader2 size={24} className="text-white animate-spin" />
+                        </div>
+                    )}
+                </div>
+                <div className="px-4 pt-3 flex gap-2">
+                    <button
+                        type="button"
+                        onClick={() => cameraInputRef.current?.click()}
+                        disabled={photoUploading}
+                        className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg border border-[#D4E0CC] bg-[#F0F4EC] text-sm text-[#2D5016] font-medium hover:bg-[#E8F0E0] transition-colors disabled:opacity-50"
+                    >
+                        <Camera size={15} />
+                        Ta bilde
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => galleryInputRef.current?.click()}
+                        disabled={photoUploading}
+                        className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg border border-[#D4E0CC] bg-white text-sm text-[#2D5016] hover:bg-[#F0F4EC] transition-colors disabled:opacity-50"
+                    >
+                        <ImageIcon size={15} />
+                        Last opp fra galleri
+                    </button>
+                    <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handlePhotoUpload} className="hidden" />
+                    <input ref={galleryInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                 </div>
 
                 <div className="px-4 py-4 flex flex-col gap-4">
@@ -453,26 +515,30 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                     {/* Gemini plan */}
                     <GeminiPlanDisplay plan={plant.geminiPlan} isLoading={false} />
 
-                    {/* Photo history */}
-                    {plant.photoHistory.length > 0 && (
+                    {/* Photos */}
+                    {allPhotos.length > 0 && (
                         <div>
                             <h2 className="text-sm font-bold text-[#2D5016] mb-2">
-                                Veksthistorikk
+                                Bilder
                             </h2>
                             <div className="flex gap-2 overflow-x-auto pb-1">
-                                {plant.photoHistory.map((entry, i) => (
-                                    <div key={i} className="flex-shrink-0">
+                                {allPhotos.map((entry, i) => (
+                                    <button
+                                        type="button"
+                                        key={i}
+                                        onClick={() => setLightboxIndex(i)}
+                                        className="flex-shrink-0"
+                                    >
                                         <img
                                             src={entry.photo}
-                                            alt={`${entry.stage ?? ""} – ${entry.date}`}
+                                            alt={entry.date ? `Bilde fra ${entry.date}` : plant.name}
                                             className="w-20 h-20 rounded-lg object-cover border border-[#D4E0CC]"
                                         />
-                                        {entry.stage && (
-                                            <p className="text-xs text-[#8FA882] text-center mt-0.5">
-                                                {entry.stage}
-                                            </p>
-                                        )}
-                                    </div>
+                                        <p className="text-xs text-[#8FA882] text-center mt-0.5">
+                                            {entry.stage ? `${entry.stage} · ` : ""}
+                                            {entry.date ? formatNorwegianDate(fromISODate(entry.date)) : ""}
+                                        </p>
+                                    </button>
                                 ))}
                             </div>
                         </div>
@@ -893,6 +959,54 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                             Avbryt
                         </Button>
                     </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Photo lightbox */}
+            <Dialog open={lightboxIndex !== null} onOpenChange={(open) => !open && setLightboxIndex(null)}>
+                <DialogContent
+                    showCloseButton
+                    className="max-w-[calc(100%-1rem)] sm:max-w-2xl w-full h-auto bg-black rounded-xl p-0 ring-0 overflow-hidden [&_button]:text-white [&_button]:hover:bg-white/10"
+                >
+                    {lightboxIndex !== null && allPhotos[lightboxIndex] && (
+                        <div className="relative flex flex-col">
+                            <img
+                                src={allPhotos[lightboxIndex].photo}
+                                alt={allPhotos[lightboxIndex].date ? `Bilde fra ${allPhotos[lightboxIndex].date}` : plant.name}
+                                className="w-full max-h-[75vh] object-contain bg-black"
+                            />
+                            <p className="text-center text-sm text-white/80 py-2">
+                                {allPhotos[lightboxIndex].stage ? `${allPhotos[lightboxIndex].stage} · ` : ""}
+                                {allPhotos[lightboxIndex].date
+                                    ? formatNorwegianDate(fromISODate(allPhotos[lightboxIndex].date!))
+                                    : ""}
+                            </p>
+                            {allPhotos.length > 1 && (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setLightboxIndex((i) => (i === null ? null : (i - 1 + allPhotos.length) % allPhotos.length))
+                                        }
+                                        aria-label="Forrige bilde"
+                                        className="absolute left-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/40 text-white hover:bg-black/60 transition-colors"
+                                    >
+                                        <ChevronLeft size={20} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setLightboxIndex((i) => (i === null ? null : (i + 1) % allPhotos.length))
+                                        }
+                                        aria-label="Neste bilde"
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/40 text-white hover:bg-black/60 transition-colors"
+                                    >
+                                        <ChevronRight size={20} />
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    )}
                 </DialogContent>
             </Dialog>
 

@@ -74,3 +74,12 @@ export function formatLifecycleDate(date: string, precision: 'day' | 'month'): s
   }
   return formatNorwegianDate(fromISODate(date));
 }
+
+// Plant photo filenames are stamped `<plantId>-<uploadTimestampMs>.webp`
+// (see /api/plants/[id]/photo) — this recovers an upload date without a
+// separate stored field.
+export function photoDateFromFilename(url: string): string | undefined {
+  const match = url.match(/-(\d+)\.webp$/);
+  if (!match) return undefined;
+  return toISODate(new Date(parseInt(match[1], 10)));
+}

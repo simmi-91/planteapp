@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { readPlants, writePlants, IMAGES_DIR } from '@/lib/data/db';
+import { photoDateFromFilename, toISODate } from '@/lib/utils/dates';
 import fs from 'fs/promises';
 import path from 'path';
 import sharp from 'sharp';
@@ -22,19 +23,20 @@ export async function POST(req: NextRequest, ctx: RouteContext<'/api/plants/[id]
 
   await sharp(buffer).webp({ quality: 85 }).toFile(outputPath);
 
-  // Delete old photo file if replacing
+  // Keep the previous photo as history instead of deleting it, so plants
+  // build up a dated photo gallery over time. `photo` is always the newest.
   const oldPhoto = plants[idx].photo;
   if (oldPhoto) {
-    const oldFilename = oldPhoto.split('/').pop();
-    if (oldFilename) {
-      await fs.unlink(path.join(IMAGES_DIR, oldFilename)).catch(() => {});
-    }
+    plants[idx].photoHistory = [
+      ...plants[idx].photoHistory,
+      { photo: oldPhoto, date: photoDateFromFilename(oldPhoto) ?? toISODate(new Date()) },
+    ];
   }
 
   plants[idx].photo = `/api/images/${filename}`;
   await writePlants(plants);
 
-  return Response.json({ photo: plants[idx].photo });
+  return Response.json({ photo: plants[idx].photo, photoHistory: plants[idx].photoHistory });
 }
 
 export async function DELETE(_req: NextRequest, ctx: RouteContext<'/api/plants/[id]/photo'>) {

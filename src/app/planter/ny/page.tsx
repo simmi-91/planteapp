@@ -7,18 +7,13 @@ import { useToast } from '@/lib/hooks/useToast';
 import { Toast } from '@/components/ui/toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PotSelector } from '@/components/plants/PotSelector';
+import { LocationCombobox } from '@/components/plants/LocationCombobox';
+import { ZoneCombobox } from '@/components/plants/ZoneCombobox';
 import { LifecycleHistoryEditor } from '@/components/plants/LifecycleHistoryEditor';
 import { GeminiPlanDisplay } from '@/components/plants/GeminiPlanDisplay';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { usePlantsStore } from '@/lib/store/plantsStore';
 import { useTasksStore } from '@/lib/store/tasksStore';
 import { useSettingsStore } from '@/lib/store/settingsStore';
@@ -63,6 +58,9 @@ export default function NyPlantePage() {
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const { toast, showToast, dismissToast } = useToast();
+  const [createdLocOrZone, setCreatedLocOrZone] = useState<
+    { type: 'location'; id: string } | { type: 'zone'; locationId: string; id: string } | null
+  >(null);
 
   const selectedLocation = locations.find((l) => l.id === locationId);
   const availableZones = selectedLocation?.zones ?? [];
@@ -257,7 +255,16 @@ export default function NyPlantePage() {
       }
 
       await generateTasksForPlant({ ...newPlant, geminiPlan });
-      router.replace('/planter');
+
+      if (createdLocOrZone?.type === 'location') {
+        router.replace(`/innstillinger/lokasjoner?ny=${createdLocOrZone.id}&type=location`);
+      } else if (createdLocOrZone?.type === 'zone') {
+        router.replace(
+          `/innstillinger/lokasjoner?ny=${createdLocOrZone.id}&type=zone&loc=${createdLocOrZone.locationId}`
+        );
+      } else {
+        router.replace('/planter');
+      }
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Kunne ikke lagre plante.');
       setSaving(false);
@@ -268,9 +275,9 @@ export default function NyPlantePage() {
     <>
       <PageHeader title="Legg til plante" backHref="/planter" />
 
-      <div className="px-4 py-4 pb-24 flex flex-col gap-4 max-w-lg mx-auto">
+      <div className="px-4 py-4 pb-24 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4 max-w-lg mx-auto">
         {/* Photo */}
-        <div className="flex gap-3 items-start">
+        <div className="flex gap-3 items-start md:col-span-2">
           <div className="relative w-24 h-24 rounded-xl overflow-hidden border border-[#D4E0CC] bg-[#F0F4EC] flex items-center justify-center shrink-0">
             {photoPreview ? (
               <img src={photoPreview} alt="Plantefoto" className="w-full h-full object-cover" />
@@ -300,7 +307,7 @@ export default function NyPlantePage() {
               className="flex items-center justify-center gap-1.5 h-9 rounded-lg border border-[#D4E0CC] bg-white text-sm text-[#2D5016] hover:bg-[#F0F4EC] transition-colors disabled:opacity-50"
             >
               <ImageIcon size={15} />
-              {photoPreview ? 'Bytt fra galleri' : 'Velg fra galleri'}
+              {photoPreview ? 'Last opp fra galleri' : 'Velg fra galleri'}
             </button>
             {identifyLoading && (
               <p className="text-xs text-[#7BAE4F]">Identifiserer med Gemini…</p>
@@ -400,57 +407,42 @@ export default function NyPlantePage() {
         </div>
 
         {/* Location + Zone */}
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 md:col-span-2">
           <div className="flex flex-col gap-1.5 flex-1 min-w-40">
-          <label className="text-sm font-medium text-[#2D5016]">Lokasjon *</label>
-          <Select
-            value={locationId}
-            onValueChange={(v) => {
-              setLocationId(v ?? '');
-              setZoneId('');
-              setPotId(undefined);
-            }}
-            items={Object.fromEntries(locations.map((l) => [l.id, l.name]))}
-          >
-            <SelectTrigger className="w-full h-10">
-              <SelectValue placeholder="Velg lokasjon…" />
-            </SelectTrigger>
-            <SelectContent>
-              {locations.map((l) => (
-                <SelectItem key={l.id} value={l.id}>
-                  {l.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <label className="text-sm font-medium text-[#2D5016]">Lokasjon *</label>
+            <LocationCombobox
+              value={locationId}
+              onChange={(v) => {
+                setLocationId(v);
+                setZoneId('');
+                setPotId(undefined);
+              }}
+              onCreated={(loc) => setCreatedLocOrZone({ type: 'location', id: loc.id })}
+            />
           </div>
 
           {locationId && !potId && (
             <div className="flex flex-col gap-1.5 flex-1 min-w-40">
               <label className="text-sm font-medium text-[#2D5016]">Sone *</label>
-              <Select
+              <ZoneCombobox
+                locationId={locationId}
                 value={zoneId}
-                onValueChange={(v) => setZoneId(v ?? '')}
-                items={Object.fromEntries(availableZones.map((z) => [z.id, z.name]))}
-              >
-                <SelectTrigger className="w-full h-10">
-                  <SelectValue placeholder="Velg sone…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableZones.map((z) => (
-                    <SelectItem key={z.id} value={z.id}>
-                      {z.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onChange={setZoneId}
+                onCreated={(zone) => setCreatedLocOrZone({ type: 'zone', locationId, id: zone.id })}
+              />
             </div>
           )}
         </div>
+        {createdLocOrZone && (
+          <p className="text-xs text-[#8FA882] -mt-2 md:col-span-2">
+            {createdLocOrZone.type === 'location' ? 'Ny lokasjon' : 'Ny sone'} opprettes med
+            standardverdier. Du sendes til innstillinger for å fylle inn flere detaljer etter lagring.
+          </p>
+        )}
 
         {/* Pot selector (outdoor only) — comes before zone, auto-fills zone */}
         {locationId && (
-          <>
+          <div className="flex flex-col gap-4 md:col-span-2">
             <PotSelector
               locationId={locationId}
               zones={availableZones}
@@ -490,11 +482,11 @@ export default function NyPlantePage() {
                 </div>
               </div>
             )}
-          </>
+          </div>
         )}
 
         {/* Notes */}
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 md:col-span-2">
           <label className="text-sm font-medium text-[#2D5016]">Notater</label>
           <Textarea
             placeholder="Egne merknader om planten…"
@@ -505,7 +497,7 @@ export default function NyPlantePage() {
         </div>
 
         {/* Lifecycle history */}
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 md:col-span-2">
           <label className="text-sm font-medium text-[#2D5016]">Historikk</label>
           <LifecycleHistoryEditor value={lifecycleHistory} onChange={setLifecycleHistory} />
         </div>
@@ -515,7 +507,7 @@ export default function NyPlantePage() {
           type="button"
           onClick={handleGeneratePlan}
           disabled={geminiLoading}
-          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-10 gap-2 w-full"
+          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-10 gap-2 w-full md:col-span-2"
         >
           {geminiLoading ? (
             <Loader2 size={16} className="animate-spin" />
@@ -525,16 +517,18 @@ export default function NyPlantePage() {
           {geminiLoading ? 'Genererer…' : 'Generer pleieplan med Gemini'}
         </Button>
 
-        <GeminiPlanDisplay plan={geminiPlan} isLoading={geminiLoading} />
+        <div className="md:col-span-2">
+          <GeminiPlanDisplay plan={geminiPlan} isLoading={geminiLoading} />
+        </div>
 
-        <p className="text-xs text-[#8FA882]">* Obligatorisk felt</p>
+        <p className="text-xs text-[#8FA882] md:col-span-2">* Obligatorisk felt</p>
 
         {/* Save button */}
         <Button
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-11 w-full font-semibold"
+          className="bg-[#2D5016] text-white hover:bg-[#2D5016]/80 h-11 w-full font-semibold md:col-span-2"
         >
           {saving ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
           {saving ? 'Lagrer…' : 'Lagre plante'}
