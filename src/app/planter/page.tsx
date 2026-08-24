@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Plus, Leaf, Sparkles, Archive, List, LayoutGrid, AlignJustify, Palmtree, Check, Loader2, Droplet, X, Flower2, Sprout, Mountain, ShowerHead, Scissors, CircleFadingPlus, CircleSlash, ToggleLeft, ToggleRight, type LucideIcon } from 'lucide-react';
+import { Plus, Leaf, Sparkles, Archive, List, LayoutGrid, AlignJustify, Palmtree, Check, Loader2, Droplet, X, Flower2, Sprout, Mountain, ShowerHead, Scissors, Sunrise, CircleFadingPlus, CircleSlash, ToggleLeft, ToggleRight, type LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,8 @@ import { TaskType, CareTask } from '@/lib/types';
 import { addDays, toISODate } from '@/lib/utils/dates';
 
 type ViewMode = 'liste' | 'tiles' | 'mini';
+type SortBy = 'navn' | 'lokasjon' | 'nyest' | 'frekvens' | 'nylig-vannet' | 'nylig-gjødslet';
+const SORT_VALUES: SortBy[] = ['navn', 'lokasjon', 'nyest', 'frekvens', 'nylig-vannet', 'nylig-gjødslet'];
 
 const VIEW_KEY = 'plant-list-view';
 const FILTER_KEY = 'plant-list-filter';
@@ -36,6 +38,7 @@ const TASK_TYPE_LABELS: Record<TaskType, string> = {
   hypping: 'Hypping',
   sprøyting: 'Bladdusj',
   beskjæring: 'Beskjæring',
+  'vekk-opp': 'Vekk fra dvale',
 };
 
 const CARE_ICONS: Record<TaskType, LucideIcon> = {
@@ -45,6 +48,7 @@ const CARE_ICONS: Record<TaskType, LucideIcon> = {
   hypping: Mountain,
   sprøyting: ShowerHead,
   beskjæring: Scissors,
+  'vekk-opp': Sunrise,
 };
 
 const CARE_ICON_COLORS: Record<TaskType, string> = {
@@ -54,8 +58,12 @@ const CARE_ICON_COLORS: Record<TaskType, string> = {
   hypping: 'text-violet-500',
   sprøyting: 'text-cyan-600',
   beskjæring: 'text-rose-500',
+  'vekk-opp': 'text-indigo-500',
 };
 
+// Bulk "gjør for valgte planter" only offers types that make sense to
+// batch-apply across many plants at once — vekk-opp is per-plant, created
+// only when that specific plant is put into dvale.
 const TASK_TYPE_ORDER: TaskType[] = ['vanning', 'gjødsling', 'ompotting', 'hypping', 'sprøyting', 'beskjæring'];
 
 const TYPE_ICONS: Record<'staude' | 'ettårig', LucideIcon> = {
@@ -70,7 +78,7 @@ export default function PlanterPage() {
 
   const [search, setSearch] = useState('');
   const [filterBy, setFilterBy] = useState('alle');
-  const [sortBy, setSortBy] = useState<'navn' | 'lokasjon' | 'nyest' | 'frekvens'>('navn');
+  const [sortBy, setSortBy] = useState<SortBy>('navn');
   const [view, setView] = useState<ViewMode>('liste');
   const [showLabels, setShowLabels] = useState(false);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
@@ -94,8 +102,8 @@ export default function PlanterPage() {
     if (savedView && ['liste', 'tiles', 'mini'].includes(savedView)) setView(savedView);
     const savedFilter = sessionStorage.getItem(FILTER_KEY);
     if (savedFilter) setFilterBy(savedFilter);
-    const savedSort = sessionStorage.getItem(SORT_KEY) as 'navn' | 'lokasjon' | 'nyest' | 'frekvens' | null;
-    if (savedSort && ['navn', 'lokasjon', 'nyest', 'frekvens'].includes(savedSort)) setSortBy(savedSort);
+    const savedSort = sessionStorage.getItem(SORT_KEY) as SortBy | null;
+    if (savedSort && SORT_VALUES.includes(savedSort)) setSortBy(savedSort);
     const savedSearch = sessionStorage.getItem(SEARCH_KEY);
     if (savedSearch) setSearch(savedSearch);
     const savedShowLabels = sessionStorage.getItem(SHOW_LABELS_KEY);
@@ -118,7 +126,7 @@ export default function PlanterPage() {
     sessionStorage.setItem(FILTER_KEY, v);
   }
 
-  function changeSortBy(v: 'navn' | 'lokasjon' | 'nyest' | 'frekvens') {
+  function changeSortBy(v: SortBy) {
     setSortBy(v);
     sessionStorage.setItem(SORT_KEY, v);
   }
@@ -199,6 +207,20 @@ export default function PlanterPage() {
   const activePlants = plants.filter((p) => !p.archivedAt);
   const archivedCount = plants.length - activePlants.length;
 
+  // Latest completedAt per plant, split by vanning/gjødsling — backs the
+  // "nylig vannet"/"nylig gjødslet" sorts below.
+  const lastCareByPlant = useMemo(() => {
+    const map = new Map<string, { vanning?: string; gjødsling?: string }>();
+    for (const t of tasks) {
+      if (!t.completedAt || (t.type !== 'vanning' && t.type !== 'gjødsling')) continue;
+      const entry = map.get(t.plantId) ?? {};
+      const key = t.type;
+      if (!entry[key] || t.completedAt > entry[key]!) entry[key] = t.completedAt;
+      map.set(t.plantId, entry);
+    }
+    return map;
+  }, [tasks]);
+
   const filtered = activePlants
     .filter((p) => {
       const matchesSearch =
@@ -213,6 +235,7 @@ export default function PlanterPage() {
         (filterBy === 'ute' && location?.isOutdoor) ||
         (filterBy === 'ferie' && isOnVacation(p)) ||
         (filterBy === 'ingen-plan' && !p.geminiPlan) ||
+        (filterBy === 'dvale' && p.status === 'dvale') ||
         p.locationId === filterBy;
       return matchesSearch && matchesFilter;
     })
@@ -228,6 +251,12 @@ export default function PlanterPage() {
         const freqA = a.geminiPlan ? 1 / a.geminiPlan.wateringIntervalDays : 0;
         const freqB = b.geminiPlan ? 1 / b.geminiPlan.wateringIntervalDays : 0;
         return freqA - freqB;
+      }
+      if (sortBy === 'nylig-vannet' || sortBy === 'nylig-gjødslet') {
+        const key = sortBy === 'nylig-vannet' ? 'vanning' : 'gjødsling';
+        const dateA = lastCareByPlant.get(a.id)?.[key] ?? '';
+        const dateB = lastCareByPlant.get(b.id)?.[key] ?? '';
+        return dateB.localeCompare(dateA) || (a.commonName ?? a.name).localeCompare(b.commonName ?? b.name, 'nb');
       }
       const locA = locations.find((l) => l.id === a.locationId);
       const locB = locations.find((l) => l.id === b.locationId);
@@ -365,6 +394,7 @@ export default function PlanterPage() {
                 ute: 'Ute',
                 ferie: 'Ferie vanning',
                 'ingen-plan': 'Mangler pleieplan',
+                dvale: 'I dvale',
                 ...Object.fromEntries(locations.map((l) => [l.id, l.name])),
               }}
             >
@@ -378,6 +408,7 @@ export default function PlanterPage() {
                 <SelectSeparator />
                 <SelectItem value="ferie">Ferie vanning</SelectItem>
                 <SelectItem value="ingen-plan">Mangler pleieplan</SelectItem>
+                <SelectItem value="dvale">I dvale</SelectItem>
                 {locations.length > 0 && <SelectSeparator />}
                 {locations.map((l) => (
                   <SelectItem key={l.id} value={l.id}>
@@ -393,8 +424,15 @@ export default function PlanterPage() {
             </span>
             <Select
               value={sortBy}
-              onValueChange={(v) => changeSortBy(v as typeof sortBy)}
-              items={{ lokasjon: 'Lokasjon', navn: 'Navn A–Å', nyest: 'Nyest først', frekvens: 'Sjelden → hyppig' }}
+              onValueChange={(v) => changeSortBy(v as SortBy)}
+              items={{
+                lokasjon: 'Lokasjon',
+                navn: 'Navn A–Å',
+                nyest: 'Nyest først',
+                frekvens: 'Sjelden → hyppig',
+                'nylig-vannet': 'Nylig vannet',
+                'nylig-gjødslet': 'Nylig gjødslet',
+              }}
             >
               <SelectTrigger className="w-36 h-9" aria-label="Sorter">
                 <SelectValue />
@@ -404,6 +442,8 @@ export default function PlanterPage() {
                 <SelectItem value="navn">Navn A–Å</SelectItem>
                 <SelectItem value="nyest">Nyest først</SelectItem>
                 <SelectItem value="frekvens">Sjelden → hyppig</SelectItem>
+                <SelectItem value="nylig-vannet">Nylig vannet</SelectItem>
+                <SelectItem value="nylig-gjødslet">Nylig gjødslet</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -786,8 +826,8 @@ export default function PlanterPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(Object.entries(TASK_TYPE_LABELS) as [TaskType, string][]).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                  {TASK_TYPE_ORDER.map((value) => (
+                    <SelectItem key={value} value={value}>{TASK_TYPE_LABELS[value]}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

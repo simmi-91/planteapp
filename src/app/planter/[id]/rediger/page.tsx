@@ -19,7 +19,7 @@ import { useSettingsStore } from '@/lib/store/settingsStore';
 import { callGemini } from '@/lib/gemini/client';
 import { buildCarePlanPrompt } from '@/lib/gemini/prompts';
 import { parseGeminiJSON, GeminiCarePlanResponse } from '@/lib/gemini/types';
-import { PlantStatus, GeminiPlan } from '@/lib/types';
+import { GeminiPlan } from '@/lib/types';
 import { formatNorwegianDate } from '@/lib/utils/dates';
 
 export default function RedigerPlantePage({
@@ -41,7 +41,6 @@ export default function RedigerPlantePage({
   const [commonName, setCommonName] = useState(plant?.commonName ?? '');
   const [latinName, setLatinName] = useState(plant?.latinName ?? '');
   const [plantType, setPlantType] = useState<'staude' | 'ettårig'>(plant?.type ?? 'ettårig');
-  const [status, setStatus] = useState<PlantStatus>(plant?.status ?? 'aktiv');
   const [locationId, setLocationId] = useState(plant?.locationId ?? '');
   const [zoneId, setZoneId] = useState(plant?.zoneId ?? '');
   const [potId, setPotId] = useState<string | undefined>(plant?.potId);
@@ -66,7 +65,6 @@ export default function RedigerPlantePage({
     commonName.trim() !== (plant?.commonName ?? '') ||
     latinName.trim() !== (plant?.latinName ?? '') ||
     plantType !== plant?.type ||
-    status !== plant?.status ||
     locationId !== plant?.locationId ||
     zoneId !== plant?.zoneId ||
     potId !== plant?.potId ||
@@ -117,7 +115,7 @@ export default function RedigerPlantePage({
         name: name.trim(),
         latinName: latinName || undefined,
         type: plantType,
-        status,
+        status: plant!.status,
         today: formatNorwegianDate(today),
         locationDesc: location?.description ?? location?.name ?? '',
         zoneDesc: zone?.description ?? zone?.name ?? '',
@@ -145,7 +143,7 @@ export default function RedigerPlantePage({
 
       const plan: GeminiPlan = {
         generatedAt: new Date().toISOString(),
-        generatedAtStage: status,
+        generatedAtStage: plant!.status,
         wateringIntervalDays: response.wateringIntervalDays,
         wateringNotes: response.wateringNotes,
         fertilizingIntervalDays: response.fertilizingIntervalDays,
@@ -215,7 +213,6 @@ export default function RedigerPlantePage({
         commonName: commonName.trim() || undefined,
         latinName: latinName.trim() || undefined,
         type: plantType,
-        status,
         locationId,
         zoneId,
         potId,
@@ -235,7 +232,7 @@ export default function RedigerPlantePage({
         zoneId !== p.zoneId
       ) {
         await deleteTasksForPlant(id);
-        await generateTasksForPlant({ ...p, geminiPlan, status, locationId, zoneId });
+        await generateTasksForPlant({ ...p, geminiPlan, locationId, zoneId });
       }
 
       if (createdLocOrZone?.type === 'location') {
@@ -291,49 +288,25 @@ export default function RedigerPlantePage({
           />
         </div>
 
-        {/* Plant type + Status */}
-        <div className="flex flex-wrap gap-3">
-          <div className="flex flex-col gap-1.5 flex-1 min-w-32">
-            <label className="text-sm font-medium text-[#2D5016]">Plantetype</label>
-            <div className="flex gap-2">
-              {(['ettårig', 'staude'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setPlantType(t)}
-                  className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                    plantType === t
-                      ? 'bg-[#2D5016] text-white border-[#2D5016]'
-                      : 'bg-white text-[#2D5016] border-[#D4E0CC] hover:bg-[#F0F4EC]'
-                  }`}
-                >
-                  {t.charAt(0).toUpperCase() + t.slice(1)}
-                </button>
-              ))}
-            </div>
+        {/* Plant type */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium text-[#2D5016]">Plantetype</label>
+          <div className="flex gap-2">
+            {(['ettårig', 'staude'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setPlantType(t)}
+                className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                  plantType === t
+                    ? 'bg-[#2D5016] text-white border-[#2D5016]'
+                    : 'bg-white text-[#2D5016] border-[#D4E0CC] hover:bg-[#F0F4EC]'
+                }`}
+              >
+                {t.charAt(0).toUpperCase() + t.slice(1)}
+              </button>
+            ))}
           </div>
-
-          {plantType === 'staude' && (
-            <div className="flex flex-col gap-1.5 flex-1 min-w-32">
-              <label className="text-sm font-medium text-[#2D5016]">Status</label>
-              <div className="flex gap-2">
-                {(['aktiv', 'dvale'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setStatus(s)}
-                    className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                      status === s
-                        ? 'bg-[#2D5016] text-white border-[#2D5016]'
-                        : 'bg-white text-[#2D5016] border-[#D4E0CC] hover:bg-[#F0F4EC]'
-                    }`}
-                  >
-                    {s === 'aktiv' ? 'Aktiv' : 'I dvale'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Notes */}

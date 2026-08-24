@@ -15,6 +15,7 @@ import {
     ChevronDown,
     ChevronUp,
     Palmtree,
+    Moon,
     Copy,
     Camera,
     ImageIcon,
@@ -50,6 +51,7 @@ import { callGemini } from "@/lib/gemini/client";
 import { buildPlantPlacementPrompt } from "@/lib/gemini/prompts";
 import { parseGeminiJSON, PlantPlacementResponse, PlantPlacement, GeminiDiagnoseResponse } from "@/lib/gemini/types";
 import { toISODate, fromISODate, formatLifecycleDate, formatNorwegianDate, photoDateFromFilename } from "@/lib/utils/dates";
+import { suggestWakeUpDate } from "@/lib/utils/plan";
 import { TaskType, CareTask, LIFECYCLE_EVENT_LABELS, PlantLifecycleEvent } from "@/lib/types";
 import { TASK_BADGE_STYLES, TASK_TYPE_LABELS as TASK_LABELS } from "@/lib/constants/taskStyles";
 
@@ -58,12 +60,15 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
     const router = useRouter();
 
     const { plants, addPlant, updatePlant, updatePlantStatus, deletePlant, archivePlant } = usePlantsStore();
-    const { tasks, deleteTasksForPlant, completeTask, doNowTask, uncompleteTask, setTasks, generateTasksForPlant } = useTasksStore();
+    const { tasks, addTask, deleteTask, deleteTasksForPlant, completeTask, doNowTask, uncompleteTask, setTasks, generateTasksForPlant } = useTasksStore();
     const { locations, pots, fertilizers, settings, updatePot } = useSettingsStore();
 
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [uncompleteTarget, setUncompleteTarget] = useState<string | null>(null);
+    const [historyDeleteTarget, setHistoryDeleteTarget] = useState<PlantLifecycleEvent | null>(null);
     const [archiveOpen, setArchiveOpen] = useState(false);
+    const [dvaleOpen, setDvaleOpen] = useState(false);
+    const [wakeUpDate, setWakeUpDate] = useState("");
     const [duplicateOpen, setDuplicateOpen] = useState(false);
     const [duplicating, setDuplicating] = useState<false | "plain" | "history">(false);
     const [doNowType, setDoNowType] = useState<TaskType>("vanning");
@@ -143,6 +148,35 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
             } else {
                 await updatePlant(p.id, { onVacation: true });
             }
+        }
+    }
+
+    function openDvaleDialog() {
+        const p = plant!;
+        setWakeUpDate(suggestWakeUpDate(p.geminiPlan?.annualPlan, new Date()) ?? "");
+        setDvaleOpen(true);
+    }
+
+    async function handleConfirmDvale() {
+        const p = plant!;
+        await updatePlantStatus(p.id, "dvale");
+        if (wakeUpDate) {
+            await addTask({ plantId: p.id, type: "vekk-opp", dueDate: wakeUpDate });
+        }
+        setDvaleOpen(false);
+        setWakeUpDate("");
+    }
+
+    async function handleReactivate() {
+        const p = plant!;
+        await updatePlantStatus(p.id, "aktiv");
+        // Clean up any still-open wake-up reminder — reactivating manually
+        // (rather than by completing the reminder) means it's no longer needed.
+        const pendingWakeUp = tasks.filter(
+            (t) => t.plantId === p.id && t.type === "vekk-opp" && !t.completedAt
+        );
+        for (const t of pendingWakeUp) {
+            await deleteTask(t.id);
         }
     }
 
@@ -414,71 +448,84 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                         </span>
                     </div>
 
-                    {/* Status toggle for stauder */}
-                    {plant.type === "staude" && (
-                        <button
-                            onClick={() =>
-                                updatePlantStatus(
-                                    plant.id,
-                                    plant.status === "dvale" ? "aktiv" : "dvale"
-                                )
-                            }
-                            className={`self-start text-sm font-medium px-4 py-2 rounded-lg border transition-colors ${
-                                plant.status === "dvale"
-                                    ? "bg-green-50 text-green-700 border-green-300 hover:bg-green-100"
-                                    : "bg-blue-50 text-blue-700 border-blue-300 hover:bg-blue-100"
-                            }`}>
-                            {plant.status === "dvale" ? "Aktiver plante" : "Sett i dvale"}
-                        </button>
-                    )}
-
-                    {/* Location info */}
-                    <div className="bg-white border border-[#D4E0CC] rounded-xl p-3 flex flex-col gap-1">
-                        <div className="flex items-center justify-between">
-                            <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">
-                                Plassering
-                            </p>
-                            {locations.length > 0 && (
-                                <button
-                                    type="button"
-                                    onClick={openPlacement}
-                                    className="flex items-center gap-1 text-xs text-[#7BAE4F] font-medium hover:text-[#2D5016] transition-colors">
-                                    <Sprout size={13} aria-hidden="true" />
-                                    Hvor kan den stå?
-                                </button>
-                            )}
-                        </div>
-                        <p className="text-sm text-[#2D5016]">
-                            {location?.name ?? "—"}
-                            {zone ? ` → ${zone.name}` : ""}
-                        </p>
-                    </div>
-
-                    {/* Vacation toggle */}
-                    <div className="bg-white border border-[#D4E0CC] rounded-xl p-3 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                            <Palmtree size={16} className={onVacation ? "text-teal-500" : "text-[#8FA882]"} />
-                            <div>
+                    {/* Plassering + status row: Plassering takes its own full-width
+                        row on small screens (so plassering-teksten+lenken har plass),
+                        and joins the same row as dvale/ferievanning from md and up. */}
+                    <div className="flex flex-wrap gap-2">
+                        <div className="w-full md:w-auto md:flex-1 min-w-0 bg-white border border-[#D4E0CC] rounded-xl p-3 flex flex-col gap-1">
+                            <div className="flex items-center justify-between">
                                 <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">
-                                    Ferievanning
+                                    Plassering
                                 </p>
-                                <p className="text-sm text-[#2D5016]">
-                                    {pot
-                                        ? `Potte: ${pot.name}`
-                                        : "Denne planten"}
-                                </p>
+                                {locations.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={openPlacement}
+                                        className="flex items-center gap-1 text-xs text-[#7BAE4F] font-medium hover:text-[#2D5016] transition-colors">
+                                        <Sprout size={13} aria-hidden="true" />
+                                        Hvor kan den stå?
+                                    </button>
+                                )}
                             </div>
+                            <p className="text-sm text-[#2D5016]">
+                                {location?.name ?? "—"}
+                                {zone ? ` → ${zone.name}` : ""}
+                            </p>
                         </div>
-                        <button
-                            onClick={toggleVacation}
-                            className={`text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors ${
-                                onVacation
-                                    ? "bg-teal-100 text-teal-700 border-teal-300 hover:bg-teal-200"
-                                    : "bg-[#F0F4EC] text-[#8FA882] border-[#D4E0CC] hover:border-teal-300 hover:text-teal-600"
-                            }`}
-                        >
-                            {onVacation ? "Ferie på" : "Ferie av"}
-                        </button>
+
+                        {plant.type === "staude" && (
+                            <div className="flex-1 min-w-0 bg-white border border-[#D4E0CC] rounded-xl p-3 flex flex-col gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <Moon
+                                        size={16}
+                                        className={plant.status === "dvale" ? "text-blue-500" : "text-[#8FA882]"}
+                                    />
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">
+                                            Status
+                                        </p>
+                                        <p className="text-sm text-[#2D5016] truncate">
+                                            {plant.status === "dvale" ? "I dvale" : "Aktiv"}
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    onClick={() =>
+                                        plant.status === "dvale" ? handleReactivate() : openDvaleDialog()
+                                    }
+                                    className={`w-full text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors ${
+                                        plant.status === "dvale"
+                                            ? "bg-green-50 text-green-700 border-green-300 hover:bg-green-100"
+                                            : "bg-blue-50 text-blue-700 border-blue-300 hover:bg-blue-100"
+                                    }`}>
+                                    {plant.status === "dvale" ? "Ta ut av dvale" : "Sett i dvale"}
+                                </button>
+                            </div>
+                        )}
+
+                        <div className="flex-1 min-w-0 bg-white border border-[#D4E0CC] rounded-xl p-3 flex flex-col gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <Palmtree size={16} className={onVacation ? "text-teal-500" : "text-[#8FA882]"} />
+                                <div className="min-w-0">
+                                    <p className="text-xs text-[#8FA882] uppercase tracking-wide font-medium">
+                                        Ferievanning
+                                    </p>
+                                    <p className="text-sm text-[#2D5016] truncate">
+                                        {pot ? `Potte: ${pot.name}` : "Denne planten"}
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={toggleVacation}
+                                className={`w-full text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors ${
+                                    onVacation
+                                        ? "bg-teal-100 text-teal-700 border-teal-300 hover:bg-teal-200"
+                                        : "bg-[#F0F4EC] text-[#8FA882] border-[#D4E0CC] hover:border-teal-300 hover:text-teal-600"
+                                }`}
+                            >
+                                {onVacation ? "Slå av ferie" : "Slå på ferie"}
+                            </button>
+                        </div>
                     </div>
 
                     {/* Next tasks */}
@@ -633,20 +680,8 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                                                 })()}
                                             </div>
                                             <button
-                                                onClick={() => {
-                                                    const updated = plant.lifecycleHistory.filter(
-                                                        (e) =>
-                                                            !(
-                                                                e.date === event.date &&
-                                                                e.type === event.type &&
-                                                                e.notes === event.notes
-                                                            )
-                                                    );
-                                                    updatePlant(plant.id, {
-                                                        lifecycleHistory: updated,
-                                                    });
-                                                }}
-                                                className="shrink-0 p-1 text-[#D4E0CC] hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                                                onClick={() => setHistoryDeleteTarget(event)}
+                                                className="shrink-0 p-1 text-[#D4E0CC] hover:text-red-400 transition-colors"
                                                 aria-label="Slett hendelse">
                                                 <Trash2 size={13} />
                                             </button>
@@ -907,6 +942,57 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                 </DialogContent>
             </Dialog>
 
+            {/* Set to dvale dialog */}
+            <Dialog
+                open={dvaleOpen}
+                onOpenChange={(o) => {
+                    if (!o) {
+                        setDvaleOpen(false);
+                        setWakeUpDate("");
+                    }
+                }}>
+                <DialogContent showCloseButton={false}>
+                    <DialogHeader>
+                        <DialogTitle>Sett i dvale</DialogTitle>
+                    </DialogHeader>
+                    <p className="text-sm text-[#8FA882]">
+                        <span className="font-semibold text-[#2D5016]">
+                            {plant.commonName ?? plant.name}
+                        </span>{" "}
+                        settes i dvale. Vanning og gjødsling fortsetter ikke automatisk igjen før
+                        du vekker den — sett en dato under for å få en påminnelse, eller la feltet
+                        stå tomt og aktiver planten manuelt senere.
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                        <label htmlFor="wake-up-date" className="text-sm text-[#2D5016] font-medium">
+                            Vekk-opp-påminnelse (valgfritt)
+                        </label>
+                        <Input
+                            id="wake-up-date"
+                            type="date"
+                            value={wakeUpDate}
+                            onChange={(e) => setWakeUpDate(e.target.value)}
+                            className="h-9"
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setDvaleOpen(false);
+                                setWakeUpDate("");
+                            }}>
+                            Avbryt
+                        </Button>
+                        <Button
+                            className="bg-blue-700 text-white hover:bg-blue-800"
+                            onClick={handleConfirmDvale}>
+                            Sett i dvale
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             {/* Duplicate dialog */}
             <Dialog
                 open={duplicateOpen}
@@ -1073,6 +1159,58 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                             }}
                         >
                             Angre
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete history event confirmation dialog */}
+            <Dialog open={historyDeleteTarget !== null} onOpenChange={(o) => !o && setHistoryDeleteTarget(null)}>
+                <DialogContent showCloseButton={false}>
+                    <DialogHeader>
+                        <DialogTitle>Slett hendelse</DialogTitle>
+                    </DialogHeader>
+                    <p className="text-sm text-[#8FA882]">
+                        Er du sikker på at du vil slette{" "}
+                        <span className="font-semibold text-[#2D5016]">
+                            {historyDeleteTarget
+                                ? LIFECYCLE_EVENT_LABELS[historyDeleteTarget.type] ?? historyDeleteTarget.type
+                                : ""}
+                        </span>
+                        {historyDeleteTarget && (
+                            <>
+                                {" "}
+                                fra{" "}
+                                {formatLifecycleDate(
+                                    historyDeleteTarget.date,
+                                    historyDeleteTarget.datePrecision
+                                )}
+                            </>
+                        )}
+                        ?
+                    </p>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setHistoryDeleteTarget(null)}>
+                            Avbryt
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            onClick={() => {
+                                if (historyDeleteTarget) {
+                                    const updated = plant.lifecycleHistory.filter(
+                                        (e) =>
+                                            !(
+                                                e.date === historyDeleteTarget.date &&
+                                                e.type === historyDeleteTarget.type &&
+                                                e.notes === historyDeleteTarget.notes
+                                            )
+                                    );
+                                    updatePlant(plant.id, { lifecycleHistory: updated });
+                                }
+                                setHistoryDeleteTarget(null);
+                            }}
+                        >
+                            Slett
                         </Button>
                     </DialogFooter>
                 </DialogContent>

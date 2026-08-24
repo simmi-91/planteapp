@@ -25,7 +25,7 @@ export type FertilizerType = 'granulat' | 'flytende' | 'annet';
 export type Composition = 'organisk' | 'mineralsk' | 'hjemmelaget';
 export type ReleaseSpeed = 'rask' | 'langsom' | 'svært langsom';
 export type Role = 'hovednæring' | 'biostimulant' | 'jordforbedrer' | 'supplement' | 'kalsiumkilde';
-export type TaskType = 'vanning' | 'gjødsling' | 'ompotting' | 'hypping' | 'sprøyting' | 'beskjæring';
+export type TaskType = 'vanning' | 'gjødsling' | 'ompotting' | 'hypping' | 'sprøyting' | 'beskjæring' | 'vekk-opp';
 
 export interface Zone {
   id: string;

@@ -3,6 +3,14 @@
 import { create } from 'zustand';
 import { CareTask, Plant, TaskType } from '@/lib/types';
 import { addDays, toISODate, fromISODate } from '@/lib/utils/dates';
+import { usePlantsStore } from '@/lib/store/plantsStore';
+
+// vanning/gjødsling/sprøyting repeat on an interval, so completing one should
+// queue up the next occurrence. ompotting/hypping/beskjæring/vekk-opp are
+// one-off events seeded from a plan's date arrays (or, for vekk-opp, set
+// explicitly when a plant goes into dvale) — completing one of those must
+// NOT spawn a follow-up via the generic 7-day fallback below.
+const RECURRING_TYPES: TaskType[] = ['vanning', 'gjødsling', 'sprøyting'];
 
 function computeNextDueDate(plant: Plant, type: TaskType, fromDate: Date): string {
   const plan = plant.geminiPlan;
@@ -79,13 +87,26 @@ export const useTasksStore = create<TasksState>()((set, get) => ({
   deleteTasksForPlant: async (plantId) => {
     const { tasks } = get();
     const toDelete = tasks.filter((t) => t.plantId === plantId && !t.completedAt);
-    await Promise.all(
+    const results = await Promise.all(
       toDelete.map((t) =>
-        fetch(`/api/tasks/${t.id}`, { method: 'DELETE' })
+        fetch(`/api/tasks/${t.id}`, { method: 'DELETE' }).then((res) => ({ id: t.id, ok: res.ok || res.status === 404 }))
       )
     );
+    // fetch only rejects on network failure, not on HTTP error responses —
+    // without checking res.ok, a task whose DELETE failed server-side (e.g.
+    // a write-queue conflict) would still be optimistically dropped from
+    // local state below, making the save/regenerate flow that calls this
+    // (see rediger/page.tsx) look like it fully cleared out old tasks when
+    // it didn't. The stale task then survives in the data file and
+    // reappears — sitting there orphaned — on the next full reload, no
+    // longer matching whatever plan replaced it.
+    const deletedIds = new Set(results.filter((r) => r.ok).map((r) => r.id));
+    const failed = results.filter((r) => !r.ok);
+    if (failed.length > 0) {
+      throw new Error(`Kunne ikke slette ${failed.length} oppgave(r) for planten`);
+    }
     set((state) => ({
-      tasks: state.tasks.filter((t) => t.plantId !== plantId || !!t.completedAt),
+      tasks: state.tasks.filter((t) => t.plantId !== plantId || !!t.completedAt || !deletedIds.has(t.id)),
     }));
   },
 
@@ -94,7 +115,6 @@ export const useTasksStore = create<TasksState>()((set, get) => ({
     if (!task) return;
 
     const now = completedDate ? new Date(`${completedDate}T12:00:00`) : new Date();
-    const nextDue = computeNextDueDate(plant, task.type, now);
 
     // Mark current task completed
     const completedUpdates = { completedAt: now.toISOString(), note, fertilizerUsed };
@@ -104,27 +124,54 @@ export const useTasksStore = create<TasksState>()((set, get) => ({
       body: JSON.stringify(completedUpdates),
     });
 
-    // Create next task
-    const nextTaskBody: Omit<CareTask, 'id'> = {
-      plantId: task.plantId,
-      type: task.type,
-      dueDate: nextDue,
-    };
-    const nextRes = await fetch('/api/tasks', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nextTaskBody),
-    });
-    const nextTask: CareTask = await nextRes.json();
+    // Only create a "next" task if this plant+type doesn't already have one
+    // open. Every completion path (manual tap, doNowTask, the watering can,
+    // batch actions) funnels through here, and unconditionally spawning a
+    // fresh "next" task on each one is what let duplicates accumulate: e.g.
+    // completing an early/ad-hoc task while a later one was already queued
+    // left two open tasks for the same plant+type, and the "oldest open
+    // wins" display logic then kept showing the older one as still due even
+    // though the plant had just been cared for.
+    const hasOpenSibling = get().tasks.some(
+      (t) => t.id !== id && t.plantId === task.plantId && t.type === task.type && !t.completedAt
+    );
+
+    let nextTask: CareTask | null = null;
+    if (RECURRING_TYPES.includes(task.type) && !hasOpenSibling) {
+      const nextDue = computeNextDueDate(plant, task.type, now);
+      const nextTaskBody: Omit<CareTask, 'id'> = {
+        plantId: task.plantId,
+        type: task.type,
+        dueDate: nextDue,
+      };
+      const nextRes = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextTaskBody),
+      });
+      nextTask = await nextRes.json();
+    }
 
     set((state) => ({
       tasks: [
         ...state.tasks.map((t) =>
           t.id === id ? { ...t, ...completedUpdates } : t
         ),
-        nextTask,
+        ...(nextTask ? [nextTask] : []),
       ],
     }));
+
+    // Completing the wake-up reminder is the trigger to resume normal care:
+    // flip the plant back to aktiv and regenerate its regular tasks from the
+    // plan, clearing out anything stale left over from before dormancy.
+    if (task.type === 'vekk-opp') {
+      await usePlantsStore.getState().updatePlantStatus(plant.id, 'aktiv');
+      const wokenPlant =
+        usePlantsStore.getState().plants.find((p) => p.id === plant.id) ??
+        { ...plant, status: 'aktiv' as const };
+      await get().deleteTasksForPlant(plant.id);
+      await get().generateTasksForPlant(wokenPlant);
+    }
   },
 
   doNowTask: async (plant, type, note, fertilizerUsed, completedDate) => {
@@ -150,14 +197,16 @@ export const useTasksStore = create<TasksState>()((set, get) => ({
     const task = get().tasks.find((t) => t.id === id);
     if (!task) return;
 
-    const today = toISODate(new Date());
+    // No date filter here: completeTask now only ever creates a "next" task
+    // when no open sibling already exists, so there should be at most one —
+    // whatever its due date — and it only exists because of the completion
+    // being undone here.
     const nextTask = get().tasks.find(
       (t) =>
         t.id !== id &&
         t.plantId === task.plantId &&
         t.type === task.type &&
-        !t.completedAt &&
-        t.dueDate > today
+        !t.completedAt
     );
 
     await fetch(`/api/tasks/${id}`, {

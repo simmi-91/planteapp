@@ -201,6 +201,7 @@ export default function DiagnosePage() {
       hypping: 'Hypping',
       sprøyting: 'Bladdusj',
       beskjæring: 'Beskjæring',
+      'vekk-opp': 'Vekk fra dvale',
     };
 
     const recentLog = tasks

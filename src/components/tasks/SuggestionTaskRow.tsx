@@ -14,6 +14,7 @@ const SUGGESTION_TEXT: Record<TaskType, string> = {
   hypping: 'Kan trenge hypping',
   sprøyting: 'Kan trenge bladdusj',
   beskjæring: 'Kan trenge beskjæring',
+  'vekk-opp': 'Klar til å vekkes fra dvale',
 };
 
 interface SuggestionTaskRowProps {

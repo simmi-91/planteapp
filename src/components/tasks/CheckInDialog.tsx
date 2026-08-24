@@ -32,6 +32,7 @@ const TASK_LABELS: Record<TaskType, string> = {
   hypping: 'hypping',
   sprøyting: 'bladdusj',
   beskjæring: 'beskjæring',
+  'vekk-opp': 'vekk-opp-påminnelse',
 };
 
 const ROLE_LABELS: Record<Role, string> = {

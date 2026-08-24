@@ -7,6 +7,7 @@ export const TASK_BADGE_STYLES: Record<TaskType, string> = {
   hypping: 'bg-violet-100 text-violet-700',
   sprøyting: 'bg-cyan-100 text-cyan-700',
   beskjæring: 'bg-rose-100 text-rose-700',
+  'vekk-opp': 'bg-indigo-100 text-indigo-700',
 };
 
 export const TASK_TYPE_LABELS: Record<TaskType, string> = {
@@ -16,6 +17,7 @@ export const TASK_TYPE_LABELS: Record<TaskType, string> = {
   hypping: 'Hypping',
   sprøyting: 'Bladdusj',
   beskjæring: 'Beskjæring',
+  'vekk-opp': 'Vekk fra dvale',
 };
 
 export type SectionColor = 'blue' | 'amber' | 'neutral';
