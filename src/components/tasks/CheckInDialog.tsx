@@ -71,7 +71,11 @@ export function CheckInDialog({
   const defaultFertilizerId = useSettingsStore((s) => s.settings.defaultFertilizerId);
 
   const recommendedFert = findRecommendedFertilizer(fertilizers, recommendedFertilizerType);
-  const initialFertilizerId = recommendedFert?.id ?? defaultFertilizerId ?? '';
+  // Only meaningful for gjødsling — the field is hidden for every other task
+  // type, so defaulting it there would silently attach the standard
+  // fertilizer to e.g. a vanning log entry that never showed a fertilizer picker.
+  const initialFertilizerId =
+    taskType === 'gjødsling' ? recommendedFert?.id ?? defaultFertilizerId ?? '' : '';
 
   const [note, setNote] = useState('');
   const [fertilizerUsed, setFertilizerUsed] = useState(initialFertilizerId);
@@ -104,7 +108,7 @@ export function CheckInDialog({
     const todayISO = toISODate(new Date());
     onConfirm(
       note.trim() || undefined,
-      fertilizerUsed || undefined,
+      taskType === 'gjødsling' ? fertilizerUsed || undefined : undefined,
       date !== todayISO ? date : undefined,
       taskType === 'gjødsling' ? alsoWater : undefined,
     );

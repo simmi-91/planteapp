@@ -1,14 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Sparkles, Loader2, Check } from 'lucide-react';
+import { ChevronDown, ChevronUp, Sparkles, Loader2, Check, Info } from 'lucide-react';
 import { DailySummaryResponse } from '@/lib/gemini/types';
+
+export type BatchActionItem = { id: string; plantName: string; dayLabel: string };
 
 export type BatchAction = {
   label: string;
   taskIds: string[];
   pullTaskIds: string[];
   daysFromToday: number;
+  /** Every task this action covers (both taskIds and pullTaskIds), for the "which tasks" info list. */
+  items: BatchActionItem[];
 };
 
 type SortBy = 'oppgave' | 'plante' | 'plass';
@@ -36,6 +40,7 @@ export function DailySummaryCard({
 
   const [open, setOpen] = useState(true);
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
+  const [infoOpenLabel, setInfoOpenLabel] = useState<string | null>(null);
   const [doneActions, setDoneActions] = useState<Set<string>>(() => {
     try {
       for (let i = 0; i < localStorage.length; i++) {
@@ -162,20 +167,35 @@ export function DailySummaryCard({
                 );
 
                 if (!action) return null;
+                const infoOpen = infoOpenLabel === label;
 
                 return (
-                  <div key={label} className="flex items-center gap-2">
+                  <div key={label} className="flex flex-col gap-1">
+                  <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleBatch(action)}
                       disabled={loadingAction !== null}
-                      className="flex items-center gap-2 flex-1 px-3 py-2 bg-white rounded-lg border border-[#D4E0CC] text-left hover:bg-[#E8F0E0] transition-colors disabled:opacity-50"
+                      className="flex items-center gap-2 flex-1 min-w-0 px-3 py-2 bg-white rounded-lg border border-[#D4E0CC] text-left hover:bg-[#E8F0E0] transition-colors disabled:opacity-50"
                     >
                       {loadingAction === label ? (
                         <Loader2 size={13} className="text-[#7BAE4F] animate-spin shrink-0" />
                       ) : (
                         <span className="text-[#7BAE4F] text-sm shrink-0">→</span>
                       )}
-                      <span className="text-xs text-[#2D5016]">{label}</span>
+                      <span className="text-xs text-[#2D5016] truncate">{label}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInfoOpenLabel((cur) => (cur === label ? null : label))}
+                      aria-expanded={infoOpen}
+                      aria-label={infoOpen ? 'Skjul hvilke oppgaver dette gjelder' : 'Vis hvilke oppgaver dette gjelder'}
+                      className={`shrink-0 p-2 rounded-lg border transition-colors ${
+                        infoOpen
+                          ? 'bg-[#E8F0E0] border-[#7BAE4F] text-[#2D5016]'
+                          : 'bg-white border-[#D4E0CC] text-[#8FA882] hover:bg-[#E8F0E0] hover:text-[#2D5016]'
+                      }`}
+                    >
+                      <Info size={13} />
                     </button>
                     {hasPull && onBatchToday && (
                       <button
@@ -188,6 +208,16 @@ export function DailySummaryCard({
                         ) : 'Gjør i dag'}
                       </button>
                     )}
+                  </div>
+                  {infoOpen && (
+                    <div className="ml-1 pl-3 border-l-2 border-[#D4E0CC] flex flex-col gap-0.5 py-0.5">
+                      {action.items.map((item) => (
+                        <p key={item.id} className="text-[11px] text-[#8FA882] truncate">
+                          {item.plantName} <span className="text-[#B8C9A8]">· {item.dayLabel}</span>
+                        </p>
+                      ))}
+                    </div>
+                  )}
                   </div>
                 );
               })}

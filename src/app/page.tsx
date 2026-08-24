@@ -531,38 +531,55 @@ export default function HjemPage() {
             if (daysFromToday >= 7) return `neste ${dayName}`;
             return dayName;
         }
-        const byType = new Map<string, { date: string; id: string }[]>();
+        // Origin-day label for an item being moved — "i dag" / "i morgen" /
+        // weekday it's currently sitting on, so the info list under each
+        // batch button can show where each task is coming from.
+        function originDayLabel(date: string): string {
+            const daysFrom = Math.round(
+                (new Date(date).getTime() - new Date(todayISO).getTime()) / 86_400_000
+            );
+            if (daysFrom === 0) return "i dag";
+            if (daysFrom === 1) return "i morgen";
+            const dayName = DAY_NAMES[new Date(date).getDay()];
+            return daysFrom >= 7 ? `neste ${dayName}` : dayName;
+        }
+
+        const byType = new Map<string, { date: string; id: string; plantName: string }[]>();
 
         for (const t of todayTasksRaw) {
             if (t.completedAt || !BATCHABLE.has(t.type)) continue;
             if (!byType.has(t.type)) byType.set(t.type, []);
-            byType.get(t.type)!.push({ date: todayISO, id: t.id });
+            byType.get(t.type)!.push({ date: todayISO, id: t.id, plantName: t.plant.commonName ?? t.plant.name });
         }
         for (const { date, tasks: dayTasks } of upcomingDays.slice(0, 3)) {
             for (const t of dayTasks) {
                 if (!BATCHABLE.has(t.type)) continue;
                 if (!byType.has(t.type)) byType.set(t.type, []);
-                byType.get(t.type)!.push({ date, id: t.id });
+                byType.get(t.type)!.push({ date, id: t.id, plantName: t.plant.commonName ?? t.plant.name });
             }
         }
 
         const actions: BatchAction[] = [];
-        for (const [type, items] of byType) {
-            const uniqueDates = [...new Set(items.map((i) => i.date))].sort();
+        for (const [type, dayItems] of byType) {
+            const uniqueDates = [...new Set(dayItems.map((i) => i.date))].sort();
             if (uniqueDates.length < 2) continue;
             const targetDate = uniqueDates.at(-1)!;
             const daysFromToday = Math.round(
                 (new Date(targetDate).getTime() - new Date(todayISO).getTime()) / 86_400_000
             );
-            const toSnooze = items.filter((i) => i.date < targetDate);
+            const toSnooze = dayItems.filter((i) => i.date < targetDate);
             if (toSnooze.length === 0) continue;
             const dayName = DAY_NAMES[new Date(targetDate).getDay()];
-            const totalCount = toSnooze.length + items.filter((i) => i.date === targetDate).length;
+            const alreadyAtTarget = dayItems.filter((i) => i.date === targetDate);
+            const totalCount = toSnooze.length + alreadyAtTarget.length;
             actions.push({
                 label: `Samle ${BATCH_LABELS[type]} til ${relativeDayLabel(daysFromToday, dayName)} (${totalCount} oppgaver)`,
                 taskIds: toSnooze.map((i) => i.id),
-                pullTaskIds: items.filter((i) => i.date === targetDate).map((i) => i.id),
+                pullTaskIds: alreadyAtTarget.map((i) => i.id),
                 daysFromToday,
+                items: [...toSnooze, ...alreadyAtTarget]
+                    .sort((a, b) => a.date.localeCompare(b.date) || a.plantName.localeCompare(b.plantName, "nb"))
+                    .map((i) => ({ id: i.id, plantName: i.plantName, dayLabel: originDayLabel(i.date) })),
             });
         }
         return actions;

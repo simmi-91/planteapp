@@ -62,6 +62,7 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
     const { locations, pots, fertilizers, settings, updatePot } = useSettingsStore();
 
     const [deleteOpen, setDeleteOpen] = useState(false);
+    const [uncompleteTarget, setUncompleteTarget] = useState<string | null>(null);
     const [archiveOpen, setArchiveOpen] = useState(false);
     const [duplicateOpen, setDuplicateOpen] = useState(false);
     const [duplicating, setDuplicating] = useState<false | "plain" | "history">(false);
@@ -752,8 +753,8 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                                                         </td>
                                                         <td className="pr-2 text-right">
                                                             <button
-                                                                onClick={() => uncompleteTask(t.id)}
-                                                                className="p-1 text-[#D4E0CC] hover:text-[#8FA882] transition-colors opacity-0 group-hover:opacity-100"
+                                                                onClick={() => setUncompleteTarget(t.id)}
+                                                                className="p-1 text-[#8FA882] hover:text-[#2D5016] transition-colors"
                                                                 aria-label="Angre"
                                                                 title="Angre">
                                                                 <Undo2 size={13} />
@@ -1029,6 +1030,49 @@ export default function PlanteDetaljPage({ params }: { params: Promise<{ id: str
                         </Button>
                         <Button variant="destructive" onClick={handleDelete}>
                             Slett
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Undo log entry confirmation dialog */}
+            <Dialog open={uncompleteTarget !== null} onOpenChange={(o) => !o && setUncompleteTarget(null)}>
+                <DialogContent showCloseButton={false}>
+                    <DialogHeader>
+                        <DialogTitle>Angre fullføring</DialogTitle>
+                    </DialogHeader>
+                    <p className="text-sm text-[#8FA882]">
+                        {(() => {
+                            const t = tasks.find((tt) => tt.id === uncompleteTarget);
+                            if (!t) return "Er du sikker på at du vil angre denne loggføringen?";
+                            const dateStr = t.completedAt
+                                ? new Date(t.completedAt).toLocaleDateString("nb-NO", {
+                                      day: "2-digit",
+                                      month: "2-digit",
+                                      year: "numeric",
+                                  })
+                                : "";
+                            return (
+                                <>
+                                    Er du sikker på at du vil angre{" "}
+                                    <span className="font-semibold text-[#2D5016]">{TASK_LABELS[t.type]}</span>
+                                    {dateStr && <> fra {dateStr}</>}?
+                                </>
+                            );
+                        })()}
+                    </p>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setUncompleteTarget(null)}>
+                            Avbryt
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            onClick={() => {
+                                if (uncompleteTarget) uncompleteTask(uncompleteTarget);
+                                setUncompleteTarget(null);
+                            }}
+                        >
+                            Angre
                         </Button>
                     </DialogFooter>
                 </DialogContent>
