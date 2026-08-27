@@ -56,6 +56,11 @@ import { WateringCanSelector, NO_CAN } from "@/components/tasks/WateringCanSelec
 type Tab = "idag" | "kommende";
 type SortBy = "oppgave" | "plante" | "plass";
 
+// How long the AI daily summary is trusted before refetching — deliberately
+// decoupled from task completions (see tasksRef below) so checking off
+// plants while watering never triggers a refetch/re-render on its own.
+const SUMMARY_REFRESH_MINUTES = 30;
+
 type TaskWithPlant = CareTask & {
     plant: Plant;
     locationName: string;
@@ -80,6 +85,18 @@ export default function HjemPage() {
     const plants = usePlantsStore((s) => s.plants);
     const { tasks, completeTask, doNowTask, snoozeTask, uncompleteTask } = useTasksStore();
     const { locations, pots, fertilizers, settings } = useSettingsStore();
+
+    // Mirrored into refs so the periodic daily-summary refresh below can
+    // always read current data without depending on tasks/plants directly —
+    // depending on them would re-run the whole effect (and refetch+re-render
+    // the AI summary text) on every single task completion, which is exactly
+    // what made checking off plants while watering feel sluggish.
+    const tasksRef = useRef(tasks);
+    useEffect(() => { tasksRef.current = tasks; }, [tasks]);
+    const plantsRef = useRef(plants);
+    useEffect(() => { plantsRef.current = plants; }, [plants]);
+    const locationsRef = useRef(locations);
+    useEffect(() => { locationsRef.current = locations; }, [locations]);
 
     const today = new Date();
     const todayISO = toISODate(today);
@@ -125,7 +142,8 @@ export default function HjemPage() {
             if (!key) continue;
             if (key.startsWith("weather-forecast-") && key !== weatherCacheKey) stale.push(key);
             if (key.startsWith("seasonal-tip-") && key !== seasonKey) stale.push(key);
-            if (key.startsWith("daily-ai-summary-v1-") && !key.startsWith(`daily-ai-summary-v1-${todayISO}-`)) stale.push(key);
+            if (key.startsWith("daily-ai-summary-v1-")) stale.push(key); // retired scheme, keyed on task count
+            if (key.startsWith("daily-ai-summary-v2-") && key !== `daily-ai-summary-v2-${todayISO}`) stale.push(key);
         }
         stale.forEach((k) => localStorage.removeItem(k));
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -227,115 +245,129 @@ export default function HjemPage() {
     }, [tasks, todayISO]);
 
     useEffect(() => {
-        if (!settings.geminiModel || !tasks.length || !plants.length) return;
-        const todayStr = toISODate(new Date());
-        const uncompletedCount = tasks.filter(
-            (t) =>
-                !t.completedAt &&
-                t.dueDate <= todayStr &&
-                (!t.snoozedUntil || t.snoozedUntil <= todayStr)
-        ).length;
-        const summaryKey = `daily-ai-summary-v1-${todayStr}-${uncompletedCount}`;
-        const cached = localStorage.getItem(summaryKey);
-        if (cached) {
-            try {
-                setDailySummary(parseGeminiJSON<DailySummaryResponse>(cached));
-            } catch {
-                /* ignore */
-            }
-            return;
-        }
+        if (!settings.geminiModel) return;
 
-        const DAY_NAMES = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
-        const locMap = new Map<
-            string,
-            {
-                name: string;
-                isOutdoor: boolean;
-                tasks: { plantName: string; type: string; daysOverdue: number }[];
-            }
-        >();
-        for (const task of tasks) {
-            if (task.completedAt) continue;
-            if (task.snoozedUntil && task.snoozedUntil > todayStr) continue;
-            if (task.dueDate > todayStr) continue;
-            const plant = plants.find((p) => p.id === task.plantId);
-            if (!plant) continue;
-            const location = locations.find((l) => l.id === plant.locationId);
-            if (!location) continue;
-            if (!locMap.has(location.id)) {
-                locMap.set(location.id, {
-                    name: location.name,
-                    isOutdoor: location.isOutdoor,
-                    tasks: [],
-                });
-            }
-            const daysOverdue =
-                task.dueDate < todayStr
-                    ? Math.round(
-                          (new Date(todayStr).getTime() - new Date(task.dueDate).getTime()) /
-                              86_400_000
-                      )
-                    : 0;
-            locMap
-                .get(location.id)!
-                .tasks.push({
-                    plantName: plant.commonName ?? plant.name,
-                    type: task.type,
-                    daysOverdue,
-                });
-        }
+        function loadOrFetchSummary() {
+            const currentTasks = tasksRef.current;
+            const currentPlants = plantsRef.current;
+            const currentLocations = locationsRef.current;
+            if (!currentTasks.length || !currentPlants.length) return;
 
-        const upcomingByDay: DailySummaryParams["upcomingByDay"] = [];
-        for (let i = 1; i <= 3; i++) {
-            const date = toISODate(addDays(new Date(), i));
-            const dayTasks: { plantName: string; type: string; locationName: string }[] = [];
-            for (const task of tasks) {
+            const todayStr = toISODate(new Date());
+            const summaryKey = `daily-ai-summary-v2-${todayStr}`;
+            const cachedRaw = localStorage.getItem(summaryKey);
+            if (cachedRaw) {
+                try {
+                    const parsed = JSON.parse(cachedRaw) as {
+                        data: DailySummaryResponse;
+                        fetchedAt: number;
+                    };
+                    setDailySummary(parsed.data);
+                    const ageMinutes = (Date.now() - parsed.fetchedAt) / 60_000;
+                    if (ageMinutes < SUMMARY_REFRESH_MINUTES) return;
+                } catch {
+                    /* fall through and refetch */
+                }
+            }
+
+            const DAY_NAMES = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
+            const locMap = new Map<
+                string,
+                {
+                    name: string;
+                    isOutdoor: boolean;
+                    tasks: { plantName: string; type: string; daysOverdue: number }[];
+                }
+            >();
+            for (const task of currentTasks) {
                 if (task.completedAt) continue;
-                if (task.snoozedUntil && task.snoozedUntil > date) continue;
-                const effective =
-                    task.snoozedUntil && task.snoozedUntil >= todayStr
-                        ? task.snoozedUntil
-                        : task.dueDate;
-                if (effective !== date) continue;
-                const plant = plants.find((p) => p.id === task.plantId);
+                if (task.snoozedUntil && task.snoozedUntil > todayStr) continue;
+                if (task.dueDate > todayStr) continue;
+                const plant = currentPlants.find((p) => p.id === task.plantId);
                 if (!plant) continue;
-                const location = locations.find((l) => l.id === plant.locationId);
-                dayTasks.push({
-                    plantName: plant.commonName ?? plant.name,
-                    type: task.type,
-                    locationName: location?.name ?? "",
-                });
+                const location = currentLocations.find((l) => l.id === plant.locationId);
+                if (!location) continue;
+                if (!locMap.has(location.id)) {
+                    locMap.set(location.id, {
+                        name: location.name,
+                        isOutdoor: location.isOutdoor,
+                        tasks: [],
+                    });
+                }
+                const daysOverdue =
+                    task.dueDate < todayStr
+                        ? Math.round(
+                              (new Date(todayStr).getTime() - new Date(task.dueDate).getTime()) /
+                                  86_400_000
+                          )
+                        : 0;
+                locMap
+                    .get(location.id)!
+                    .tasks.push({
+                        plantName: plant.commonName ?? plant.name,
+                        type: task.type,
+                        daysOverdue,
+                    });
             }
-            if (dayTasks.length > 0) {
-                upcomingByDay.push({
-                    date,
-                    dayName: DAY_NAMES[new Date(date).getDay()],
-                    tasks: dayTasks,
-                });
+
+            const upcomingByDay: DailySummaryParams["upcomingByDay"] = [];
+            for (let i = 1; i <= 3; i++) {
+                const date = toISODate(addDays(new Date(), i));
+                const dayTasks: { plantName: string; type: string; locationName: string }[] = [];
+                for (const task of currentTasks) {
+                    if (task.completedAt) continue;
+                    if (task.snoozedUntil && task.snoozedUntil > date) continue;
+                    const effective =
+                        task.snoozedUntil && task.snoozedUntil >= todayStr
+                            ? task.snoozedUntil
+                            : task.dueDate;
+                    if (effective !== date) continue;
+                    const plant = currentPlants.find((p) => p.id === task.plantId);
+                    if (!plant) continue;
+                    const location = currentLocations.find((l) => l.id === plant.locationId);
+                    dayTasks.push({
+                        plantName: plant.commonName ?? plant.name,
+                        type: task.type,
+                        locationName: location?.name ?? "",
+                    });
+                }
+                if (dayTasks.length > 0) {
+                    upcomingByDay.push({
+                        date,
+                        dayName: DAY_NAMES[new Date(date).getDay()],
+                        tasks: dayTasks,
+                    });
+                }
             }
+
+            const todayByLocation = [...locMap.values()];
+            if (todayByLocation.length === 0 && upcomingByDay.length === 0) return;
+
+            setSummaryLoading(true);
+            const prompt = buildDailySummaryPrompt({
+                today: todayStr,
+                todayDayName: DAY_NAMES[new Date().getDay()],
+                todayByLocation,
+                upcomingByDay,
+            });
+            callGemini(prompt, settings.geminiModel)
+                .then((text) => {
+                    const data = parseGeminiJSON<DailySummaryResponse>(text);
+                    localStorage.setItem(
+                        summaryKey,
+                        JSON.stringify({ data, fetchedAt: Date.now() })
+                    );
+                    setDailySummary(data);
+                })
+                .catch(() => {})
+                .finally(() => setSummaryLoading(false));
         }
 
-        const todayByLocation = [...locMap.values()];
-        if (todayByLocation.length === 0 && upcomingByDay.length === 0) return;
-
-        setSummaryLoading(true);
-        const prompt = buildDailySummaryPrompt({
-            today: todayStr,
-            todayDayName: DAY_NAMES[new Date().getDay()],
-            todayByLocation,
-            upcomingByDay,
-        });
-        callGemini(prompt, settings.geminiModel)
-            .then((text) => {
-                const data = parseGeminiJSON<DailySummaryResponse>(text);
-                localStorage.setItem(summaryKey, JSON.stringify(data));
-                setDailySummary(data);
-            })
-            .catch(() => {})
-            .finally(() => setSummaryLoading(false));
+        loadOrFetchSummary();
+        const interval = setInterval(loadOrFetchSummary, SUMMARY_REFRESH_MINUTES * 60_000);
+        return () => clearInterval(interval);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [todayISO, settings.geminiModel, tasks.length, plants.length]);
+    }, [todayISO, settings.geminiModel]);
 
     function resolveTask(task: CareTask): TaskWithPlant | null {
         const plant = plants.find((p) => p.id === task.plantId);
