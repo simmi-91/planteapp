@@ -107,7 +107,11 @@ jobs:
               echo "Deploy successful."
               sudo -u $DEPLOY_USER pm2 status
             else
-              echo "Health check failed! Rolling back to previous version..."
+              echo "Health check failed! Siste feil fra appen:"
+              sudo -u $DEPLOY_USER pm2 logs planteapp --err --lines 30 --nostream || true
+              echo "Rolling back to previous version..."
+              # Gå ut av app/ før den slettes, ellers feiler pm2 med uv_cwd
+              cd /var/www/planteapp
               sudo -u $DEPLOY_USER pm2 stop planteapp
               sudo rm -rf /var/www/planteapp/app
               sudo mv /var/www/planteapp/app_old /var/www/planteapp/app
