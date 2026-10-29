@@ -18,6 +18,8 @@ export type DueTask = {
   locationId: string | null;
   locationName: string | null;
   zoneName: string | null;
+  potId: string | null;
+  potName: string | null;
   taskType: TaskType;
   customLabel: string;
   due: string;
@@ -139,6 +141,7 @@ export async function dueTasks(userId: string, today: string, until: string): Pr
         isOutdoor: locations.isOutdoor,
         humidity: zones.humidity,
         potOnVacation: pots.onVacation,
+        potName: pots.name,
       })
       .from(schedules)
       .innerJoin(plants, eq(plants.id, schedules.plantId))
@@ -165,6 +168,8 @@ export async function dueTasks(userId: string, today: string, until: string): Pr
       locationId: r.locationId,
       locationName: r.locationName,
       zoneName: r.zoneName,
+      potId: p.potId,
+      potName: r.potName,
       taskType: s.taskType,
       customLabel: s.customLabel,
       due,

@@ -23,6 +23,8 @@ export type DueTask = {
   locationId: string | null;
   locationName: string | null;
   zoneName: string | null;
+  potId: string | null;
+  potName: string | null;
   taskType: TaskType;
   customLabel: string;
   due: string;

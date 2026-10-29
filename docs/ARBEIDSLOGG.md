@@ -5,6 +5,18 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #8 Vannkanne, «vannet også», gjødsling per potte (worker-4, Sonnet) ✅
+- **Vannkanne**: chip på I dag («Vannkanne: <gjødsel>»). Når den er på, tar avkrysning av vanning med gjødslingen for samme plante hvis den forfaller innen 3 dager. Merket med gjødselikon, én toast og én Angre for begge. Valget huskes på enheten til dagen er over.
+- **«Vannet også»** i langt-trykk-arket for gjødsling når vanningen forfaller innen 2 dager. På som standard for flytende gjødsel.
+- **Gjødsling per potte**: forfalte gjødslinger for minst to planter i samme potte blir én rad («Eco-pot · 2 planter · Gjødsling»).
+- **Filer**: `components/WateringCan.tsx`, `components/DoneSheet.tsx` og `lib/useLongPress.ts` (flyttet ut av Today.tsx), `lib/wateringCan.ts`. `DueTask` har fått `potId` og `potName`.
+- **Testet**: Playwright mot lokale data (Eco-pot, vannkanne med 18 rader, «vannet også» med ulike gjødseltyper, angre). Data satt tilbake. Koordinator sjekket venstrehånd i mørk modus.
+- **Gjenstår**: potterader og gjødselikon vises ikke i Kommende.
+
+### Runde 3 startet 13:45 (koordinator)
+- Tre nye arbeidere på **Sonnet** (billigere enn Opus): worker-4 #8 vannkanne og gjødsel per potte, worker-5 #9 samle oppgaver og ferie (eier skjemaet), worker-6 #11 vær.
+- Brukerens kvoteregel: ved ~90 % av 5-timersgrensen startes ingen nye arbeidere (høyst én), og aktive arbeidere pauses på et trygt punkt. Planlagt fortsettelse kl. 18:35 (grensen nullstilles 18:30).
+
 ### #6 Arkiv og dvale (worker-1) ✅
 - **Arkiv**: «Arkiver» med dato og notat, «Gjenopprett». Arkivnotatet vises på plantesiden. Logges som milepælene «Arkivert» og «Gjenopprettet».
 - **Dvale**: «Sett i dvale» med vekk-opp-dato (forslag fra v1-planens årsplan, f.eks. 1. februar for Påskelilje), «Vekk opp». Vekk-opp-oppgaven dukker opp på I dag på datoen, og fullføring der vekker planten (angre legger den tilbake i dvale).

@@ -33,6 +33,8 @@ const task = (plantName: string, taskType: DueTask['taskType'], customLabel = ''
   locationId: null,
   locationName: null,
   zoneName: null,
+  potId: null,
+  potName: null,
   taskType,
   customLabel,
   due: '2026-01-15',
