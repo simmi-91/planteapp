@@ -1,11 +1,11 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "e31ecab1-dd43-46ee-8d23-da7607fb2773",
+  "id": "e88ac8a1-0580-491b-85e2-30fcd9e95467",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
-    "events": {
-      "name": "events",
+    "planteapp_events": {
+      "name": "planteapp_events",
       "columns": {
         "id": {
           "name": "id",
@@ -129,10 +129,10 @@
         }
       },
       "foreignKeys": {
-        "events_user_id_users_id_fk": {
-          "name": "events_user_id_users_id_fk",
-          "tableFrom": "events",
-          "tableTo": "users",
+        "planteapp_events_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_events_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_events",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -142,10 +142,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "events_plant_id_plants_id_fk": {
-          "name": "events_plant_id_plants_id_fk",
-          "tableFrom": "events",
-          "tableTo": "plants",
+        "planteapp_events_plant_id_planteapp_plants_id_fk": {
+          "name": "planteapp_events_plant_id_planteapp_plants_id_fk",
+          "tableFrom": "planteapp_events",
+          "tableTo": "planteapp_plants",
           "columnsFrom": [
             "plant_id"
           ],
@@ -157,8 +157,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "events_id": {
-          "name": "events_id",
+        "planteapp_events_id": {
+          "name": "planteapp_events_id",
           "columns": [
             "id"
           ]
@@ -167,8 +167,8 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "fertilizers": {
-      "name": "fertilizers",
+    "planteapp_fertilizers": {
+      "name": "planteapp_fertilizers",
       "columns": {
         "id": {
           "name": "id",
@@ -233,6 +233,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "frequency": {
+          "name": "frequency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "dose": {
           "name": "dose",
           "type": "text",
@@ -268,6 +275,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "quantity_note": {
+          "name": "quantity_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "active": {
           "name": "active",
           "type": "boolean",
@@ -279,10 +293,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "fertilizers_user_id_users_id_fk": {
-          "name": "fertilizers_user_id_users_id_fk",
-          "tableFrom": "fertilizers",
-          "tableTo": "users",
+        "planteapp_fertilizers_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_fertilizers_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_fertilizers",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -294,8 +308,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "fertilizers_id": {
-          "name": "fertilizers_id",
+        "planteapp_fertilizers_id": {
+          "name": "planteapp_fertilizers_id",
           "columns": [
             "id"
           ]
@@ -304,8 +318,8 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "locations": {
-      "name": "locations",
+    "planteapp_locations": {
+      "name": "planteapp_locations",
       "columns": {
         "id": {
           "name": "id",
@@ -326,6 +340,13 @@
           "type": "varchar(120)",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "is_outdoor": {
@@ -369,10 +390,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "locations_user_id_users_id_fk": {
-          "name": "locations_user_id_users_id_fk",
-          "tableFrom": "locations",
-          "tableTo": "users",
+        "planteapp_locations_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_locations_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_locations",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -384,8 +405,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "locations_id": {
-          "name": "locations_id",
+        "planteapp_locations_id": {
+          "name": "planteapp_locations_id",
           "columns": [
             "id"
           ]
@@ -394,8 +415,8 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "photos": {
-      "name": "photos",
+    "planteapp_photos": {
+      "name": "planteapp_photos",
       "columns": {
         "id": {
           "name": "id",
@@ -473,10 +494,10 @@
         }
       },
       "foreignKeys": {
-        "photos_user_id_users_id_fk": {
-          "name": "photos_user_id_users_id_fk",
-          "tableFrom": "photos",
-          "tableTo": "users",
+        "planteapp_photos_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_photos_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_photos",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -486,10 +507,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "photos_plant_id_plants_id_fk": {
-          "name": "photos_plant_id_plants_id_fk",
-          "tableFrom": "photos",
-          "tableTo": "plants",
+        "planteapp_photos_plant_id_planteapp_plants_id_fk": {
+          "name": "planteapp_photos_plant_id_planteapp_plants_id_fk",
+          "tableFrom": "planteapp_photos",
+          "tableTo": "planteapp_plants",
           "columnsFrom": [
             "plant_id"
           ],
@@ -501,8 +522,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "photos_id": {
-          "name": "photos_id",
+        "planteapp_photos_id": {
+          "name": "planteapp_photos_id",
           "columns": [
             "id"
           ]
@@ -511,8 +532,8 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "plants": {
-      "name": "plants",
+    "planteapp_plants": {
+      "name": "planteapp_plants",
       "columns": {
         "id": {
           "name": "id",
@@ -699,10 +720,10 @@
         }
       },
       "foreignKeys": {
-        "plants_user_id_users_id_fk": {
-          "name": "plants_user_id_users_id_fk",
-          "tableFrom": "plants",
-          "tableTo": "users",
+        "planteapp_plants_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_plants_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_plants",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -712,10 +733,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "plants_zone_id_zones_id_fk": {
-          "name": "plants_zone_id_zones_id_fk",
-          "tableFrom": "plants",
-          "tableTo": "zones",
+        "planteapp_plants_zone_id_planteapp_zones_id_fk": {
+          "name": "planteapp_plants_zone_id_planteapp_zones_id_fk",
+          "tableFrom": "planteapp_plants",
+          "tableTo": "planteapp_zones",
           "columnsFrom": [
             "zone_id"
           ],
@@ -725,10 +746,10 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "plants_pot_id_pots_id_fk": {
-          "name": "plants_pot_id_pots_id_fk",
-          "tableFrom": "plants",
-          "tableTo": "pots",
+        "planteapp_plants_pot_id_planteapp_pots_id_fk": {
+          "name": "planteapp_plants_pot_id_planteapp_pots_id_fk",
+          "tableFrom": "planteapp_plants",
+          "tableTo": "planteapp_pots",
           "columnsFrom": [
             "pot_id"
           ],
@@ -740,8 +761,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "plants_id": {
-          "name": "plants_id",
+        "planteapp_plants_id": {
+          "name": "planteapp_plants_id",
           "columns": [
             "id"
           ]
@@ -750,8 +771,8 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "pots": {
-      "name": "pots",
+    "planteapp_pots": {
+      "name": "planteapp_pots",
       "columns": {
         "id": {
           "name": "id",
@@ -820,10 +841,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "pots_user_id_users_id_fk": {
-          "name": "pots_user_id_users_id_fk",
-          "tableFrom": "pots",
-          "tableTo": "users",
+        "planteapp_pots_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_pots_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_pots",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -833,10 +854,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "pots_zone_id_zones_id_fk": {
-          "name": "pots_zone_id_zones_id_fk",
-          "tableFrom": "pots",
-          "tableTo": "zones",
+        "planteapp_pots_zone_id_planteapp_zones_id_fk": {
+          "name": "planteapp_pots_zone_id_planteapp_zones_id_fk",
+          "tableFrom": "planteapp_pots",
+          "tableTo": "planteapp_zones",
           "columnsFrom": [
             "zone_id"
           ],
@@ -848,8 +869,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "pots_id": {
-          "name": "pots_id",
+        "planteapp_pots_id": {
+          "name": "planteapp_pots_id",
           "columns": [
             "id"
           ]
@@ -858,8 +879,8 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "push_subscriptions": {
-      "name": "push_subscriptions",
+    "planteapp_push_subscriptions": {
+      "name": "planteapp_push_subscriptions",
       "columns": {
         "id": {
           "name": "id",
@@ -921,10 +942,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "push_subscriptions_user_id_users_id_fk": {
-          "name": "push_subscriptions_user_id_users_id_fk",
-          "tableFrom": "push_subscriptions",
-          "tableTo": "users",
+        "planteapp_push_subscriptions_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_push_subscriptions_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_push_subscriptions",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -936,16 +957,16 @@
         }
       },
       "compositePrimaryKeys": {
-        "push_subscriptions_id": {
-          "name": "push_subscriptions_id",
+        "planteapp_push_subscriptions_id": {
+          "name": "planteapp_push_subscriptions_id",
           "columns": [
             "id"
           ]
         }
       },
       "uniqueConstraints": {
-        "push_subscriptions_endpoint_hash_unique": {
-          "name": "push_subscriptions_endpoint_hash_unique",
+        "planteapp_push_subscriptions_endpoint_hash_unique": {
+          "name": "planteapp_push_subscriptions_endpoint_hash_unique",
           "columns": [
             "endpoint_hash"
           ]
@@ -953,8 +974,8 @@
       },
       "checkConstraint": {}
     },
-    "schedules": {
-      "name": "schedules",
+    "planteapp_schedules": {
+      "name": "planteapp_schedules",
       "columns": {
         "id": {
           "name": "id",
@@ -1049,10 +1070,10 @@
         }
       },
       "foreignKeys": {
-        "schedules_user_id_users_id_fk": {
-          "name": "schedules_user_id_users_id_fk",
-          "tableFrom": "schedules",
-          "tableTo": "users",
+        "planteapp_schedules_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_schedules_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_schedules",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -1062,10 +1083,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "schedules_plant_id_plants_id_fk": {
-          "name": "schedules_plant_id_plants_id_fk",
-          "tableFrom": "schedules",
-          "tableTo": "plants",
+        "planteapp_schedules_plant_id_planteapp_plants_id_fk": {
+          "name": "planteapp_schedules_plant_id_planteapp_plants_id_fk",
+          "tableFrom": "planteapp_schedules",
+          "tableTo": "planteapp_plants",
           "columnsFrom": [
             "plant_id"
           ],
@@ -1077,8 +1098,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "schedules_id": {
-          "name": "schedules_id",
+        "planteapp_schedules_id": {
+          "name": "planteapp_schedules_id",
           "columns": [
             "id"
           ]
@@ -1087,8 +1108,8 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "sessions": {
-      "name": "sessions",
+    "planteapp_sessions": {
+      "name": "planteapp_sessions",
       "columns": {
         "id": {
           "name": "id",
@@ -1114,10 +1135,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "sessions_user_id_users_id_fk": {
-          "name": "sessions_user_id_users_id_fk",
-          "tableFrom": "sessions",
-          "tableTo": "users",
+        "planteapp_sessions_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_sessions_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_sessions",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -1129,8 +1150,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "sessions_id": {
-          "name": "sessions_id",
+        "planteapp_sessions_id": {
+          "name": "planteapp_sessions_id",
           "columns": [
             "id"
           ]
@@ -1139,8 +1160,8 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "temp_adjustments": {
-      "name": "temp_adjustments",
+    "planteapp_temp_adjustments": {
+      "name": "planteapp_temp_adjustments",
       "columns": {
         "id": {
           "name": "id",
@@ -1201,10 +1222,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "temp_adjustments_user_id_users_id_fk": {
-          "name": "temp_adjustments_user_id_users_id_fk",
-          "tableFrom": "temp_adjustments",
-          "tableTo": "users",
+        "planteapp_temp_adjustments_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_temp_adjustments_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_temp_adjustments",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -1214,10 +1235,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "temp_adjustments_plant_id_plants_id_fk": {
-          "name": "temp_adjustments_plant_id_plants_id_fk",
-          "tableFrom": "temp_adjustments",
-          "tableTo": "plants",
+        "planteapp_temp_adjustments_plant_id_planteapp_plants_id_fk": {
+          "name": "planteapp_temp_adjustments_plant_id_planteapp_plants_id_fk",
+          "tableFrom": "planteapp_temp_adjustments",
+          "tableTo": "planteapp_plants",
           "columnsFrom": [
             "plant_id"
           ],
@@ -1229,8 +1250,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "temp_adjustments_id": {
-          "name": "temp_adjustments_id",
+        "planteapp_temp_adjustments_id": {
+          "name": "planteapp_temp_adjustments_id",
           "columns": [
             "id"
           ]
@@ -1239,8 +1260,8 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "user_settings": {
-      "name": "user_settings",
+    "planteapp_user_settings": {
+      "name": "planteapp_user_settings",
       "columns": {
         "user_id": {
           "name": "user_id",
@@ -1312,10 +1333,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "user_settings_user_id_users_id_fk": {
-          "name": "user_settings_user_id_users_id_fk",
-          "tableFrom": "user_settings",
-          "tableTo": "users",
+        "planteapp_user_settings_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_user_settings_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_user_settings",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -1327,8 +1348,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "user_settings_user_id": {
-          "name": "user_settings_user_id",
+        "planteapp_user_settings_user_id": {
+          "name": "planteapp_user_settings_user_id",
           "columns": [
             "user_id"
           ]
@@ -1337,8 +1358,8 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "users": {
-      "name": "users",
+    "planteapp_users": {
+      "name": "planteapp_users",
       "columns": {
         "id": {
           "name": "id",
@@ -1387,22 +1408,22 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "users_id": {
-          "name": "users_id",
+        "planteapp_users_id": {
+          "name": "planteapp_users_id",
           "columns": [
             "id"
           ]
         }
       },
       "uniqueConstraints": {
-        "users_google_sub_unique": {
-          "name": "users_google_sub_unique",
+        "planteapp_users_google_sub_unique": {
+          "name": "planteapp_users_google_sub_unique",
           "columns": [
             "google_sub"
           ]
         },
-        "users_email_unique": {
-          "name": "users_email_unique",
+        "planteapp_users_email_unique": {
+          "name": "planteapp_users_email_unique",
           "columns": [
             "email"
           ]
@@ -1410,8 +1431,8 @@
       },
       "checkConstraint": {}
     },
-    "zones": {
-      "name": "zones",
+    "planteapp_zones": {
+      "name": "planteapp_zones",
       "columns": {
         "id": {
           "name": "id",
@@ -1439,6 +1460,13 @@
           "type": "varchar(120)",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "light_level": {
@@ -1533,10 +1561,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "zones_user_id_users_id_fk": {
-          "name": "zones_user_id_users_id_fk",
-          "tableFrom": "zones",
-          "tableTo": "users",
+        "planteapp_zones_user_id_planteapp_users_id_fk": {
+          "name": "planteapp_zones_user_id_planteapp_users_id_fk",
+          "tableFrom": "planteapp_zones",
+          "tableTo": "planteapp_users",
           "columnsFrom": [
             "user_id"
           ],
@@ -1546,10 +1574,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "zones_location_id_locations_id_fk": {
-          "name": "zones_location_id_locations_id_fk",
-          "tableFrom": "zones",
-          "tableTo": "locations",
+        "planteapp_zones_location_id_planteapp_locations_id_fk": {
+          "name": "planteapp_zones_location_id_planteapp_locations_id_fk",
+          "tableFrom": "planteapp_zones",
+          "tableTo": "planteapp_locations",
           "columnsFrom": [
             "location_id"
           ],
@@ -1561,8 +1589,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "zones_id": {
-          "name": "zones_id",
+        "planteapp_zones_id": {
+          "name": "planteapp_zones_id",
           "columns": [
             "id"
           ]

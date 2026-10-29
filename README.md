@@ -32,7 +32,7 @@ Push til `main` bygger og deployer via GitHub Actions (`.github/workflows/deploy
 ### Før første deploy av v2 (erstatter v1 på serveren)
 
 1. **Ta vare på v1-dataene:** last ned `/var/www/planteapp/data/` (plants.json, tasks.json, settings.json, images/) til `v1-live-data/` lokalt. Mappen er i `.gitignore`. Deployen rører ikke `data/`, men v1 slutter å kjøre.
-2. **MySQL på serveren:**
+2. **MySQL på serveren:** Alle tabeller har prefikset `planteapp_`, og migreringstabellen heter `__drizzle_migrations_planteapp`, så databasen kan deles med andre apper. Brukeren trenger `CREATE`, `ALTER`, `INDEX`, `REFERENCES` og vanlig lese- og skrivetilgang. Med egen database:
    ```sql
    CREATE DATABASE planteapp CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
    CREATE USER 'planteapp'@'localhost' IDENTIFIED BY '<passord>';

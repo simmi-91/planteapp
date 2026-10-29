@@ -9,6 +9,9 @@ export default defineConfig({
   dialect: 'mysql',
   schema: './src/server/db/schema.ts',
   out: './drizzle',
+  // prodbase deles med andre apper: rør bare planteapp-tabeller
+  tablesFilter: ['planteapp_*'],
+  migrations: { table: '__drizzle_migrations_planteapp' },
   dbCredentials: {
     host: process.env.DB_HOST ?? 'localhost',
     port: Number(process.env.DB_PORT ?? 3307),

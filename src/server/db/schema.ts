@@ -8,7 +8,7 @@ import {
   int,
   json,
   mysqlEnum,
-  mysqlTable,
+  mysqlTableCreator,
   text,
   uniqueIndex,
   varchar,
@@ -16,6 +16,11 @@ import {
 
 // Se docs/design-hendelser-og-logg.md for tankene bak modellen:
 // én hendelseslogg (events) + pleieplan per oppgavetype (schedules). Ingen forhåndsopprettede oppgaverader.
+
+// prodbase deles med andre apper, så alle tabeller får prefiks (som giftlog_ og wish_)
+export const TABLE_PREFIX = 'planteapp_';
+export const MIGRATIONS_TABLE = '__drizzle_migrations_planteapp';
+const mysqlTable = mysqlTableCreator((name) => `${TABLE_PREFIX}${name}`);
 
 const id = () => varchar('id', { length: 36 }).primaryKey();
 const userId = () => varchar('user_id', { length: 36 }).notNull().references(() => users.id, { onDelete: 'cascade' });
