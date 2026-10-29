@@ -23,7 +23,7 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 12 | AI-pleieplan via Gemini (forslag som må godkjennes; dusjing bare når arten trenger det) | 4 | 7 | worker-7 | 🔄 |
 | 13 | Diagnose med chat som kjenner plantens logg | 4 | 1 | worker-8 | 🔄 |
 | 14 | Gjenkjenning av plante og frøpose | 4 | 4 | worker-9 | ✅ |
-| 15 | Lysmåler med kamera, og «Hvor kan den stå?» | 4 | 2 | – | ⬜ |
+| 15 | Lysmåler med kamera, og «Hvor kan den stå?» | 4 | 2 | worker-9 | 🔄 |
 
 ## Oppgavene i detalj
 
@@ -103,7 +103,8 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 - Bildet som ble brukt kan bli plantens første bilde.
 
 ### 15. Lysmåler og «Hvor kan den stå?»
-Detaljeres når runden starter.
+- **Lysmåler** i sonens skjema: kameraet (bakkamera, getUserMedia) måler gjennomsnittlig lysstyrke i et sentralt felt og gir en av fire kategorier (mørkt, skygge, indirekte, sol) med et grovt lux-anslag. Ikke presise lux-tall. Forklar at man skal holde telefonen der planten står, med kameraet mot vinduet. «Bruk» setter sonens lys og lux (sommer/vinter etter måned).
+- **«Hvor kan den stå?»** på plantesiden: Gemini rangerer brukerens soner (lys, luftfuktighet, ute/inne, temperatur, regn) for planten: god / ok / dårlig med begrunnelse. «Flytt hit» lager milepælen Flyttet (#5).
 
 ## Regler for arbeiderne
 - Les `CLAUDE.md`. **Ikke commit, ikke push.** Endringene blir liggende i worktreen. Koordinatoren fører dem inn.
@@ -117,7 +118,7 @@ Detaljeres når runden starter.
 
 ## Logg
 - 2026-10-29: Planen laget. Runde 1 startet (oppgave 1, 2 og 3).
-- 2026-10-29: #14 ferdig. worker-9 venter (#15 detaljeres når #12 og #13 er inne).
+- 2026-10-29: #14 ferdig. worker-9 får #15.
 - 2026-10-29: Runde 4 startet med tre Opus-arbeidere: worker-7 (#12), worker-8 (#13), worker-9 (#14). Felles Gemini-klient lagt til av koordinator.
 - 2026-10-29: #10 ferdig. Runde 3 er ferdig.
 - 2026-10-29: #11 ferdig. worker-5 og worker-6 er ledige; runde 4 (AI) venter på brukeren.
