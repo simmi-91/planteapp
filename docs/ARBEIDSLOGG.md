@@ -5,6 +5,9 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### Pause: bruksgrensen nærmer seg (koordinator)
+- Brukeren fikk varselet «approaching session usage limit». worker-7 (#12) og worker-9 (#15) fikk beskjed om å stoppe på et trygt punkt, rydde testdata og rapportere. Ingen nye arbeidere startes. Planlagt fortsettelse kl. 18:35.
+
 ### #13 Diagnose med chat (worker-8, Opus) ✅
 - **Side** `/planter/:id/diagnose` (lenke ved «+ Hendelse»): 1–3 bilder og beskrivelse, «Analyser». Viser frisk/syk, diagnose, årsak, behandling, forebygging og alvorlighet.
 - **Chat**: oppfølgingsspørsmål som kjenner bildene, planten, plasseringen og loggen (svarte riktig på når den sist ble vannet).
