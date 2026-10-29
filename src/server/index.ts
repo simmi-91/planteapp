@@ -11,6 +11,7 @@ import { env, isProd } from './env';
 import { startPushTicker } from './lib/push';
 import { eventRoutes } from './routes/events';
 import { fertilizerRoutes } from './routes/fertilizers';
+import { identifyRoutes } from './routes/identify';
 import { locationRoutes, zoneRoutes } from './routes/locations';
 import { photoRoutes } from './routes/photos';
 import { plantEditRoutes } from './routes/plantEdit';
@@ -40,6 +41,8 @@ const api = new Hono()
   .route('/plants', plantRoutes)
   .route('/plants', plantEditRoutes)
   .route('/plants', plantPlanRoutes)
+  .use('/identify/*', requireAuth)
+  .route('/identify', identifyRoutes)
   .use('/locations/*', requireAuth)
   .route('/locations', locationRoutes)
   .use('/zones/*', requireAuth)

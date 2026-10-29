@@ -5,6 +5,13 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #14 Gjenkjenning av plante og frøpose (worker-9, Opus) ✅
+- **Ny plante**: «Gjenkjenn fra bilde» og «Les frøpose» øverst i skjemaet. Arket viser forslaget med sikkerhet (advarsel ved lav), 2–3 alternativer å velge mellom, og «Legg bildet til plantens bilder».
+- **Fyller ut**: navn, vanlig navn, latinsk navn, levetid og notater. Frøpose gir «Tomat 'Gardener's Delight'» og såtips (såing, forkultivering, utplanting, avstand, modningstid) i notatene. Prompten får by og måned.
+- **API**: `POST /identify/plant` og `POST /identify/seed-packet` (bilde skaleres til 1600 px før Gemini). Ikke en plante/frøpose på bildet gir 422.
+- **Testet**: 5 ekte Gemini-kall (Physalis og Pilea riktig, frøpose lest riktig, kvittering og feil type gir 422), 9 tester, Playwright 360px med mocket svar. Ingen testdata igjen.
+- **Gjenstår**: lagring av ny plante med det gjenkjente bildet er ikke testet ende til ende (samme opplasting som skjemaets andre bilder).
+
 ### Runde 4 startet, felles Gemini-klient (koordinator)
 - `src/server/lib/gemini.ts`: kaller Gemini bare fra serveren, JSON-svar valideres med zod (ett nytt forsøk ved ugyldig svar), grense 60 kall per bruker per time, tydelige feil for manglende nøkkel og brukt kvote. Testet live med `gemini-3.1-flash-lite` og `gemini-3.5-flash`.
 - `GEMINI_MODEL` i env (standard `gemini-3.1-flash-lite`, samme som v1).

@@ -2,8 +2,10 @@ import { Camera, ChevronLeft, Droplets, FlaskConical, ImagePlus, Layers, ShowerH
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BottomSheet } from '../components';
+import { IdentifyButtons } from '../components/IdentifySheet';
 import { api } from '../lib/api';
 import { useHandedness } from '../lib/hooks';
+import type { IdentifyFill } from '../lib/identify';
 import { intOrNull, POT_MATERIALS, str, textOrNull, useLocations, usePots } from '../lib/inventory';
 import {
   deletePhoto,
@@ -176,6 +178,23 @@ function PlantForm({ data }: { data?: PlantEditData }) {
   const repotted =
     !!data && (before.potId !== after.potId || before.inGround !== after.inGround || before.potDiameterCm !== after.potDiameterCm || before.potMaterial !== after.potMaterial);
 
+  // Gjenkjenning: fyll feltene, legg såtips/notater til eksisterende notater og ta med bildet
+  function applyIdentified(r: IdentifyFill) {
+    setF((p) => ({
+      ...p,
+      name: r.name,
+      commonName: r.commonName ?? p.commonName,
+      latinName: r.latinName ?? p.latinName,
+      lifespan: r.lifespan ?? p.lifespan,
+      notes: r.notes ? [p.notes.trim(), r.notes].filter(Boolean).join('\n\n') : p.notes,
+    }));
+    const photo = r.photo;
+    if (photo) {
+      const item = { file: photo.file, url: URL.createObjectURL(photo.file) };
+      setPending((list) => (list.some((x) => x.file === photo.file) ? list : photo.first ? [item, ...list] : [...list, item]));
+    }
+  }
+
   function choosePot(potId: string | null) {
     const pot = pots.find((p) => p.id === potId);
     // En delt potte står et sted; planten følger med
@@ -258,6 +277,7 @@ function PlantForm({ data }: { data?: PlantEditData }) {
     >
       <BackLink id={plantId} />
       <h1 className="text-3xl font-bold">{data ? 'Rediger plante' : 'Ny plante'}</h1>
+      {!data && <IdentifyButtons onApply={applyIdentified} />}
 
       <Card title="Bilder">
         {plantId ? (
