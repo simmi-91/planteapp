@@ -4,39 +4,17 @@ import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { events, fertilizers, locations, photos, plants, pots, tempAdjustments, zones } from '../db/schema';
 import { plantSchedules, userToday } from '../lib/due';
+import { restorableFields, suggestWakeUp } from '../lib/lifecycle';
 import { UUID_RE } from '../lib/validate';
-import { plantEventRoutes, restorableFields } from './plantEvents';
+import { plantEventRoutes } from './plantEvents';
+import { plantStatusRoutes } from './plantStatus';
 
 // «Sist stelt»-ikonene i listen
 const LAST_DONE_TYPES = ['vanning', 'gjødsling'];
 
 export const plantRoutes = new Hono<AuthEnv>()
-  // Valg for skjemaene: soner gruppert per rom, og potter. Full CRUD ligger i innstillingene.
-  .get('/options', async (c) => {
-    const userId = c.get('user').id;
-    const [locs, zoneRows, potRows] = await Promise.all([
-      db
-        .select({ id: locations.id, name: locations.name, isOutdoor: locations.isOutdoor })
-        .from(locations)
-        .where(eq(locations.userId, userId))
-        .orderBy(asc(locations.sortOrder), asc(locations.name)),
-      db
-        .select({ id: zones.id, name: zones.name, locationId: zones.locationId })
-        .from(zones)
-        .where(eq(zones.userId, userId))
-        .orderBy(asc(zones.sortOrder), asc(zones.name)),
-      db
-        .select({ id: pots.id, name: pots.name, zoneId: pots.zoneId, sizeLiters: pots.sizeLiters, diameterCm: pots.diameterCm, material: pots.material })
-        .from(pots)
-        .where(eq(pots.userId, userId))
-        .orderBy(asc(pots.name)),
-    ]);
-    return c.json({
-      locations: locs.map((l) => ({ ...l, zones: zoneRows.filter((z) => z.locationId === l.id).map(({ locationId: _l, ...z }) => z) })),
-      pots: potRows,
-    });
-  })
   .route('/:id/events', plantEventRoutes)
+  .route('/:id', plantStatusRoutes)
   .get('/', async (c) => {
     const userId = c.get('user').id;
     const [rows, last] = await Promise.all([
@@ -153,6 +131,8 @@ export const plantRoutes = new Hono<AuthEnv>()
     return c.json({
       today,
       plant: rest,
+      // Forslag til vekk-opp-dato fra AI-planen, brukes i «Sett i dvale»
+      wakeSuggestion: suggestWakeUp(plant.aiPlan, today),
       zone: zone && { id: zone.id, name: zone.name, lightLevel: zone.lightLevel, humidity: zone.humidity },
       location: location && { id: location.id, name: location.name, isOutdoor: location.isOutdoor },
       pot: pot && {

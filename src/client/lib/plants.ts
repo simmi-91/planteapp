@@ -54,14 +54,20 @@ export type PlantEvent = {
   restorable: PlantField[];
 };
 
-export type PlantField = 'zoneId' | 'potId' | 'potDiameterCm' | 'potMaterial' | 'hasDrainage' | 'soil' | 'inGround';
+export type PlantField =
+  | 'zoneId'
+  | 'potId'
+  | 'potDiameterCm'
+  | 'potMaterial'
+  | 'hasDrainage'
+  | 'soil'
+  | 'inGround'
+  | 'status'
+  | 'wakeUpOn'
+  | 'archivedAt'
+  | 'archiveNote';
 
 export type Adjustment = { id: string; eventId: string | null; taskType: TaskType; factor: number; reason: string; endsOn: string };
-
-export type PlantOptions = {
-  locations: { id: string; name: string; isOutdoor: boolean; zones: { id: string; name: string }[] }[];
-  pots: { id: string; name: string; zoneId: string | null; sizeLiters: string | null; diameterCm: number | null; material: string | null }[];
-};
 
 export type PlantSet = Partial<{
   zoneId: string | null;
@@ -125,15 +131,14 @@ export type PlantDetail = {
   events: PlantEvent[];
   photos: PlantPhoto[];
   adjustments: Adjustment[];
+  /** Forslag til vekk-opp-dato fra AI-planens årsplan */
+  wakeSuggestion: string | null;
 };
 
 export const usePlants = () => useQuery({ queryKey: ['plants'], queryFn: () => api<PlantListItem[]>('/plants') });
 
 export const usePlant = (id: string) =>
   useQuery({ queryKey: ['plants', id], queryFn: () => api<PlantDetail>(`/plants/${encodeURIComponent(id)}`) });
-
-export const usePlantOptions = () =>
-  useQuery({ queryKey: ['plant-options'], queryFn: () => api<PlantOptions>('/plants/options'), staleTime: 5 * 60_000 });
 
 /** Hendelser endrer både planten, listen og fristene på I dag */
 function useEventMutation<V, R>(fn: (vars: V) => Promise<R>) {
@@ -155,6 +160,14 @@ export const useUpdateEvent = (plantId: string) =>
 export const useDeleteEvent = (plantId: string) =>
   useEventMutation(({ id, restore }: { id: string; restore: boolean }) =>
     api<{ ok: true; restored: PlantField[] }>(`/plants/${plantId}/events/${id}${restore ? '?restore=1' : ''}`, json('DELETE')),
+  );
+
+export type StatusAction = 'archive' | 'unarchive' | 'dormancy' | 'wake';
+
+/** Arkiver, gjenopprett, sett i dvale og vekk opp. Logges som milepæler på serveren. */
+export const usePlantStatus = (plantId: string) =>
+  useEventMutation(({ action, ...body }: { action: StatusAction; date?: string; note?: string | null; wakeUpOn?: string | null }) =>
+    api<{ eventId: string }>(`/plants/${plantId}/${action}`, json('POST', body)),
   );
 
 // --- Datoer ---

@@ -78,6 +78,8 @@ const labels: Record<string, string> = {
   dvale: 'Gikk i dvale',
   våknet: 'Våknet',
   ferdig: 'Ferdig for sesongen',
+  arkivert: 'Arkivert',
+  gjenopprettet: 'Gjenopprettet',
   'ny-jord': 'Ny jord',
   rotbeskåret: 'Rotbeskåret',
   'gravd-opp': 'Gravd opp',

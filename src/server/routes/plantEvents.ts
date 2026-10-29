@@ -6,16 +6,13 @@ import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { events, photos, plants, pots, schedules, tempAdjustments, zones } from '../db/schema';
 import { addDays, userToday } from '../lib/due';
-import { MILESTONE_ADJUSTMENTS, MILESTONE_TYPES, PLANT_FIELDS, POT_MATERIALS, type PlantField } from '../lib/milestones';
+import { applyPlantChanges, restorePlantChanges, type Changes, type ScheduleState, type Tx } from '../lib/lifecycle';
+import { MILESTONE_ADJUSTMENTS, MILESTONE_TYPES, POT_MATERIALS } from '../lib/milestones';
 import { dateSchema, idSchema, jsonBody, UUID_RE } from '../lib/validate';
 
 // Milepæler på én plante: POST /plants/:id/events, PATCH og DELETE /plants/:id/events/:eventId.
 // Stell (fra I dag) kan bare slettes herfra.
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-type Plant = typeof plants.$inferSelect;
-type Changes = Record<string, { from: unknown; to: unknown }>;
-type ScheduleState = { scheduleId?: string; dueOn: string | null; snoozedUntil: string | null };
 
 const plantSet = z
   .object({
@@ -59,8 +56,6 @@ const isTemplate = (t: string) => (MILESTONE_TYPES as readonly string[]).include
 
 /** Månedspresisjon lagres som den 1. i måneden */
 const normDate = (date: string, precision: 'day' | 'month') => (precision === 'month' ? `${date.slice(0, 7)}-01` : date);
-
-const sameValue = (a: unknown, b: unknown) => (a ?? null) === (b ?? null);
 
 async function ownPlant(userId: string, id: string) {
   if (!UUID_RE.test(id)) return null;
@@ -107,12 +102,6 @@ async function addAdjustments(tx: Tx, userId: string, plantId: string, eventId: 
   }
 }
 
-/** Planfeltene i changes som fortsatt har «til»-verdien, og kan settes tilbake */
-export function restorableFields(plant: Plant, changes: Changes | null) {
-  if (!changes) return [];
-  return PLANT_FIELDS.filter((f) => f in changes && sameValue(plant[f], changes[f].to));
-}
-
 export const plantEventRoutes = new Hono<AuthEnv>()
   .post('/', async (c) => {
     const userId = c.get('user').id;
@@ -127,16 +116,10 @@ export const plantEventRoutes = new Hono<AuthEnv>()
     const refError = await validRefs(userId, set);
     if (refError) return c.json({ error: refError }, 400);
 
-    // Bare felt som faktisk endres havner i changes
-    const changes: Changes = {};
-    for (const f of PLANT_FIELDS) {
-      if (!(f in set)) continue;
-      const to = set[f] === '' ? null : (set[f] ?? null);
-      if (!sameValue(plant[f], to)) changes[f] = { from: plant[f] ?? null, to };
-    }
-
     const id = randomUUID();
-    await db.transaction(async (tx) => {
+    const changes = await db.transaction(async (tx) => {
+      // Bare felt som faktisk endres havner i changes
+      const changes: Changes = await applyPlantChanges(tx, plant, { ...set, ...(set.soil === '' && { soil: null }) });
       // Ompottet fullfører en planlagt ompotting
       if (type === 'ompottet') {
         const [s] = await tx
@@ -164,11 +147,8 @@ export const plantEventRoutes = new Hono<AuthEnv>()
         changes: Object.keys(changes).length ? changes : null,
         source: 'app',
       });
-      const update = Object.fromEntries(PLANT_FIELDS.filter((f) => f in changes).map((f) => [f, changes[f].to])) as Partial<
-        Pick<Plant, PlantField>
-      >;
-      if (Object.keys(update).length) await tx.update(plants).set(update).where(eq(plants.id, plant.id));
       await addAdjustments(tx, userId, plant.id, id, type, occurredOn, today);
+      return changes;
     });
     return c.json({ eventId: id, changes }, 201);
   })
@@ -229,9 +209,8 @@ export const plantEventRoutes = new Hono<AuthEnv>()
     if (!e) return c.json({ error: 'Fant ikke hendelsen' }, 404);
 
     const changes = (e.changes ?? null) as Changes | null;
-    const restored = restore ? restorableFields(plant, changes) : [];
 
-    await db.transaction(async (tx) => {
+    const restored = await db.transaction(async (tx) => {
       const from = changes?.schedule?.from as ScheduleState | undefined;
       if (from) {
         // Som /events/undo, men bare hvis ingen nyere stell av typen har flyttet planen videre
@@ -262,14 +241,12 @@ export const plantEventRoutes = new Hono<AuthEnv>()
             .where(and(eq(schedules.userId, userId), where));
         }
       }
-      if (restored.length) {
-        const update = Object.fromEntries(restored.map((f) => [f, changes![f].from])) as Partial<Pick<Plant, PlantField>>;
-        await tx.update(plants).set(update).where(eq(plants.id, plant.id));
-      }
+      const restored = restore ? await restorePlantChanges(tx, userId, plant.id, changes) : [];
       await tx.delete(tempAdjustments).where(and(eq(tempAdjustments.eventId, e.id), eq(tempAdjustments.userId, userId)));
       // Bildene blir liggende i galleriet
       await tx.update(photos).set({ eventId: null }).where(and(eq(photos.eventId, e.id), eq(photos.userId, userId)));
       await tx.delete(events).where(eq(events.id, e.id));
+      return restored;
     });
     return c.json({ ok: true as const, restored });
   });

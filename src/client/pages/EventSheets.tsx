@@ -7,20 +7,28 @@ import {
   formatDate,
   useCreateMilestone,
   useDeleteEvent,
-  usePlantOptions,
   useUpdateEvent,
   type PlantDetail,
   type PlantEvent,
   type PlantField,
-  type PlantOptions,
   type PlantSet,
 } from '../lib/plants';
-import { capitalize } from '../lib/tasks';
+import { useLocations, usePots, type Location, type Pot } from '../lib/inventory';
+import { capitalize, localToday } from '../lib/tasks';
 import { isTaskType, taskTypes } from '../lib/taskTypes';
 
 const field = 'mt-1 block w-full rounded-2xl bg-bg px-3 py-2.5 text-base';
 
 // --- Visning av endringer ---
+
+type Options = { locations: Location[]; pots: Pot[] };
+
+/** Steder med soner og potter fra innstillingene */
+function useOptions() {
+  const locations = useLocations();
+  const pots = usePots();
+  return { data: locations.data && pots.data ? ({ locations: locations.data, pots: pots.data } satisfies Options) : undefined };
+}
 
 const fieldLabels: Record<PlantField, string> = {
   zoneId: 'Plassering',
@@ -30,9 +38,13 @@ const fieldLabels: Record<PlantField, string> = {
   hasDrainage: 'Drenering',
   soil: 'Jord',
   inGround: 'I bakken',
+  status: 'Status',
+  wakeUpOn: 'Vekk opp',
+  archivedAt: 'Arkivert',
+  archiveNote: 'Arkivnotat',
 };
 
-function zoneName(options: PlantOptions | undefined, id: string) {
+function zoneName(options: Options | undefined, id: string) {
   for (const l of options?.locations ?? []) {
     const z = l.zones.find((z) => z.id === id);
     if (z) return `${l.name} · ${z.name}`;
@@ -40,15 +52,18 @@ function zoneName(options: PlantOptions | undefined, id: string) {
   return 'Ukjent sone';
 }
 
-function valueText(f: PlantField, v: unknown, options: PlantOptions | undefined) {
+function valueText(f: PlantField, v: unknown, options: Options | undefined, today: string) {
   if (v === null || v === undefined || v === '') {
-    return f === 'zoneId' ? 'Uten sone' : f === 'potId' ? 'Egen potte' : 'Ukjent';
+    return f === 'zoneId' ? 'Uten sone' : f === 'potId' ? 'Egen potte' : f === 'archivedAt' ? 'Ikke arkivert' : f === 'wakeUpOn' || f === 'archiveNote' ? 'Ingen' : 'Ukjent';
   }
   switch (f) {
     case 'zoneId':
       return zoneName(options, String(v));
     case 'potId':
       return options?.pots.find((p) => p.id === v)?.name ?? 'Ukjent potte';
+    case 'wakeUpOn':
+    case 'archivedAt':
+      return formatDate(String(v), today);
     case 'potDiameterCm':
       return `${v} cm`;
     case 'hasDrainage':
@@ -61,13 +76,14 @@ function valueText(f: PlantField, v: unknown, options: PlantOptions | undefined)
 
 /** «Plassering: Kontor · Vindu vest → Stue · Ved TV» */
 export function ChangeList({ changes }: { changes: NonNullable<PlantEvent['changes']> }) {
-  const options = usePlantOptions().data;
+  const options = useOptions().data;
+  const today = localToday();
   const entries = Object.entries(changes) as [PlantField, { from: unknown; to: unknown }][];
   return (
     <ul className="space-y-0.5">
       {entries.map(([f, c]) => (
         <li key={f}>
-          <span className="text-subtle">{fieldLabels[f] ?? f}:</span> {valueText(f, c.from, options)} → {valueText(f, c.to, options)}
+          <span className="text-subtle">{fieldLabels[f] ?? f}:</span> {valueText(f, c.from, options, today)} → {valueText(f, c.to, options, today)}
         </li>
       ))}
     </ul>
@@ -183,7 +199,7 @@ export function NewEventSheet({ data, onClose }: { data: PlantDetail; onClose: (
   const { plant: p, today } = data;
   const [template, setTemplate] = useState<MilestoneTemplate | null>(null);
   const create = useCreateMilestone(p.id);
-  const options = usePlantOptions();
+  const options = useOptions();
 
   const [customType, setCustomType] = useState('');
   const [date, setDate] = useState<DateValue>({ date: today, precision: 'day' });

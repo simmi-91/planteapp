@@ -4,6 +4,7 @@ import { db } from '../db/client';
 import { events, schedules, userSettings } from '../db/schema';
 import { addDays, ONE_OFF, userToday } from './due';
 import { factorText, nextLearnedFactor, type LearnAnswer } from './learning';
+import { wakePlant } from './lifecycle';
 
 // Fullfør og utsett, felles for /tasks og handlingsknappene i push-varselet
 
@@ -43,6 +44,8 @@ export async function completeSchedules(
       if (s.taskType === 'gjødsling' && outcome === 'utført' && item.fertilizerId === undefined) {
         fertilizerId = settings?.defaultFertilizerId ?? null;
       }
+      // Fullført vekk-opp vekker planten; endringen lagres på hendelsen så angre setter den tilbake
+      const woke = s.taskType === 'vekk-opp' && outcome === 'utført' ? await wakePlant(tx, userId, s.plantId) : {};
       const id = randomUUID();
       await tx.insert(events).values({
         id,
@@ -54,7 +57,7 @@ export async function completeSchedules(
         occurredOn: item.occurredOn ?? today,
         note: item.note || null,
         fertilizerId,
-        changes: { schedule: { from, to } },
+        changes: { schedule: { from, to }, ...woke },
         source,
       });
       await tx

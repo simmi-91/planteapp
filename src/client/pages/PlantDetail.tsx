@@ -1,4 +1,4 @@
-import { ArrowLeft, Flag, Leaf, Pencil, Plus, Stethoscope, X } from 'lucide-react';
+import { ArrowLeft, Flag, Leaf, Plus, Stethoscope, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { HandedRow } from '../components';
@@ -20,6 +20,7 @@ import {
 import { capitalize, daysBetween, relativeDay } from '../lib/tasks';
 import { isTaskType, taskTypes } from '../lib/taskTypes';
 import { ChangeList, EditEventSheet, NewEventSheet } from './EventSheets';
+import { StatusActions } from './StatusSheets';
 
 const skipText: Record<DueSkip, string> = {
   avslått: 'Avslått',
@@ -117,9 +118,6 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
 
       <div>
         <h1 className="text-3xl font-bold break-words">{p.name}</h1>
-        <Link to={`/planter/${p.id}/rediger`} className="mt-1 inline-flex min-h-9 items-center gap-1 rounded-full bg-muted px-3 text-sm">
-          <Pencil size={14} aria-hidden /> Rediger
-        </Link>
         {p.latinName && <p className="text-subtle italic">{p.latinName}</p>}
         {p.commonName && p.commonName !== p.name && <p className="text-sm text-subtle">{p.commonName}</p>}
         <div className="mt-2 flex flex-wrap gap-2 text-sm">
@@ -128,8 +126,10 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
           {(p.onVacation || pot?.onVacation) && <Badge>Ferie{!p.onVacation && pot ? ' (potta)' : ''}</Badge>}
           {p.lifespan && <Badge>{p.lifespan === 'staude' ? 'Staude' : 'Ettårig'}</Badge>}
         </div>
-        {archived && p.archiveNote && <p className="mt-2 text-sm text-subtle">{p.archiveNote}</p>}
+        {archived && p.archiveNote && <p className="mt-2 text-sm whitespace-pre-line text-subtle">{p.archiveNote}</p>}
       </div>
+
+      <StatusActions data={data} />
 
       <Card title="Om planten">
         <dl className="space-y-2 text-sm">
@@ -155,7 +155,7 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
           <p className="text-sm text-subtle">Ingen pleieplan ennå.</p>
         ) : (
           <ul className="space-y-3">
-            {sortSchedules(data.schedules).map((s) => (
+            {sortSchedules(data.schedules.filter((s) => s.taskType !== 'vekk-opp' || p.status === 'dvale')).map((s) => (
               <li key={s.id}>
                 <ScheduleRow schedule={s} today={today} />
               </li>
@@ -340,6 +340,9 @@ function CareEntry({ event: e, today }: { event: PlantEvent; today: string }) {
 
 function Milestone({ event: e, today }: { event: PlantEvent; today: string }) {
   const diagnosis = parseDiagnosis(e.note);
+  // Arkiv og status sier tittelen selv; vis bare resten (f.eks. vekk-opp-dato)
+  const shown = Object.entries(e.changes ?? {}).filter(([f]) => !['archivedAt', 'archiveNote', 'status'].includes(f));
+  const changes = shown.length ? (Object.fromEntries(shown) as NonNullable<PlantEvent['changes']>) : null;
   const Icon = diagnosis ? Stethoscope : (templateFor(e.type)?.icon ?? Flag);
   return (
     <div className="rounded-2xl bg-accent p-3 text-sm">
@@ -353,9 +356,9 @@ function Milestone({ event: e, today }: { event: PlantEvent; today: string }) {
           {e.actions && e.actions.length > 0 && (
             <p className="mt-1">{e.actions.map(milestoneLabel).join(', ')}</p>
           )}
-          {e.changes && (
+          {changes && (
             <div className="mt-1">
-              <ChangeList changes={e.changes} />
+              <ChangeList changes={changes} />
             </div>
           )}
         </div>

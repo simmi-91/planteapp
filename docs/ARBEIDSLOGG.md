@@ -5,6 +5,15 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #6 Arkiv og dvale (worker-1) ✅
+- **Arkiv**: «Arkiver» med dato og notat, «Gjenopprett». Arkivnotatet vises på plantesiden. Logges som milepælene «Arkivert» og «Gjenopprettet».
+- **Dvale**: «Sett i dvale» med vekk-opp-dato (forslag fra v1-planens årsplan, f.eks. 1. februar for Påskelilje), «Vekk opp». Vekk-opp-oppgaven dukker opp på I dag på datoen, og fullføring der vekker planten (angre legger den tilbake i dvale).
+- **Tilbakestilling**: alle fire kan settes tilbake ved å slette milepælen, med mekanismen fra #5. Felles logikk i `lib/lifecycle.ts`.
+- **API** (`routes/plantStatus.ts`): `POST /plants/:id/archive|unarchive|dormancy|wake`, `wakeSuggestion` i `GET /plants/:id`. `GET /plants/options` er fjernet (klienten bruker `/locations` og `/pots`).
+- **Testet**: alle overganger og tilbakestilling, vekk-opp fra I dag og angre, 360px lys/mørk. Data satt tilbake.
+- **Koordinator**: løste importkonflikt i `lib/care.ts` mot #7 (læring og vekking ligger begge i fullføringen), flyttet «Rediger» inn på knapperaden med «Vekk opp»/«Arkiver» på tommelsiden.
+- **Gjenstår**: endret dato på en arkivert-milepæl flytter ikke `archivedAt`.
+
 ### #7 Smart plan: læring og forklaring (worker-3) ✅
 - **«Var jorden tørr?»** vises når vanning fullføres minst 2 dager før fristen (Ja → ×0,9, svaret i `soilWasDry`). **«Er jorden fortsatt fuktig?»** ved utsett av vanning (Ja → ×1,08). Faktoren holdes mellom 0,6 og 1,6. Vanlig trykk på eller etter fristen spør ikke, og spørsmålet blokkerer ikke.
 - **Angre** tar også læringen tilbake, både for fullføring og utsett.
