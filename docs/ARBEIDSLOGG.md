@@ -5,6 +5,15 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #1 Planter: liste og detalj (worker-1) ✅
+- **Liste** (`/planter`): søk på navn og latinsk navn, filter Aktive/Dvale/Arkiverte og rom, gruppert per rom, «sist stelt» for vanning og gjødsling. Filtrene ligger i URL-en.
+- **Detalj** (`/planter/:id`): stort bilde (fullskjerm 1600), om planten, pleieplan med intervall og neste frist (avslåtte dempet), logg med hoppet over og milepæler, v1-diagnoser vist pent, bildegalleri.
+- **API**: `GET /plants` og `GET /plants/:id`.
+- **due.ts**: fristen for én plan er trukket ut i `scheduleDue()`, så I dag og plantesiden bruker samme regler. Ny `plantSchedules()`.
+- **Andre filer**: `lib/plants.ts`, `lib/taskTypes.ts` (ikoner og etiketter delt med I dag).
+- **Testet**: 42 planter / 11 arkivert, søk og filter, tilbake beholder filter, 360px lys og mørk, ingen konsollfeil. Koordinator sjekket at I dag gir samme antall oppgaver som før.
+- **Gjenstår**: plantenavn på I dag lenker ikke til plantesiden ennå.
+
 ### Arbeidsplan og runde 1 startet (koordinator)
 - Laget `docs/PLAN.md` med 15 gjenstående oppgaver i fire runder, avhengigheter og regler for arbeiderne.
 - Runde 1: worker-1 tar #1 Planter, worker-2 tar #2 Innstillinger (steder, soner, potter, gjødsel), worker-3 tar #3 PWA og push.

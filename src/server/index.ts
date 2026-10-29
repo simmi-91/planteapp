@@ -11,6 +11,7 @@ import { env, isProd } from './env';
 import { eventRoutes } from './routes/events';
 import { fertilizerRoutes } from './routes/fertilizers';
 import { photoRoutes } from './routes/photos';
+import { plantRoutes } from './routes/plants';
 import { settingsRoutes } from './routes/settings';
 import { taskRoutes } from './routes/tasks';
 
@@ -27,7 +28,9 @@ const api = new Hono()
   .use('/fertilizers/*', requireAuth)
   .route('/fertilizers', fertilizerRoutes)
   .use('/photos/*', requireAuth)
-  .route('/photos', photoRoutes);
+  .route('/photos', photoRoutes)
+  .use('/plants/*', requireAuth)
+  .route('/plants', plantRoutes);
 
 const app = new Hono();
 if (!isProd) app.use(logger());

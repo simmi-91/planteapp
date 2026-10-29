@@ -1,24 +1,9 @@
-import {
-  AlarmClock,
-  Check,
-  ClipboardCheck,
-  Droplets,
-  FlaskConical,
-  Layers,
-  Leaf,
-  RotateCw,
-  Scissors,
-  ShowerHead,
-  Shovel,
-  Sparkles,
-  SprayCan,
-  Sunrise,
-  type LucideIcon,
-} from 'lucide-react';
+import { AlarmClock, Check, Leaf } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { BottomSheet, HandedRow, Toast, type ToastData } from '../components';
 import { useHandedness } from '../lib/hooks';
+import { taskTypes } from '../lib/taskTypes';
 import {
   capitalize,
   daysBetween,
@@ -41,20 +26,6 @@ function greeting(hour: number) {
   if (hour < 17) return 'God dag';
   return 'God kveld';
 }
-
-const taskTypes: Record<TaskType, { label: string; icon: LucideIcon }> = {
-  vanning: { label: 'Vanning', icon: Droplets },
-  gjødsling: { label: 'Gjødsling', icon: FlaskConical },
-  ompotting: { label: 'Ompotting', icon: Shovel },
-  hypping: { label: 'Hypping', icon: Layers },
-  dusjing: { label: 'Dusjing', icon: ShowerHead },
-  sprøyting: { label: 'Sprøyting', icon: SprayCan },
-  beskjæring: { label: 'Beskjæring', icon: Scissors },
-  rotering: { label: 'Rotering', icon: RotateCw },
-  rengjøring: { label: 'Rengjøring', icon: Sparkles },
-  'vekk-opp': { label: 'Vekk opp', icon: Sunrise },
-  egen: { label: 'Egen oppgave', icon: ClipboardCheck },
-};
 
 const taskLabel = (t: DueTask) => (t.taskType === 'egen' && t.customLabel) || taskTypes[t.taskType].label;
 

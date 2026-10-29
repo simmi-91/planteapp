@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider, createBrowserRouter } from 'react-router';
 import { Layout } from './Layout';
+import { PlantDetailPage } from './pages/PlantDetail';
 import { PlantsPage } from './pages/Plants';
 import { SettingsPage } from './pages/Settings';
 import { TodayPage } from './pages/Today';
@@ -19,6 +20,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, Component: TodayPage },
       { path: 'planter', Component: PlantsPage },
+      { path: 'planter/:id', Component: PlantDetailPage },
       { path: 'innstillinger', Component: SettingsPage },
     ],
   },
