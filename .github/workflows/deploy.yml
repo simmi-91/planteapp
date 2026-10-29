@@ -70,17 +70,8 @@ jobs:
             # Link .env (stored outside app/ so it survives rotations)
             sudo ln -sf /var/www/planteapp/.env /var/www/planteapp/app/.env
 
-            # Bildemappen (IMAGE_DIR i .env) må ligge utenfor app/, ellers slettes den ved neste deploy.
-            DEPLOY_USER=${{ secrets.DEPLOY_RUN_AS_USER }}
-            IMAGE_DIR=$(sudo grep -E '^IMAGE_DIR=' /var/www/planteapp/.env | cut -d= -f2- | tr -d '"' | tr -d "'")
-            case "$IMAGE_DIR" in
-              /var/www/planteapp/app|/var/www/planteapp/app/*|/var/www/planteapp/app_old*|"")
-                echo "IMAGE_DIR ('$IMAGE_DIR') må være en absolutt sti utenfor app/"; exit 1 ;;
-              /*) ;;
-              *) echo "IMAGE_DIR ('$IMAGE_DIR') må være en absolutt sti"; exit 1 ;;
-            esac
-            sudo mkdir -p "$IMAGE_DIR"
-            sudo chown -R $DEPLOY_USER "$IMAGE_DIR"
+            # Bildemappen (IMAGE_DIR) opprettes manuelt på serveren. Appen sjekker den ved oppstart,
+            # så feil oppsett gir feilet helsesjekk og rollback.
 
             cd app
 
