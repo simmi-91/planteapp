@@ -1,16 +1,17 @@
-# Lokal MySQL for utvikling.
+# Lokal MySQL for utvikling. Prod bruker MySQL som allerede finnes på serveren.
+# Brukernavn og passord hentes fra .env (DB_USER, DB_PASSWORD, DB_NAME), så ingen passord ligger i git.
 name: planteapp
 services:
-    mysql:
-        image: mysql:8.4
-        environment:
-            MYSQL_ROOT_PASSWORD: root
-            MYSQL_DATABASE: planteapp
-            MYSQL_USER: planteapp
-            MYSQL_PASSWORD: planteapp
-        ports:
-            - "127.0.0.1:3307:3306"
-        volumes:
-            - mysql-data:/var/lib/mysql
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: ${DB_NAME:?DB_NAME mangler i .env}
+      MYSQL_USER: ${DB_USER:?DB_USER mangler i .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD mangler i .env}
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
 volumes:
-    mysql-data:
+  mysql-data:
