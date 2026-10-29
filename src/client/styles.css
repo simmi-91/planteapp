@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+
+/* Palett inspirert av Planta, se docs/research/02-planta-skjermbilder.md */
+@theme {
+  --color-bg: #e6ecdd;
+  --color-surface: #ffffff;
+  --color-muted: #d6e0c6;
+  --color-accent: #c4dfa8;
+  --color-primary: #21452a;
+  --color-on-primary: #d8f0a8;
+  --color-subtle: #6f7f6b;
+  --color-alert-bg: #f8d7da;
+  --color-alert: #8b1e2b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #121a14;
+    --color-surface: #1c261e;
+    --color-muted: #263328;
+    --color-accent: #2f4a2f;
+    --color-primary: #c4dfa8;
+    --color-on-primary: #13261a;
+    --color-subtle: #93a38f;
+    --color-alert-bg: #4a1f24;
+    --color-alert: #f4b6bd;
+  }
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-primary);
+  -webkit-tap-highlight-color: transparent;
+}
