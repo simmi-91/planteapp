@@ -9,14 +9,14 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
 import type { MySqlTable } from 'drizzle-orm/mysql-core';
-import sharp from 'sharp';
 import { db, runMigrations } from '../db/client';
 import { events, fertilizers, locations, photos, plants, pots, schedules, userSettings, users, zones, type TaskType } from '../db/schema';
 import { env } from '../env';
+import { imageDir as outImageDir, imageSize, writeVariants } from '../lib/images';
 
 // ── v1-typer (bare feltene vi bruker) ───────────────────────────────
 
@@ -369,8 +369,7 @@ async function main() {
     });
   });
 
-  const outDir = path.resolve(env.IMAGE_DIR);
-  if (!dryRun) await mkdir(outDir, { recursive: true });
+  const outDir = outImageDir();
   const photoRows: (typeof photos.$inferInsert)[] = [];
   for (const s of photoSources) {
     if (!imageFiles.has(s.file)) {
@@ -378,15 +377,9 @@ async function main() {
       continue;
     }
     const id = sid('photo', s.ref);
-    const meta = await sharp(path.join(imageDir, s.file)).metadata();
-    const rotated = (meta.orientation ?? 1) >= 5;
-    if (!dryRun) {
-      for (const size of [128, 512, 1600]) {
-        const out = path.join(outDir, `${id}-${size}.webp`);
-        if (existsSync(out)) continue;
-        await sharp(path.join(imageDir, s.file)).rotate().resize(size, size, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toFile(out);
-      }
-    }
+    const source = path.join(imageDir, s.file);
+    const { width, height } = await imageSize(source);
+    if (!dryRun) await writeVariants(source, id, { skipExisting: true });
     const plantId = sid('plant', s.plant.id);
     const sameDay = eventRows.filter((e) => e.plantId === plantId && e.occurredOn === s.takenOn).sort((a, b) => (a.kind === 'milepæl' ? -1 : 0) - (b.kind === 'milepæl' ? -1 : 0));
     photoRows.push({
@@ -396,8 +389,8 @@ async function main() {
       eventId: sameDay[0]?.id ?? null,
       takenOn: s.takenOn,
       fileBase: id,
-      width: rotated ? meta.height : meta.width,
-      height: rotated ? meta.width : meta.height,
+      width,
+      height,
     });
   }
   // Forsidebilde som mangler fil peker ikke på noe

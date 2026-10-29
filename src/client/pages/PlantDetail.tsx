@@ -1,4 +1,4 @@
-import { ArrowLeft, Flag, Leaf, Plus, Stethoscope, X } from 'lucide-react';
+import { ArrowLeft, Flag, Leaf, Pencil, Plus, Stethoscope, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { HandedRow } from '../components';
@@ -116,6 +116,9 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
 
       <div>
         <h1 className="text-3xl font-bold break-words">{p.name}</h1>
+        <Link to={`/planter/${p.id}/rediger`} className="mt-1 inline-flex min-h-9 items-center gap-1 rounded-full bg-muted px-3 text-sm">
+          <Pencil size={14} aria-hidden /> Rediger
+        </Link>
         {p.latinName && <p className="text-subtle italic">{p.latinName}</p>}
         {p.commonName && p.commonName !== p.name && <p className="text-sm text-subtle">{p.commonName}</p>}
         <div className="mt-2 flex flex-wrap gap-2 text-sm">

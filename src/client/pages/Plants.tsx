@@ -1,4 +1,4 @@
-import { Droplets, FlaskConical, Leaf, Search } from 'lucide-react';
+import { Droplets, FlaskConical, Leaf, Plus, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { ago, formatDate, usePlants, type PlantListItem } from '../lib/plants';
 import { daysBetween, localToday } from '../lib/tasks';
@@ -57,6 +57,9 @@ export function PlantsPage() {
     <section className="space-y-4">
       <div>
         <h1 className="text-3xl font-bold">Mine planter</h1>
+        <Link to="/planter/ny" className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary">
+          <Plus size={18} aria-hidden /> Ny plante
+        </Link>
         {plants.data && (
           <p className="mt-1 text-subtle">
             {inStatus.length} {status === 'aktive' ? 'aktive' : status === 'dvale' ? 'i dvale' : 'arkiverte'}

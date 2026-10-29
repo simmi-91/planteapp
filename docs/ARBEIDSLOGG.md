@@ -5,6 +5,19 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #4 Ny plante og rediger plante (worker-2) ✅
+- **Sider**: `/planter/ny` og `/planter/:id/rediger` (`PlantForm.tsx`). Navn, arter, levetid, sone (per rom), potte (egen, delt eller i bakken), jord, notater, pleieplan med intervall og av/på for vanning, gjødsling og dusjing, valgfri dato for ompotting og hypping.
+- **Bilder**: «Ta bilde» og «Velg bilde», 128/512/1600 webp med EXIF-rotasjon, sett som forside, slett (filene slettes også). Maks 20 MB.
+- **Flytting**: endret sone eller potte i redigering lagres som milepæl («Flyttet» / «Ompottet») med før/etter. Bryter for å la være ved rene rettelser.
+- **API** (`routes/plantEdit.ts`): `GET /plants/:id/edit`, `POST /plants`, `PATCH /plants/:id`, `POST /plants/:id/photos`, `DELETE /plants/:id/photos/:photoId`.
+- **Felles bildekode** i `lib/images.ts`, brukt av både opplasting og v1-importen.
+- **Testet**: 36 API-kontroller, Playwright for ny plante, rediger, flytt og bilder, 360px lys/mørk/venstrehånd. Data satt tilbake (42 planter, 41 bilder). Koordinator løste importkonflikter mot #3 og #5, og sjekket at importen fortsatt virker.
+- **Gjenstår**: HEIC fra iPhone støttes ikke hvis sharp mangler libheif. «Rediger» står under tittelen, ikke på tommelsiden. Lokalt ligger 41 sett gamle bildefiler fra første import (før tabellprefikset) uten rad i databasen.
+
+### Avbrudd: bruksgrense (koordinator)
+- Alle tre arbeiderne stoppet midt i #4, #6 og #7 da bruksgrensen ble nådd. Arbeidet lå urørt i worktreene, og den delte databasen var ren (495 events, 42 planter, ingen utsettelser eller læring).
+- Etter at grensen ble nullstilt fikk alle beskjed om å fortsette der de slapp.
+
 ### #5 «+ Hendelse» og skarpere hovedbilde (worker-1) ✅
 - **Milepæler**: «+ Hendelse» på plantesiden med 13 maler. Dato med dag eller bare måned, notat, forhåndsvalgte handlinger. Flyttet/Tatt inn/Plantet ut spør om sone, Ompottet om potte (felles, egen eller i bakken) og jord.
 - **Endringer** lagres som før/etter i `events.changes` og oppdaterer planten i samme transaksjon. Sletting kan sette planten tilbake hvis feltene ikke er endret siden.

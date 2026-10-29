@@ -5,6 +5,7 @@ import { RouterProvider, createBrowserRouter } from 'react-router';
 import { Layout } from './Layout';
 import { PlantDetailPage } from './pages/PlantDetail';
 import { registerServiceWorker } from './lib/push';
+import { PlantFormPage } from './pages/PlantForm';
 import { PlantsPage } from './pages/Plants';
 import { SettingsPage } from './pages/Settings';
 import { FertilizersPage } from './pages/settings/Fertilizers';
@@ -26,7 +27,9 @@ const router = createBrowserRouter([
     children: [
       { index: true, Component: TodayPage },
       { path: 'planter', Component: PlantsPage },
+      { path: 'planter/ny', Component: PlantFormPage },
       { path: 'planter/:id', Component: PlantDetailPage },
+      { path: 'planter/:id/rediger', Component: PlantFormPage },
       { path: 'innstillinger', Component: SettingsPage },
       { path: 'innstillinger/steder', Component: LocationsPage },
       { path: 'innstillinger/potter', Component: PotsPage },
