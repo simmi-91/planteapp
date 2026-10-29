@@ -179,10 +179,16 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
           <HandedRow
             actions={
               !archived && (
+                <>
+                  <Link to="diagnose" className="flex min-h-11 items-center gap-1 rounded-full bg-muted pr-4 pl-3 text-sm font-medium">
+                    <Stethoscope size={18} aria-hidden />
+                    Diagnose
+                  </Link>
                 <button onClick={() => setAdding(true)} className="flex min-h-11 items-center gap-1 rounded-full bg-primary pr-4 pl-3 text-sm font-semibold text-on-primary">
                   <Plus size={18} aria-hidden />
                   Hendelse
                 </button>
+                </>
               )
             }
           >
@@ -378,6 +384,7 @@ function Note({ note }: { note: string }) {
 
 const severityStyle: Record<string, string> = {
   lav: 'bg-muted text-primary',
+  mild: 'bg-muted text-primary',
   moderat: 'bg-alert-bg text-alert',
   alvorlig: 'bg-alert-bg text-alert font-semibold',
   høy: 'bg-alert-bg text-alert font-semibold',
@@ -393,6 +400,7 @@ function DiagnosisNote({ d }: { d: Diagnosis }) {
           <span className={`rounded-full px-2 text-xs ${severityStyle[d.severity] ?? 'bg-muted text-primary'}`}>{capitalize(d.severity)}</span>
         )}
       </p>
+      {d.summary && <p>{d.summary}</p>}
       {d.cause && (
         <div>
           <p className="text-xs font-semibold text-subtle uppercase">Årsak</p>
@@ -415,6 +423,7 @@ function DiagnosisNote({ d }: { d: Diagnosis }) {
           <p>{d.prevention}</p>
         </div>
       )}
+      {d.chatSummary && <p className="text-subtle">Fra samtalen: {d.chatSummary}</p>}
     </div>
   );
 }

@@ -203,6 +203,9 @@ export type Diagnosis = {
   treatment?: string[] | string;
   prevention?: string;
   severity?: string;
+  summary?: string;
+  /** v2: sammendrag av oppfølgingschatten */
+  chatSummary?: string;
 };
 
 export function parseDiagnosis(note: string | null): Diagnosis | null {

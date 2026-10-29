@@ -9,6 +9,7 @@ import { requireAuth } from './auth/session';
 import { runMigrations } from './db/client';
 import { env, isProd } from './env';
 import { startPushTicker } from './lib/push';
+import { diagnoseRoutes } from './routes/diagnose';
 import { eventRoutes } from './routes/events';
 import { fertilizerRoutes } from './routes/fertilizers';
 import { identifyRoutes } from './routes/identify';
@@ -41,6 +42,7 @@ const api = new Hono()
   .route('/plants', plantRoutes)
   .route('/plants', plantEditRoutes)
   .route('/plants', plantPlanRoutes)
+  .route('/plants', diagnoseRoutes)
   .use('/identify/*', requireAuth)
   .route('/identify', identifyRoutes)
   .use('/locations/*', requireAuth)

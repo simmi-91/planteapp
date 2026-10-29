@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider, createBrowserRouter } from 'react-router';
 import { Layout } from './Layout';
+import { DiagnosePage } from './pages/Diagnose';
 import { PlantDetailPage } from './pages/PlantDetail';
 import { registerServiceWorker } from './lib/push';
 import { PlantFormPage } from './pages/PlantForm';
@@ -30,6 +31,7 @@ const router = createBrowserRouter([
       { path: 'planter/ny', Component: PlantFormPage },
       { path: 'planter/:id', Component: PlantDetailPage },
       { path: 'planter/:id/rediger', Component: PlantFormPage },
+      { path: 'planter/:id/diagnose', Component: DiagnosePage },
       { path: 'innstillinger', Component: SettingsPage },
       { path: 'innstillinger/steder', Component: LocationsPage },
       { path: 'innstillinger/potter', Component: PotsPage },

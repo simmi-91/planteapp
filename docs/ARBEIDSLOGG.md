@@ -5,6 +5,17 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #13 Diagnose med chat (worker-8, Opus) ✅
+- **Side** `/planter/:id/diagnose` (lenke ved «+ Hendelse»): 1–3 bilder og beskrivelse, «Analyser». Viser frisk/syk, diagnose, årsak, behandling, forebygging og alvorlighet.
+- **Chat**: oppfølgingsspørsmål som kjenner bildene, planten, plasseringen og loggen (svarte riktig på når den sist ble vannet).
+- **Lagre i loggen**: milepælen Diagnostisert i v1-formatet, med kort sammendrag av samtalen. Bildene blir en del av galleriet og koblet til hendelsen.
+- **Bilder** ligger midlertidig i `os.tmpdir()` til de lagres, og ryddes ellers når siden forlates eller etter et døgn.
+- **Prompt**: art, status, rom og sone (lys, luftfuktighet, ute/inne, regn), potte og jord, plan, sesong og by, siste 42 dagers logg med gjødsel, de 5 siste diagnosene.
+- **API**: `POST /plants/:id/diagnose`, `/diagnose/chat`, `/diagnose/save`, `DELETE /plants/:id/diagnose/:diagnoseId`. Ingen skjemaendringer.
+- **Testet**: 6 ekte Gemini-kall (Flamingo med bilde, chat, lagring), feiltilfeller, Playwright hele flyten og venstrehånd, 8 tester. Data satt tilbake.
+- **Koordinator**: løste rutekonflikt i `index.ts` mot #14, åpnet siden i nettleseren.
+- **Gjenstår**: ikke testet på ekte mobil. Frisk plante lagres som «Diagnostisert» (v1 brukte «friskmeldt»).
+
 ### #14 Gjenkjenning av plante og frøpose (worker-9, Opus) ✅
 - **Ny plante**: «Gjenkjenn fra bilde» og «Les frøpose» øverst i skjemaet. Arket viser forslaget med sikkerhet (advarsel ved lav), 2–3 alternativer å velge mellom, og «Legg bildet til plantens bilder».
 - **Fyller ut**: navn, vanlig navn, latinsk navn, levetid og notater. Frøpose gir «Tomat 'Gardener's Delight'» og såtips (såing, forkultivering, utplanting, avstand, modningstid) i notatene. Prompten får by og måned.
