@@ -16,10 +16,10 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 5 | «+ Hendelse»: milepæler med maler, flytting med før/etter, midlertidige justeringer | 2 | 1 | worker-1 | ✅ |
 | 6 | Arkiv og dvale: arkiver/gjenopprett, dvale med vekk-opp-dato | 2 | 1 | worker-1 | ✅ |
 | 7 | Smart plan: «Var jorden tørr?»-læring og forklaring av intervallet | 2 | 1 | worker-3 | ✅ |
-| 8 | Vannkanne-modus, «vannet også» ved gjødsling, gjødsling samlet per potte | 3 | 2 | – | ⬜ |
-| 9 | Samle oppgaver («Samle gjødsling til fredag») og ferie per plante/potte | 3 | – | – | ⬜ |
+| 8 | Vannkanne-modus, «vannet også» ved gjødsling, gjødsling samlet per potte | 3 | 2 | worker-4 | 🔄 |
+| 9 | Samle oppgaver («Samle gjødsling til fredag») og ferie per plante/potte | 3 | – | worker-5 | 🔄 |
 | 10 | Masseregistrering og sveip på oppgaverader | 3 | – | – | ⬜ |
-| 11 | Vær fra met.no på I dag, frost- og regnvarsel for uteplanter | 3 | 2 | – | ⬜ |
+| 11 | Vær fra met.no på I dag, frost- og regnvarsel for uteplanter | 3 | 2 | worker-6 | 🔄 |
 | 12 | AI-pleieplan via Gemini (forslag som må godkjennes; dusjing bare når arten trenger det) | 4 | 7 | – | ⬜ |
 | 13 | Diagnose med chat som kjenner plantens logg | 4 | 1 | – | ⬜ |
 | 14 | Gjenkjenning av plante og frøpose | 4 | 4 | – | ⬜ |
@@ -66,14 +66,28 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 - Grunnintervall per art (faktortabellene i 4.4) tas med AI-planen i #12, så faktorene ikke telles dobbelt med intervallene fra v1.
 - Runde 2: worker-3 eier `schema.ts` hvis noe trengs.
 
-### 8–15
+### 8. Vannkanne, «vannet også», gjødsling per potte
+- **Vannkanne-modus** på I dag: velg gjødselen som er i kanna. Mens den er på, gir avkrysning av vanning også gjødsling med den gjødselen for planter som har gjødsling forfalt eller innen 3 dager. Radene som får gjødsel er merket. Valget huskes på enheten resten av dagen.
+- **«Vannet også»**: fullføres gjødsling med flytende gjødsel, fullføres også vanningen hvis den forfaller innen 2 dager. Avkrysning i langt-trykk-arket, på som standard for flytende gjødsel.
+- **Gjødsling per potte**: planter i samme delte potte får én gjødslingsrad på I dag («Plantekasse · 3 planter») som fullfører alle.
+
+### 9. Samle oppgaver og ferie
+- **Samle**: når minst 3 oppgaver av samme type (gjødsling eller dusjing, ikke vanning) forfaller innen de neste 4 dagene, foreslår I dag/Kommende «Samle gjødsling til fredag (5)». Det flytter de tidligere frem til én dag med utsett (maks 3 dagers forsinkelse). Kan angres.
+- **Ferie**: ferie per plante og potte (feltene finnes) settes fra plantesiden og pottesiden, og vises på I dag som «På ferie: 3 planter». Ferie for hele hjemmet med fra/til-dato (skjemaendring, worker-5 eier skjemaet i runde 3): i perioden vises ingen vanning, og etter hjemkomst samles det som har forfalt.
+
+### 11. Vær
+- met.no Locationforecast (compact) for brukerens posisjon (`latitude`/`longitude` i innstillinger; «Bruk min posisjon» med nettleserens posisjon, eller søk på sted). Bufres på serveren (1 time, `User-Agent` som met.no krever).
+- Kort på I dag: i dag og 3 dager frem (min/maks, nedbør, symbol).
+- **Frost**: under 2 °C de neste 48 timene → varsel med uteplantene det gjelder. **Regn**: minst 5 mm siste/neste 24 timer → forslag om å hoppe over vanning for regnutsatte uteplanter (én knapp, kan angres). Frostvarsel tas også med i det daglige push-varselet.
+
+### 10, 12–15
 Detaljeres når runden starter.
 
 ## Regler for arbeiderne
 - Les `CLAUDE.md`. **Ikke commit, ikke push.** Endringene blir liggende i worktreen. Koordinatoren fører dem inn.
 - Jobb bare i din egen worktree. Rør ikke andres filer. Felles filer (`src/server/index.ts`, `src/client/main.tsx`, `src/client/Layout.tsx`, `src/client/lib/api.ts`) får bare små tillegg for å koble inn ditt.
-- **Skjema:** Bare én arbeider per runde kan endre `schema.ts`. I runde 1 og 2 er det worker-3. Kjør `pnpm db:generate` i din worktree og si fra i rapporten. Koordinatoren nummererer migreringen på nytt hvis det trengs.
-- **Oppsett i worktree:** `pnpm install`, kopier `.env` fra hovedmappen og sett egne porter (worker-1: `PORT=8041`, web 5174; worker-2: 8042/5175; worker-3: 8043/5176) og `IMAGE_DIR=/home/elin/_server_/planteapp2/img`. Start egen dev-server (`pnpm dev:api` og `pnpm exec vite --port <web>`), og stopp den når du er ferdig. Den lokale MySQL-databasen deles.
+- **Skjema:** Bare én arbeider per runde kan endre `schema.ts`. I runde 1 og 2 var det worker-3, i runde 3 er det worker-5. Kjør `pnpm db:generate` i din worktree og si fra i rapporten. Koordinatoren nummererer migreringen på nytt hvis det trengs.
+- **Oppsett i worktree:** `pnpm install`, kopier `.env` fra hovedmappen og sett egne porter (worker-1: `PORT=8041`, web 5174; worker-2: 8042/5175; worker-3: 8043/5176; worker-4: 8044/5177; worker-5: 8045/5178; worker-6: 8046/5179) og `IMAGE_DIR=/home/elin/_server_/planteapp2/img`. Start egen dev-server (`pnpm dev:api` og `pnpm exec vite --port <web>`), og stopp den når du er ferdig. Den lokale MySQL-databasen deles.
 - **Innlogging i tester:** lag en session i `planteapp_sessions` (`id = sha256(token)` hex, bruker `elin91sim@gmail.com`), send cookien `planteapp_session=<token>`, og slett den etterpå. Data du endrer under testing skal settes tilbake (sjekk antall rader før og etter).
 - Skriv kode som ligner den som finnes. All tekst i appen er norsk bokmål. Venstre-/høyrehånd: knapper på tommelsiden, tekst alltid venstrestilt (`HandedRow`).
 - Ferdig betyr: `pnpm typecheck` og `pnpm build` er grønne, og funksjonen er testet mot API-et (og i nettleser hvis mulig, Playwright finnes i `~/.npm/_npx/e41f203b7505f1fb/node_modules/playwright`).
@@ -81,7 +95,8 @@ Detaljeres når runden starter.
 
 ## Logg
 - 2026-10-29: Planen laget. Runde 1 startet (oppgave 1, 2 og 3).
-- 2026-10-29: #6 ferdig. Runde 2 er ferdig. Runde 3 venter på modellvalg fra brukeren.
+- 2026-10-29: Runde 3 startet 13:45 med tre Sonnet-arbeidere: worker-4 (#8), worker-5 (#9), worker-6 (#11). Ved ~90 % bruk: pause på trygt punkt. Planlagt fortsettelse 18:35.
+- 2026-10-29: #6 ferdig. Runde 2 er ferdig.
 - 2026-10-29: #7 ferdig. worker-3 venter på ny oppgave.
 - 2026-10-29: #4 ferdig. worker-2 venter på ny oppgave (modellvalg avklares med brukeren).
 - 2026-10-29: #5 ferdig (med skarpere hovedbilde). worker-1 får #6.
