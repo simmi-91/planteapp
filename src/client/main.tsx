@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider, createBrowserRouter } from 'react-router';
 import { Layout } from './Layout';
 import { PlantDetailPage } from './pages/PlantDetail';
+import { registerServiceWorker } from './lib/push';
 import { PlantsPage } from './pages/Plants';
 import { SettingsPage } from './pages/Settings';
 import { FertilizersPage } from './pages/settings/Fertilizers';
@@ -15,6 +16,8 @@ import './styles.css';
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true } },
 });
+
+registerServiceWorker(queryClient);
 
 const router = createBrowserRouter([
   {

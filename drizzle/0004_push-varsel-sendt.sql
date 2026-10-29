@@ -1,0 +1,1 @@
+ALTER TABLE `planteapp_user_settings` ADD `last_notified_on` date;

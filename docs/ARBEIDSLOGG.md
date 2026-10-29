@@ -5,6 +5,18 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #3 PWA og push (worker-3) ✅
+- **PWA**: `public/manifest.webmanifest`, håndskrevet `public/sw.js` (ingen caching), ikoner 192/512/maskable/apple-touch/badge laget med `scripts/make-icons.ts` (`pnpm icons`).
+- **Push**: `web-push` med VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). Uten nøkler er push av og serveren logger det. API `/push/key|subscribe|unsubscribe|test|action`.
+- **Daglig samlevarsel**: tikker hvert minutt (`lib/push.ts`), ett varsel per bruker per dag etter `notifyTime` i brukerens tidssone, bare hvis noe forfaller. Knappene «Vannet ✓» (fullfører dagens vanning, source `push`) og «Utsett». Abonnementer som svarer 404/410 slettes.
+- **Skjema**: `userSettings.lastNotifiedOn`, migrering `0004_push-varsel-sendt.sql` (ADD COLUMN).
+- **Refaktor**: fullfør/utsett trukket ut i `lib/care.ts`, brukt av både `/tasks` og push-knappene. `pnpm test` med 5 tester for tidspunkt, sommertid og varseltekst.
+- **Innstillinger**: seksjon «Varsler» (på/av på denne enheten, tidspunkt, testvarsel).
+- **Testet**: falsk push-tjeneste over HTTPS (varsel sendt én gang, 410 ryddet, ingen dobbel push etter omstart), SW-fetch sender sesjonscookien, knappene fra SW. Testdata ryddet (20 push-vanninger angret, utsettelser fjernet).
+- **Ikke testet lokalt**: ekte abonnement og installering på Android, må prøves mot domenet.
+- **Koordinator**: løste konflikter i `main.tsx`, `Settings.tsx` og `index.ts` (behold begge), sjekket at I dag fortsatt gir 54 oppgaver.
+- **Brukeren må**: legge VAPID-nøklene i `/var/www/planteapp/.env`.
+
 ### #2 Innstillinger: steder, soner, potter, gjødsel (worker-2) ✅
 - **Sider**: `/innstillinger/steder`, `/innstillinger/potter`, `/innstillinger/gjodsel`, med lenker fra Innstillinger. Alle felt redigeres i bunnark. Sone har luftfuktighet (styrer dusjing). Rekkefølge med opp/ned. Standardgjødsel velges på gjødselsiden.
 - **API**: `/locations` (+ soner, reorder), `/zones/:id`, `/pots`, `/fertilizers?all=1` med POST/PATCH/DELETE. Sletting av noe i bruk gir 409 med antall, `?force=1` sletter likevel. Brukt gjødsel kan ikke slettes, bare settes inaktiv. `PATCH /settings` tar `defaultFertilizerId`.

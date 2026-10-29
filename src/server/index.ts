@@ -8,12 +8,14 @@ import { authRoutes } from './auth/routes';
 import { requireAuth } from './auth/session';
 import { runMigrations } from './db/client';
 import { env, isProd } from './env';
+import { startPushTicker } from './lib/push';
 import { eventRoutes } from './routes/events';
 import { fertilizerRoutes } from './routes/fertilizers';
 import { locationRoutes, zoneRoutes } from './routes/locations';
 import { photoRoutes } from './routes/photos';
 import { plantRoutes } from './routes/plants';
 import { potRoutes } from './routes/pots';
+import { pushRoutes } from './routes/push';
 import { settingsRoutes } from './routes/settings';
 import { taskRoutes } from './routes/tasks';
 
@@ -38,7 +40,9 @@ const api = new Hono()
   .use('/zones/*', requireAuth)
   .route('/zones', zoneRoutes)
   .use('/pots/*', requireAuth)
-  .route('/pots', potRoutes);
+  .route('/pots', potRoutes)
+  .use('/push/*', requireAuth)
+  .route('/push', pushRoutes);
 
 const app = new Hono();
 if (!isProd) app.use(logger());
@@ -73,5 +77,6 @@ await runMigrations(path.resolve('drizzle'));
 serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`planteapp lytter på http://localhost:${info.port}`);
 });
+startPushTicker();
 
 export type ApiType = typeof api;

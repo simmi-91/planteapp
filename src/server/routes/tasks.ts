@@ -1,11 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
-import { events, fertilizers, schedules, userSettings } from '../db/schema';
-import { addDays, dueTasks, ONE_OFF, userToday } from '../lib/due';
+import { fertilizers, schedules } from '../db/schema';
+import { completeSchedules, ownSchedules, snoozeSchedules } from '../lib/care';
+import { addDays, dueTasks, userToday } from '../lib/due';
 import { dateSchema, idSchema, jsonBody } from '../lib/validate';
 
 const daysQuery = z.coerce.number().int().min(0).max(366).default(14);
@@ -33,19 +33,6 @@ const snoozeSchema = z.object({
 const unsnoozeSchema = z.object({
   previous: z.array(z.object({ scheduleId: idSchema, snoozedUntil: dateSchema.nullable() })).min(1).max(500),
 });
-
-/** Brukerens schedules med gitte id-er, eller null hvis noen mangler / tilhører andre */
-async function ownSchedules(userId: string, ids: string[]) {
-  const unique = [...new Set(ids)];
-  const rows = await db
-    .select()
-    .from(schedules)
-    .where(and(eq(schedules.userId, userId), inArray(schedules.id, unique)));
-  return rows.length === unique.length ? new Map(rows.map((r) => [r.id, r])) : null;
-}
-
-const settingsFor = async (userId: string) =>
-  (await db.select().from(userSettings).where(eq(userSettings.userId, userId)))[0];
 
 export const taskRoutes = new Hono<AuthEnv>()
   .get('/', async (c) => {
@@ -76,39 +63,7 @@ export const taskRoutes = new Hono<AuthEnv>()
       if (found.length !== fertIds.length) return c.json({ error: 'Ukjent gjødsel' }, 400);
     }
 
-    const [today, settings] = await Promise.all([userToday(userId), settingsFor(userId)]);
-    const eventIds: string[] = [];
-    await db.transaction(async (tx) => {
-      for (const item of items) {
-        const s = own.get(item.scheduleId)!;
-        const from = { scheduleId: s.id, dueOn: s.dueOn, snoozedUntil: s.snoozedUntil };
-        const to = { scheduleId: s.id, dueOn: ONE_OFF.includes(s.taskType) ? null : s.dueOn, snoozedUntil: null };
-        // Gjødsling uten valgt gjødsel bruker standardgjødselen; null = eksplisitt ingen
-        let fertilizerId = item.fertilizerId ?? null;
-        if (s.taskType === 'gjødsling' && outcome === 'utført' && item.fertilizerId === undefined) {
-          fertilizerId = settings?.defaultFertilizerId ?? null;
-        }
-        const id = randomUUID();
-        await tx.insert(events).values({
-          id,
-          userId,
-          plantId: s.plantId,
-          kind: 'stell',
-          type: s.taskType,
-          outcome,
-          occurredOn: item.occurredOn ?? today,
-          note: item.note || null,
-          fertilizerId,
-          changes: { schedule: { from, to } },
-          source: 'app',
-        });
-        await tx
-          .update(schedules)
-          .set({ dueOn: to.dueOn, snoozedUntil: null })
-          .where(and(eq(schedules.id, s.id), eq(schedules.userId, userId)));
-        eventIds.push(id);
-      }
-    });
+    const eventIds = await completeSchedules(userId, own, items, outcome, 'app');
     return c.json({ eventIds });
   })
   .post('/snooze', async (c) => {
@@ -117,13 +72,7 @@ export const taskRoutes = new Hono<AuthEnv>()
     const userId = c.get('user').id;
     const own = await ownSchedules(userId, parsed.data.scheduleIds);
     if (!own) return c.json({ error: 'Fant ikke oppgaven' }, 404);
-    const [today, settings] = await Promise.all([userToday(userId), settingsFor(userId)]);
-    const until = addDays(today, parsed.data.days ?? settings?.defaultSnoozeDays ?? 2);
-    const previous = [...own.values()].map((s) => ({ scheduleId: s.id, snoozedUntil: s.snoozedUntil }));
-    await db
-      .update(schedules)
-      .set({ snoozedUntil: until })
-      .where(and(eq(schedules.userId, userId), inArray(schedules.id, [...own.keys()])));
+    const { until, previous } = await snoozeSchedules(userId, own, parsed.data.days);
     return c.json({ until, previous });
   })
   .post('/unsnooze', async (c) => {

@@ -11,11 +11,11 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 |---|---|---|---|---|---|
 | 1 | Planter: liste med søk og filter, og plantedetalj (info, plan, logg, bilder) | 1 | – | worker-1 | ✅ |
 | 2 | Innstillinger: steder, soner, potter og gjødsel (vis, legg til, endre, slett) | 1 | – | worker-2 | ✅ |
-| 3 | PWA og push: installerbar app, daglig samlevarsel med «Vannet ✓» og «Utsett» | 1 | – | worker-3 | 🔄 |
+| 3 | PWA og push: installerbar app, daglig samlevarsel med «Vannet ✓» og «Utsett» | 1 | – | worker-3 | ✅ (VAPID-nøkler i prod gjenstår, brukeren) |
 | 4 | Ny plante og rediger plante, med bildeopplasting (miniatyrer) | 2 | 1, 2 | worker-2 | 🔄 |
 | 5 | «+ Hendelse»: milepæler med maler, flytting med før/etter, midlertidige justeringer | 2 | 1 | worker-1 | 🔄 |
 | 6 | Arkiv og dvale: arkiver/gjenopprett, dvale med vekk-opp-dato | 2 | 1 | worker-1 | ⬜ (etter #5) |
-| 7 | Smart plan: regelbasert intervall, «Var jorden tørr?»-læring, forklaring av intervallet | 2 | 1 | – | ⬜ |
+| 7 | Smart plan: regelbasert intervall, «Var jorden tørr?»-læring, forklaring av intervallet | 2 | 1 | worker-3 | 🔄 |
 | 8 | Vannkanne-modus, «vannet også» ved gjødsling, gjødsling samlet per potte | 3 | 2 | – | ⬜ |
 | 9 | Samle oppgaver («Samle gjødsling til fredag») og ferie per plante/potte | 3 | – | – | ⬜ |
 | 10 | Masseregistrering og sveip på oppgaverader | 3 | – | – | ⬜ |
@@ -60,13 +60,19 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 - Endring av sone eller potte i redigering lagres som milepæl («Flyttet» / «Ompottet») med før/etter.
 - Server i egen fil (`routes/plantEdit.ts`) så den ikke kolliderer med #5.
 
-### 7–15
+### 7. Smart plan: læring og forklaring
+- «Var jorden tørr?»: spørres bare når vanning fullføres minst 2 dager før fristen (ja → læring ×0,9). Utsett av vanning spør «Er jorden fortsatt fuktig?» (ja → ×1,08). Læringsfaktoren holdes mellom 0,6 og 1,6, lagres i `schedules.learnedFactor`, og svaret i `events.soilWasDry`. Vanlig kort trykk på fristen spør ikke.
+- Forklaring av intervallet på plantesiden: «Hver 9. dag: vinter (hver 14.), læring −10 %, midlertidig: ompottet». Nullstill læring.
+- Grunnintervall per art (faktortabellene i 4.4) tas med AI-planen i #12, så faktorene ikke telles dobbelt med intervallene fra v1.
+- Runde 2: worker-3 eier `schema.ts` hvis noe trengs.
+
+### 8–15
 Detaljeres når runden starter.
 
 ## Regler for arbeiderne
 - Les `CLAUDE.md`. **Ikke commit, ikke push.** Endringene blir liggende i worktreen. Koordinatoren fører dem inn.
 - Jobb bare i din egen worktree. Rør ikke andres filer. Felles filer (`src/server/index.ts`, `src/client/main.tsx`, `src/client/Layout.tsx`, `src/client/lib/api.ts`) får bare små tillegg for å koble inn ditt.
-- **Skjema:** Bare én arbeider per runde kan endre `schema.ts`. I runde 1 er det worker-3. Kjør `pnpm db:generate` i din worktree og si fra i rapporten. Koordinatoren nummererer migreringen på nytt hvis det trengs.
+- **Skjema:** Bare én arbeider per runde kan endre `schema.ts`. I runde 1 og 2 er det worker-3. Kjør `pnpm db:generate` i din worktree og si fra i rapporten. Koordinatoren nummererer migreringen på nytt hvis det trengs.
 - **Oppsett i worktree:** `pnpm install`, kopier `.env` fra hovedmappen og sett egne porter (worker-1: `PORT=8041`, web 5174; worker-2: 8042/5175; worker-3: 8043/5176) og `IMAGE_DIR=/home/elin/_server_/planteapp2/img`. Start egen dev-server (`pnpm dev:api` og `pnpm exec vite --port <web>`), og stopp den når du er ferdig. Den lokale MySQL-databasen deles.
 - **Innlogging i tester:** lag en session i `planteapp_sessions` (`id = sha256(token)` hex, bruker `elin91sim@gmail.com`), send cookien `planteapp_session=<token>`, og slett den etterpå. Data du endrer under testing skal settes tilbake (sjekk antall rader før og etter).
 - Skriv kode som ligner den som finnes. All tekst i appen er norsk bokmål. Venstre-/høyrehånd: knapper på tommelsiden, tekst alltid venstrestilt (`HandedRow`).
@@ -75,5 +81,6 @@ Detaljeres når runden starter.
 
 ## Logg
 - 2026-10-29: Planen laget. Runde 1 startet (oppgave 1, 2 og 3).
+- 2026-10-29: #3 ferdig. worker-3 får #7. Runde 1 er ferdig.
 - 2026-10-29: #2 ferdig. worker-2 får #4.
 - 2026-10-29: #1 ferdig. worker-1 får #5 og deretter #6 (begge bygger på plantesiden, så de holdes hos samme arbeider).

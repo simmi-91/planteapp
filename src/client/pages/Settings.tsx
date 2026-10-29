@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { HandedRow } from '../components';
 import { api } from '../lib/api';
 import { useMe, useSettings, useUpdateSettings } from '../lib/hooks';
+import { NotificationSettings } from './NotificationSettings';
 
 const links = [
   { to: '/innstillinger/steder', label: 'Steder og soner', sub: 'Rom, balkong, lys og luftfuktighet', icon: MapPin },
@@ -73,6 +74,8 @@ export function SettingsPage() {
           </Link>
         ))}
       </nav>
+
+      <NotificationSettings />
 
       {me && (
         <div className="flex items-center justify-between rounded-3xl bg-surface p-4">
