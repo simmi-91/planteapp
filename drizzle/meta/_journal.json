@@ -29,6 +29,20 @@
       "when": 1793273510840,
       "tag": "0003_ingen-beskjaering-oppgaver",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1793274911283,
+      "tag": "0004_push-varsel-sendt",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1793278030763,
+      "tag": "0005_ferie-hjemme",
+      "breakpoints": true
     }
   ]
 }

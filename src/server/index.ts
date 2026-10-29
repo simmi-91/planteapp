@@ -8,11 +8,21 @@ import { authRoutes } from './auth/routes';
 import { requireAuth } from './auth/session';
 import { runMigrations } from './db/client';
 import { env, isProd } from './env';
+import { startPushTicker } from './lib/push';
+import { diagnoseRoutes } from './routes/diagnose';
 import { eventRoutes } from './routes/events';
 import { fertilizerRoutes } from './routes/fertilizers';
+import { identifyRoutes } from './routes/identify';
+import { locationRoutes, zoneRoutes } from './routes/locations';
 import { photoRoutes } from './routes/photos';
+import { plantEditRoutes } from './routes/plantEdit';
+import { plantPlanRoutes } from './routes/plantPlan';
+import { plantRoutes } from './routes/plants';
+import { potRoutes } from './routes/pots';
+import { pushRoutes } from './routes/push';
 import { settingsRoutes } from './routes/settings';
 import { taskRoutes } from './routes/tasks';
+import { weatherRoutes } from './routes/weather';
 
 // '/x/*' matcher også '/x' i Hono, så dette beskytter rotrutene også
 const api = new Hono()
@@ -27,7 +37,24 @@ const api = new Hono()
   .use('/fertilizers/*', requireAuth)
   .route('/fertilizers', fertilizerRoutes)
   .use('/photos/*', requireAuth)
-  .route('/photos', photoRoutes);
+  .route('/photos', photoRoutes)
+  .use('/plants/*', requireAuth)
+  .route('/plants', plantRoutes)
+  .route('/plants', plantEditRoutes)
+  .route('/plants', plantPlanRoutes)
+  .route('/plants', diagnoseRoutes)
+  .use('/identify/*', requireAuth)
+  .route('/identify', identifyRoutes)
+  .use('/locations/*', requireAuth)
+  .route('/locations', locationRoutes)
+  .use('/zones/*', requireAuth)
+  .route('/zones', zoneRoutes)
+  .use('/pots/*', requireAuth)
+  .route('/pots', potRoutes)
+  .use('/push/*', requireAuth)
+  .route('/push', pushRoutes)
+  .use('/weather/*', requireAuth)
+  .route('/weather', weatherRoutes);
 
 const app = new Hono();
 if (!isProd) app.use(logger());
@@ -62,5 +89,6 @@ await runMigrations(path.resolve('drizzle'));
 serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`planteapp lytter på http://localhost:${info.port}`);
 });
+startPushTicker();
 
 export type ApiType = typeof api;

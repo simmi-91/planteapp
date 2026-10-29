@@ -72,6 +72,11 @@ export const userSettings = mysqlTable('user_settings', {
   notifyTime: varchar('notify_time', { length: 5 }).notNull().default('08:00'),
   defaultSnoozeDays: int('default_snooze_days').notNull().default(2),
   defaultFertilizerId: varchar('default_fertilizer_id', { length: 36 }),
+  // Dato (i brukerens tidssone) da dagens samlevarsel ble sendt, så omstart ikke gir dobbel push
+  lastNotifiedOn: date('last_notified_on', { mode: 'string' }),
+  // Borte-perioden (inkludert begge dager): ingen vanning, gjødsling eller dusjing på I dag, og ingen daglig push
+  awayFrom: date('away_from', { mode: 'string' }),
+  awayUntil: date('away_until', { mode: 'string' }),
 });
 
 // ── Steder ──────────────────────────────────────────────────────────

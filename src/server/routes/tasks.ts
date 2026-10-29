@@ -1,11 +1,13 @@
-import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
-import { events, fertilizers, schedules, userSettings } from '../db/schema';
-import { addDays, dueTasks, ONE_OFF, userToday } from '../lib/due';
+import { fertilizers, schedules } from '../db/schema';
+import { bulkCare, completeSchedules, learnFromAnswer, ownSchedules, snoozeSchedules } from '../lib/care';
+import { addDays, dueTasks, userToday } from '../lib/due';
+import { factorText, LEARN_MAX, LEARN_MIN } from '../lib/learning';
+import { vacationInfo } from '../lib/vacation';
 import { dateSchema, idSchema, jsonBody } from '../lib/validate';
 
 const daysQuery = z.coerce.number().int().min(0).max(366).default(14);
@@ -25,27 +27,41 @@ const doneSchema = z.object({
   outcome: z.enum(['utført', 'hoppet-over']).optional(),
 });
 
+const bulkSchema = z.object({
+  plantIds: z.array(idSchema).min(1).max(500),
+  taskType: z.enum(['vanning', 'gjødsling', 'dusjing', 'egen']),
+  customLabel: z.string().trim().max(120).optional(),
+  occurredOn: dateSchema.optional(),
+  fertilizerId: idSchema.nullable().optional(),
+});
+
 const snoozeSchema = z.object({
   scheduleIds: z.array(idSchema).min(1).max(500),
   days: z.number().int().min(1).max(365).optional(),
+  // Egen dato (samle oppgaver). Går foran `days`.
+  until: dateSchema.optional(),
+});
+
+const learnSchema = z.object({
+  scheduleId: idSchema,
+  eventId: idSchema.optional(),
+  // tørr / ikke-tørr: svar på «Var jorden tørr?» etter tidlig vanning. fuktig: «Er jorden fortsatt fuktig?» etter utsett.
+  answer: z.enum(['tørr', 'ikke-tørr', 'fuktig']),
 });
 
 const unsnoozeSchema = z.object({
-  previous: z.array(z.object({ scheduleId: idSchema, snoozedUntil: dateSchema.nullable() })).min(1).max(500),
+  previous: z
+    .array(
+      z.object({
+        scheduleId: idSchema,
+        snoozedUntil: dateSchema.nullable(),
+        // Satt når «Er jorden fortsatt fuktig?» ble besvart etter utsettet: angre tar læringen tilbake også
+        learnedFactor: z.number().min(LEARN_MIN).max(LEARN_MAX).optional(),
+      }),
+    )
+    .min(1)
+    .max(500),
 });
-
-/** Brukerens schedules med gitte id-er, eller null hvis noen mangler / tilhører andre */
-async function ownSchedules(userId: string, ids: string[]) {
-  const unique = [...new Set(ids)];
-  const rows = await db
-    .select()
-    .from(schedules)
-    .where(and(eq(schedules.userId, userId), inArray(schedules.id, unique)));
-  return rows.length === unique.length ? new Map(rows.map((r) => [r.id, r])) : null;
-}
-
-const settingsFor = async (userId: string) =>
-  (await db.select().from(userSettings).where(eq(userSettings.userId, userId)))[0];
 
 export const taskRoutes = new Hono<AuthEnv>()
   .get('/', async (c) => {
@@ -53,7 +69,8 @@ export const taskRoutes = new Hono<AuthEnv>()
     if (!days.success) return c.json({ error: days.error.issues }, 400);
     const userId = c.get('user').id;
     const today = await userToday(userId);
-    return c.json({ today, tasks: await dueTasks(userId, today, addDays(today, days.data)) });
+    const tasks = await dueTasks(userId, today, addDays(today, days.data));
+    return c.json({ today, tasks, ...(await vacationInfo(userId, today)) });
   })
   .post('/done', async (c) => {
     const parsed = doneSchema.safeParse(await jsonBody(c.req));
@@ -76,39 +93,24 @@ export const taskRoutes = new Hono<AuthEnv>()
       if (found.length !== fertIds.length) return c.json({ error: 'Ukjent gjødsel' }, 400);
     }
 
-    const [today, settings] = await Promise.all([userToday(userId), settingsFor(userId)]);
-    const eventIds: string[] = [];
-    await db.transaction(async (tx) => {
-      for (const item of items) {
-        const s = own.get(item.scheduleId)!;
-        const from = { scheduleId: s.id, dueOn: s.dueOn, snoozedUntil: s.snoozedUntil };
-        const to = { scheduleId: s.id, dueOn: ONE_OFF.includes(s.taskType) ? null : s.dueOn, snoozedUntil: null };
-        // Gjødsling uten valgt gjødsel bruker standardgjødselen; null = eksplisitt ingen
-        let fertilizerId = item.fertilizerId ?? null;
-        if (s.taskType === 'gjødsling' && outcome === 'utført' && item.fertilizerId === undefined) {
-          fertilizerId = settings?.defaultFertilizerId ?? null;
-        }
-        const id = randomUUID();
-        await tx.insert(events).values({
-          id,
-          userId,
-          plantId: s.plantId,
-          kind: 'stell',
-          type: s.taskType,
-          outcome,
-          occurredOn: item.occurredOn ?? today,
-          note: item.note || null,
-          fertilizerId,
-          changes: { schedule: { from, to } },
-          source: 'app',
-        });
-        await tx
-          .update(schedules)
-          .set({ dueOn: to.dueOn, snoozedUntil: null })
-          .where(and(eq(schedules.id, s.id), eq(schedules.userId, userId)));
-        eventIds.push(id);
-      }
-    });
+    const eventIds = await completeSchedules(userId, own, items, outcome, 'app');
+    return c.json({ eventIds });
+  })
+  .post('/bulk', async (c) => {
+    const parsed = bulkSchema.safeParse(await jsonBody(c.req));
+    if (!parsed.success) return c.json({ error: parsed.error.issues }, 400);
+    const { plantIds, ...opts } = parsed.data;
+    if (opts.taskType === 'egen' && !opts.customLabel) return c.json({ error: 'Mangler tekst' }, 400);
+    const userId = c.get('user').id;
+    if (opts.fertilizerId) {
+      const [f] = await db
+        .select({ id: fertilizers.id })
+        .from(fertilizers)
+        .where(and(eq(fertilizers.userId, userId), eq(fertilizers.id, opts.fertilizerId)));
+      if (!f) return c.json({ error: 'Ukjent gjødsel' }, 400);
+    }
+    const eventIds = await bulkCare(userId, plantIds, opts);
+    if (!eventIds) return c.json({ error: 'Fant ikke planten' }, 404);
     return c.json({ eventIds });
   })
   .post('/snooze', async (c) => {
@@ -117,13 +119,8 @@ export const taskRoutes = new Hono<AuthEnv>()
     const userId = c.get('user').id;
     const own = await ownSchedules(userId, parsed.data.scheduleIds);
     if (!own) return c.json({ error: 'Fant ikke oppgaven' }, 404);
-    const [today, settings] = await Promise.all([userToday(userId), settingsFor(userId)]);
-    const until = addDays(today, parsed.data.days ?? settings?.defaultSnoozeDays ?? 2);
-    const previous = [...own.values()].map((s) => ({ scheduleId: s.id, snoozedUntil: s.snoozedUntil }));
-    await db
-      .update(schedules)
-      .set({ snoozedUntil: until })
-      .where(and(eq(schedules.userId, userId), inArray(schedules.id, [...own.keys()])));
+    if (parsed.data.until && parsed.data.until <= (await userToday(userId))) return c.json({ error: 'Datoen må være frem i tid' }, 400);
+    const { until, previous } = await snoozeSchedules(userId, own, parsed.data.days, parsed.data.until);
     return c.json({ until, previous });
   })
   .post('/unsnooze', async (c) => {
@@ -136,9 +133,17 @@ export const taskRoutes = new Hono<AuthEnv>()
       for (const p of parsed.data.previous) {
         await tx
           .update(schedules)
-          .set({ snoozedUntil: p.snoozedUntil })
+          .set({ snoozedUntil: p.snoozedUntil, ...(p.learnedFactor !== undefined && { learnedFactor: factorText(p.learnedFactor) }) })
           .where(and(eq(schedules.id, p.scheduleId), eq(schedules.userId, userId)));
       }
     });
     return c.json({ ok: true as const });
+  })
+  .post('/learn', async (c) => {
+    const parsed = learnSchema.safeParse(await jsonBody(c.req));
+    if (!parsed.success) return c.json({ error: parsed.error.issues }, 400);
+    const { scheduleId, eventId, answer } = parsed.data;
+    const result = await learnFromAnswer(c.get('user').id, scheduleId, answer, eventId);
+    if ('error' in result) return c.json({ error: result.error }, result.status);
+    return c.json(result);
   });

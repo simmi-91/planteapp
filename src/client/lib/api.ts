@@ -19,6 +19,13 @@ export type Me = { id: string; email: string; name: string | null; avatarUrl: st
 export type Settings = {
   handedness: 'left' | 'right';
   city: string | null;
+  /** Desimaltall som tekst (MySQL decimal) */
+  latitude: string | null;
+  longitude: string | null;
   notifyTime: string;
   defaultSnoozeDays: number;
+  defaultFertilizerId: string | null;
+  /** Hjemmet borte (inkludert begge dager) */
+  awayFrom: string | null;
+  awayUntil: string | null;
 };

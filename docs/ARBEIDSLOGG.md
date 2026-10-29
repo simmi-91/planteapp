@@ -1,0 +1,154 @@
+# Arbeidslogg
+
+Hva som er gjort, av hvem og hvorfor. Nyeste øverst. Koordinatoren fører loggen når en leveranse er gjennomgått og ført inn på `v2`.
+Oppgavene og status står i `docs/PLAN.md`.
+
+## 2026-10-29
+
+### Pause: bruksgrensen nærmer seg (koordinator)
+- Brukeren fikk varselet «approaching session usage limit». worker-7 (#12) og worker-9 (#15) fikk beskjed om å stoppe på et trygt punkt, rydde testdata og rapportere. Ingen nye arbeidere startes. Planlagt fortsettelse kl. 18:35.
+- Begge stoppet med ryddet database og stoppede dev-servere. Koden er skrevet og typecheck/tester er grønne, men nettlesertester og build gjenstår:
+  - **#12**: Playwright-stegene for feilmelding, mørkt tema, ark med ekte AI, angre, «Lag ny plan for nye forhold?» og «Foreslå plan» i ny plante (ca. 3 Gemini-kall).
+  - **#15**: sjekken av lysvalget etter «Bruk» i lysmåleren, resten av lysmåler-testene og «Hvor kan den stå?» i nettleseren.
+
+### #13 Diagnose med chat (worker-8, Opus) ✅
+- **Side** `/planter/:id/diagnose` (lenke ved «+ Hendelse»): 1–3 bilder og beskrivelse, «Analyser». Viser frisk/syk, diagnose, årsak, behandling, forebygging og alvorlighet.
+- **Chat**: oppfølgingsspørsmål som kjenner bildene, planten, plasseringen og loggen (svarte riktig på når den sist ble vannet).
+- **Lagre i loggen**: milepælen Diagnostisert i v1-formatet, med kort sammendrag av samtalen. Bildene blir en del av galleriet og koblet til hendelsen.
+- **Bilder** ligger midlertidig i `os.tmpdir()` til de lagres, og ryddes ellers når siden forlates eller etter et døgn.
+- **Prompt**: art, status, rom og sone (lys, luftfuktighet, ute/inne, regn), potte og jord, plan, sesong og by, siste 42 dagers logg med gjødsel, de 5 siste diagnosene.
+- **API**: `POST /plants/:id/diagnose`, `/diagnose/chat`, `/diagnose/save`, `DELETE /plants/:id/diagnose/:diagnoseId`. Ingen skjemaendringer.
+- **Testet**: 6 ekte Gemini-kall (Flamingo med bilde, chat, lagring), feiltilfeller, Playwright hele flyten og venstrehånd, 8 tester. Data satt tilbake.
+- **Koordinator**: løste rutekonflikt i `index.ts` mot #14, åpnet siden i nettleseren.
+- **Gjenstår**: ikke testet på ekte mobil. Frisk plante lagres som «Diagnostisert» (v1 brukte «friskmeldt»).
+
+### #14 Gjenkjenning av plante og frøpose (worker-9, Opus) ✅
+- **Ny plante**: «Gjenkjenn fra bilde» og «Les frøpose» øverst i skjemaet. Arket viser forslaget med sikkerhet (advarsel ved lav), 2–3 alternativer å velge mellom, og «Legg bildet til plantens bilder».
+- **Fyller ut**: navn, vanlig navn, latinsk navn, levetid og notater. Frøpose gir «Tomat 'Gardener's Delight'» og såtips (såing, forkultivering, utplanting, avstand, modningstid) i notatene. Prompten får by og måned.
+- **API**: `POST /identify/plant` og `POST /identify/seed-packet` (bilde skaleres til 1600 px før Gemini). Ikke en plante/frøpose på bildet gir 422.
+- **Testet**: 5 ekte Gemini-kall (Physalis og Pilea riktig, frøpose lest riktig, kvittering og feil type gir 422), 9 tester, Playwright 360px med mocket svar. Ingen testdata igjen.
+- **Gjenstår**: lagring av ny plante med det gjenkjente bildet er ikke testet ende til ende (samme opplasting som skjemaets andre bilder).
+
+### Runde 4 startet, felles Gemini-klient (koordinator)
+- `src/server/lib/gemini.ts`: kaller Gemini bare fra serveren, JSON-svar valideres med zod (ett nytt forsøk ved ugyldig svar), grense 60 kall per bruker per time, tydelige feil for manglende nøkkel og brukt kvote. Testet live med `gemini-3.1-flash-lite` og `gemini-3.5-flash`.
+- `GEMINI_MODEL` i env (standard `gemini-3.1-flash-lite`, samme som v1).
+- Tre arbeidere på **Opus** (brukeren var på 50 % av grensen): worker-7 #12 AI-pleieplan, worker-8 #13 diagnose, worker-9 #14 gjenkjenning.
+
+### #10 Masseregistrering og sveip (worker-4, Sonnet) ✅
+- **Sveip** (`components/Swipeable.tsx`): mot tommelsiden fullfører, bort fra den utsetter (bare på I dag). Med venstrehånd fullfører sveip mot venstre. Terskel min(90 px, 35 %), fjærer tilbake under terskel, vertikal scroll beholdes. Brukes på oppgavelinjer og potterader.
+- **Masseregistrering**: «Velg flere» på I dag og i plantelista, velg planter (også alle i et rom), så ett stell (vanning, gjødsling med gjødselvalg, dusjing, annet) og dato. Planter med plan følger planen, andre får bare hendelsen. Én toast med Angre.
+- **API**: `POST /tasks/bulk` (`bulkCare()` i `lib/care.ts`).
+- **Testet**: curl og Playwright med høyre- og venstrehånd (terskel, fullfør, utsett, angre, velg flere). Data satt tilbake. Koordinator løste konflikt mot #11 og testet sveip med venstrehånd.
+- **Gjenstår**: ekte berøringssveip på telefon er ikke testet (Playwright bruker mus).
+
+### #11 Vær (worker-6, Sonnet) ✅
+- **Værkort** på I dag: i dag og 3 dager frem fra met.no (min/maks, nedbør, symbol), sammenleggbart, «Værdata: MET Norway». Tom tilstand lenker til innstillingene.
+- **Frost**: under 2 °C de neste 48 timene gir varsel med antall uteplanter («Frost natt til fredag (−3 °C): 5 uteplanter»), også som linje i det daglige push-varselet.
+- **Regn**: minst 5 mm ventet de neste 24 timene gir forslag om å hoppe over vanning for regnutsatte uteplanter, med Angre. (met.no compact har ikke passert nedbør.)
+- **Sted**: «Sted for værvarsel» i Innstillinger med «Bruk min posisjon» og stedssøk (Nominatim, maks 1/s).
+- **API**: `GET /weather`, `/weather/search`, `/weather/reverse`. `PATCH /settings` tar `latitude`/`longitude`. Buffer i minnet per posisjon i opptil 1 time.
+- **Testet**: live met.no og Nominatim, frost/regn med lagret met.no-respons (6 tester) og mocket API i Playwright. Koordinator testet kortet mot live met.no med Oslo og satte posisjonen tilbake.
+- **Koordinator**: løste importkonflikt i Today.tsx (værkort øverst, vannkanne under).
+- **Brukeren må**: velge sted under Innstillinger → Sted for værvarsel (posisjonen er ikke satt).
+
+### #9 Samle oppgaver og ferie (worker-5, Sonnet) ✅
+- **Samle**: minst 3 gjødslinger eller dusjinger med frist i dag … i dag+4 gir forslaget «Samle gjødsling til søndag (3)». Måldag = seneste frist, maks 3 dager etter den tidligste. Bruker utsett med ny `until`-dato, kan angres og avvises (husket per dag).
+- **Ferie per plante**: knapp «Ferie / vanningssystem» på plantesiden (`POST /plants/:id/vacation`). I dag viser «På ferie: N planter».
+- **Borte**: ny seksjon i Innstillinger med fra/til-dato. Mens du er borte vises ingen vanning, gjødsling eller dusjing og ingen daglig push. Etter hjemkomst: «Velkommen hjem: N oppgaver ventet» i 3 dager.
+- **Skjema**: `user_settings.away_from` og `away_until`, migrering `0005_ferie-hjemme.sql` (ADD COLUMN).
+- **Testet**: API (utsett med dato, borte-periode, hjemkomst, ferie av/på, validering), Playwright 360px lys/mørk/venstrehånd. 6 nye tester. Data satt tilbake.
+- **Koordinator**: løste importkonflikt i Today.tsx mot #8, flyttet samle-logikken til `src/shared/gather.ts` (brukes av både klient og server, så klienten ikke importerer serverkode), testskriptet tar med `src/shared/*.test.ts`.
+- **Ikke testet**: hopp over push i nettleser (push er av lokalt).
+
+### #8 Vannkanne, «vannet også», gjødsling per potte (worker-4, Sonnet) ✅
+- **Vannkanne**: chip på I dag («Vannkanne: <gjødsel>»). Når den er på, tar avkrysning av vanning med gjødslingen for samme plante hvis den forfaller innen 3 dager. Merket med gjødselikon, én toast og én Angre for begge. Valget huskes på enheten til dagen er over.
+- **«Vannet også»** i langt-trykk-arket for gjødsling når vanningen forfaller innen 2 dager. På som standard for flytende gjødsel.
+- **Gjødsling per potte**: forfalte gjødslinger for minst to planter i samme potte blir én rad («Eco-pot · 2 planter · Gjødsling»).
+- **Filer**: `components/WateringCan.tsx`, `components/DoneSheet.tsx` og `lib/useLongPress.ts` (flyttet ut av Today.tsx), `lib/wateringCan.ts`. `DueTask` har fått `potId` og `potName`.
+- **Testet**: Playwright mot lokale data (Eco-pot, vannkanne med 18 rader, «vannet også» med ulike gjødseltyper, angre). Data satt tilbake. Koordinator sjekket venstrehånd i mørk modus.
+- **Gjenstår**: potterader og gjødselikon vises ikke i Kommende.
+
+### Runde 3 startet 13:45 (koordinator)
+- Tre nye arbeidere på **Sonnet** (billigere enn Opus): worker-4 #8 vannkanne og gjødsel per potte, worker-5 #9 samle oppgaver og ferie (eier skjemaet), worker-6 #11 vær.
+- Brukerens kvoteregel: ved ~90 % av 5-timersgrensen startes ingen nye arbeidere (høyst én), og aktive arbeidere pauses på et trygt punkt. Planlagt fortsettelse kl. 18:35 (grensen nullstilles 18:30).
+
+### #6 Arkiv og dvale (worker-1) ✅
+- **Arkiv**: «Arkiver» med dato og notat, «Gjenopprett». Arkivnotatet vises på plantesiden. Logges som milepælene «Arkivert» og «Gjenopprettet».
+- **Dvale**: «Sett i dvale» med vekk-opp-dato (forslag fra v1-planens årsplan, f.eks. 1. februar for Påskelilje), «Vekk opp». Vekk-opp-oppgaven dukker opp på I dag på datoen, og fullføring der vekker planten (angre legger den tilbake i dvale).
+- **Tilbakestilling**: alle fire kan settes tilbake ved å slette milepælen, med mekanismen fra #5. Felles logikk i `lib/lifecycle.ts`.
+- **API** (`routes/plantStatus.ts`): `POST /plants/:id/archive|unarchive|dormancy|wake`, `wakeSuggestion` i `GET /plants/:id`. `GET /plants/options` er fjernet (klienten bruker `/locations` og `/pots`).
+- **Testet**: alle overganger og tilbakestilling, vekk-opp fra I dag og angre, 360px lys/mørk. Data satt tilbake.
+- **Koordinator**: løste importkonflikt i `lib/care.ts` mot #7 (læring og vekking ligger begge i fullføringen), flyttet «Rediger» inn på knapperaden med «Vekk opp»/«Arkiver» på tommelsiden.
+- **Gjenstår**: endret dato på en arkivert-milepæl flytter ikke `archivedAt`.
+
+### #7 Smart plan: læring og forklaring (worker-3) ✅
+- **«Var jorden tørr?»** vises når vanning fullføres minst 2 dager før fristen (Ja → ×0,9, svaret i `soilWasDry`). **«Er jorden fortsatt fuktig?»** ved utsett av vanning (Ja → ×1,08). Faktoren holdes mellom 0,6 og 1,6. Vanlig trykk på eller etter fristen spør ikke, og spørsmålet blokkerer ikke.
+- **Angre** tar også læringen tilbake, både for fullføring og utsett.
+- **Forklaring** på plantesiden under «Hvorfor disse intervallene?»: grunnintervall, sesong, læring i prosent, midlertidige justeringer. «Nullstill læring» når faktoren ikke er 1.
+- **API**: `POST /tasks/learn`, `GET /plants/:id/plan`, `POST /plants/:id/schedules/:scheduleId/reset-learning`.
+- **Filer**: `lib/learning.ts`, `lib/plan.ts` (intervallmatematikk flyttet hit fra `due.ts`), `routes/plantPlan.ts`, `components/LearnPrompt.tsx`, `components/PlanExplanation.tsx`. 14 tester.
+- **Testet**: alle svar og feilkoder, angre, nullstill, Playwright på I dag. Data satt tilbake (alle faktorer 1.00).
+- **Koordinator**: løste importkonflikt i `index.ts`, koblet `PlanExplanation` inn i pleieplan-kortet som en sammenleggbar seksjon.
+- **Gjenstår**: serveren sjekker ikke selv at vanningen var minst 2 dager før fristen (klienten avgjør).
+
+### #4 Ny plante og rediger plante (worker-2) ✅
+- **Sider**: `/planter/ny` og `/planter/:id/rediger` (`PlantForm.tsx`). Navn, arter, levetid, sone (per rom), potte (egen, delt eller i bakken), jord, notater, pleieplan med intervall og av/på for vanning, gjødsling og dusjing, valgfri dato for ompotting og hypping.
+- **Bilder**: «Ta bilde» og «Velg bilde», 128/512/1600 webp med EXIF-rotasjon, sett som forside, slett (filene slettes også). Maks 20 MB.
+- **Flytting**: endret sone eller potte i redigering lagres som milepæl («Flyttet» / «Ompottet») med før/etter. Bryter for å la være ved rene rettelser.
+- **API** (`routes/plantEdit.ts`): `GET /plants/:id/edit`, `POST /plants`, `PATCH /plants/:id`, `POST /plants/:id/photos`, `DELETE /plants/:id/photos/:photoId`.
+- **Felles bildekode** i `lib/images.ts`, brukt av både opplasting og v1-importen.
+- **Testet**: 36 API-kontroller, Playwright for ny plante, rediger, flytt og bilder, 360px lys/mørk/venstrehånd. Data satt tilbake (42 planter, 41 bilder). Koordinator løste importkonflikter mot #3 og #5, og sjekket at importen fortsatt virker.
+- **Gjenstår**: HEIC fra iPhone støttes ikke hvis sharp mangler libheif. «Rediger» står under tittelen, ikke på tommelsiden. Lokalt ligger 41 sett gamle bildefiler fra første import (før tabellprefikset) uten rad i databasen.
+
+### Avbrudd: bruksgrense (koordinator)
+- Alle tre arbeiderne stoppet midt i #4, #6 og #7 da bruksgrensen ble nådd. Arbeidet lå urørt i worktreene, og den delte databasen var ren (495 events, 42 planter, ingen utsettelser eller læring).
+- Etter at grensen ble nullstilt fikk alle beskjed om å fortsette der de slapp.
+
+### #5 «+ Hendelse» og skarpere hovedbilde (worker-1) ✅
+- **Milepæler**: «+ Hendelse» på plantesiden med 13 maler. Dato med dag eller bare måned, notat, forhåndsvalgte handlinger. Flyttet/Tatt inn/Plantet ut spør om sone, Ompottet om potte (felles, egen eller i bakken) og jord.
+- **Endringer** lagres som før/etter i `events.changes` og oppdaterer planten i samme transaksjon. Sletting kan sette planten tilbake hvis feltene ikke er endret siden.
+- **Midlertidige justeringer**: Ompottet → ingen gjødsling i 6 uker, Kraftig beskåret → vanning ×1,5 i 4 uker, Plantet ut → vanning ×0,7 i 2 uker. Vises øverst i pleieplanen. Ompottet nullstiller også en planlagt ompotting (gjenopprettes ved sletting).
+- **Logg**: trykk på en hendelse for å endre eller slette. Stell kan slettes, ikke endres.
+- **API**: `POST/PATCH/DELETE /plants/:id/events`, `GET /plants/options` (soner og potter), `adjustments` i `GET /plants/:id`.
+- **Bilde**: hovedbildet bruker `srcSet` 512w/1600w, så skarpe skjermer får 1600. Galleri og lister er uendret.
+- **Testet**: opprett/rediger/slett med og uten tilbakestilling, justeringer påvirker fristen, 360px lys/mørk. Koordinator sjekket malarket og at hovedbildet henter 1600. Data satt tilbake.
+- **Gjenstår**: endringer i sone/potte kan ikke redigeres i etterkant (slett og lag på nytt). Foto på hendelser kommer med #4.
+
+### #3 PWA og push (worker-3) ✅
+- **PWA**: `public/manifest.webmanifest`, håndskrevet `public/sw.js` (ingen caching), ikoner 192/512/maskable/apple-touch/badge laget med `scripts/make-icons.ts` (`pnpm icons`).
+- **Push**: `web-push` med VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). Uten nøkler er push av og serveren logger det. API `/push/key|subscribe|unsubscribe|test|action`.
+- **Daglig samlevarsel**: tikker hvert minutt (`lib/push.ts`), ett varsel per bruker per dag etter `notifyTime` i brukerens tidssone, bare hvis noe forfaller. Knappene «Vannet ✓» (fullfører dagens vanning, source `push`) og «Utsett». Abonnementer som svarer 404/410 slettes.
+- **Skjema**: `userSettings.lastNotifiedOn`, migrering `0004_push-varsel-sendt.sql` (ADD COLUMN).
+- **Refaktor**: fullfør/utsett trukket ut i `lib/care.ts`, brukt av både `/tasks` og push-knappene. `pnpm test` med 5 tester for tidspunkt, sommertid og varseltekst.
+- **Innstillinger**: seksjon «Varsler» (på/av på denne enheten, tidspunkt, testvarsel).
+- **Testet**: falsk push-tjeneste over HTTPS (varsel sendt én gang, 410 ryddet, ingen dobbel push etter omstart), SW-fetch sender sesjonscookien, knappene fra SW. Testdata ryddet (20 push-vanninger angret, utsettelser fjernet).
+- **Ikke testet lokalt**: ekte abonnement og installering på Android, må prøves mot domenet.
+- **Koordinator**: løste konflikter i `main.tsx`, `Settings.tsx` og `index.ts` (behold begge), sjekket at I dag fortsatt gir 54 oppgaver.
+- **Brukeren må**: legge VAPID-nøklene i `/var/www/planteapp/.env`.
+
+### #2 Innstillinger: steder, soner, potter, gjødsel (worker-2) ✅
+- **Sider**: `/innstillinger/steder`, `/innstillinger/potter`, `/innstillinger/gjodsel`, med lenker fra Innstillinger. Alle felt redigeres i bunnark. Sone har luftfuktighet (styrer dusjing). Rekkefølge med opp/ned. Standardgjødsel velges på gjødselsiden.
+- **API**: `/locations` (+ soner, reorder), `/zones/:id`, `/pots`, `/fertilizers?all=1` med POST/PATCH/DELETE. Sletting av noe i bruk gir 409 med antall, `?force=1` sletter likevel. Brukt gjødsel kan ikke slettes, bare settes inaktiv. `PATCH /settings` tar `defaultFertilizerId`.
+- **Testet**: 44 API-kontroller, tvangssletting med midlertidig plante, nettleser 360px lys/mørk/venstrehånd. Data satt tilbake (før/etter identisk).
+- **Koordinator**: løste konflikt i `src/server/index.ts` mot #1, flyttet «+ Ny …»-knappen under tittelen så tittelen ikke brytes i venstrehåndsmodus.
+- **Gjenstår**: ferie på potter har ingen virkning før #9.
+
+### #1 Planter: liste og detalj (worker-1) ✅
+- **Liste** (`/planter`): søk på navn og latinsk navn, filter Aktive/Dvale/Arkiverte og rom, gruppert per rom, «sist stelt» for vanning og gjødsling. Filtrene ligger i URL-en.
+- **Detalj** (`/planter/:id`): stort bilde (fullskjerm 1600), om planten, pleieplan med intervall og neste frist (avslåtte dempet), logg med hoppet over og milepæler, v1-diagnoser vist pent, bildegalleri.
+- **API**: `GET /plants` og `GET /plants/:id`.
+- **due.ts**: fristen for én plan er trukket ut i `scheduleDue()`, så I dag og plantesiden bruker samme regler. Ny `plantSchedules()`.
+- **Andre filer**: `lib/plants.ts`, `lib/taskTypes.ts` (ikoner og etiketter delt med I dag).
+- **Testet**: 42 planter / 11 arkivert, søk og filter, tilbake beholder filter, 360px lys og mørk, ingen konsollfeil. Koordinator sjekket at I dag gir samme antall oppgaver som før.
+- **Gjenstår**: plantenavn på I dag lenker ikke til plantesiden ennå.
+
+### Arbeidsplan og runde 1 startet (koordinator)
+- Laget `docs/PLAN.md` med 15 gjenstående oppgaver i fire runder, avhengigheter og regler for arbeiderne.
+- Runde 1: worker-1 tar #1 Planter, worker-2 tar #2 Innstillinger (steder, soner, potter, gjødsel), worker-3 tar #3 PWA og push.
+- Arbeiderne jobber i hver sin git-worktree og committer ikke. Koordinatoren går gjennom, tester, fører inn på `v2`, logger her og committer per oppgave.
+
+### Tidligere samme dag (før planen)
+- **I dag-siden** (`1a34daf`, `3bdd77e`): oppgaver per rom og plante, fast romvelger, kort/langt trykk, hopp over forfalte, angre. Venstrehånd flytter bare knappene.
+- **Dusjing** erstatter v1-«sprøyting» (vann på bladene). Vises bare inne, i fyringssesongen eller etter sonens luftfuktighet. Slått av for 10 arter som ikke trenger det.
+- **Beskjæring** er ikke lenger en oppgave. Loggen beholdes.
+- **Deploy og drift**: tabellprefiks `planteapp_` (prodbase deles med andre apper), `IMAGE_DIR`, pm2 starter appen direkte med node, v1-data importert i prod.

@@ -1,8 +1,18 @@
-import { Check, Droplets, Hand, LogOut } from 'lucide-react';
+import { Check, ChevronRight, Droplets, FlaskConical, Hand, LogOut, MapPin, Package } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { HandedRow } from '../components';
 import { api } from '../lib/api';
 import { useMe, useSettings, useUpdateSettings } from '../lib/hooks';
+import { AwaySettings } from '../components/AwaySettings';
+import { NotificationSettings } from './NotificationSettings';
+import { WeatherSettings } from './WeatherSettings';
+
+const links = [
+  { to: '/innstillinger/steder', label: 'Steder og soner', sub: 'Rom, balkong, lys og luftfuktighet', icon: MapPin },
+  { to: '/innstillinger/potter', label: 'Potter', sub: 'Potter og kasser som planter deler', icon: Package },
+  { to: '/innstillinger/gjodsel', label: 'Gjødsel', sub: 'Gjødseltyper og standardgjødsel', icon: FlaskConical },
+];
 
 export function SettingsPage() {
   const me = useMe().data?.user;
@@ -53,6 +63,25 @@ export function SettingsPage() {
           </HandedRow>
         </div>
       </div>
+
+      <nav aria-label="Steder og utstyr" className="divide-y divide-muted rounded-3xl bg-surface px-4">
+        {links.map(({ to, label, sub, icon: Icon }) => (
+          <Link key={to} to={to} className="flex min-h-14 items-center gap-3 py-3">
+            <Icon size={20} aria-hidden className="shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">{label}</span>
+              <span className="block truncate text-sm text-subtle">{sub}</span>
+            </span>
+            <ChevronRight size={18} aria-hidden className="shrink-0 text-subtle" />
+          </Link>
+        ))}
+      </nav>
+
+      <WeatherSettings />
+
+      <NotificationSettings />
+
+      <AwaySettings />
 
       {me && (
         <div className="flex items-center justify-between rounded-3xl bg-surface p-4">

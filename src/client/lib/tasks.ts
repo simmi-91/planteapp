@@ -23,6 +23,8 @@ export type DueTask = {
   locationId: string | null;
   locationName: string | null;
   zoneName: string | null;
+  potId: string | null;
+  potName: string | null;
   taskType: TaskType;
   customLabel: string;
   due: string;
@@ -30,11 +32,19 @@ export type DueTask = {
   oneOff: boolean;
 };
 
-export type TasksResponse = { today: string; tasks: DueTask[] };
+export type TasksResponse = {
+  today: string;
+  tasks: DueTask[];
+  /** Satt mens hjemmet er borte */
+  away: { from: string; until: string } | null;
+  /** Satt de første dagene etter hjemkomst */
+  welcomeBack: { until: string; count: number } | null;
+  vacationPlants: number;
+};
 export type Fertilizer = { id: string; name: string; type: string };
 export type Outcome = 'utført' | 'hoppet-over';
 export type DoneItem = { scheduleId: string; occurredOn?: string; note?: string; fertilizerId?: string | null };
-export type SnoozePrevious = { scheduleId: string; snoozedUntil: string | null }[];
+export type SnoozePrevious = { scheduleId: string; snoozedUntil: string | null; learnedFactor?: number }[];
 
 const DAYS = 14;
 const tasksKey = ['tasks', DAYS] as const;
@@ -78,7 +88,7 @@ export function useSnoozeTasks() {
   const qc = useQueryClient();
   return useMutation({
     mutationKey,
-    mutationFn: (vars: { scheduleIds: string[]; days?: number }) =>
+    mutationFn: (vars: { scheduleIds: string[]; days?: number; until?: string }) =>
       api<{ until: string; previous: SnoozePrevious }>('/tasks/snooze', { method: 'POST', body: JSON.stringify(vars) }),
     onMutate: (vars) => removeOptimistic(qc, vars.scheduleIds),
     onError: (_err, _vars, ctx) => ctx?.prev && qc.setQueryData(tasksKey, ctx.prev),

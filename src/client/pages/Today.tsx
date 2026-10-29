@@ -1,24 +1,19 @@
-import {
-  AlarmClock,
-  Check,
-  ClipboardCheck,
-  Droplets,
-  FlaskConical,
-  Layers,
-  Leaf,
-  RotateCw,
-  Scissors,
-  ShowerHead,
-  Shovel,
-  Sparkles,
-  SprayCan,
-  Sunrise,
-  type LucideIcon,
-} from 'lucide-react';
+import { AlarmClock, Check, Leaf } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
-import { BottomSheet, HandedRow, Toast, type ToastData } from '../components';
-import { useHandedness } from '../lib/hooks';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { HandedRow, Toast, type ToastData } from '../components';
+import { DoneSheet, taskLabel } from '../components/DoneSheet';
+import { GatherSuggestion } from '../components/GatherSuggestion';
+import { VacationBanner } from '../components/VacationBanner';
+import { WeatherCard } from '../components/WeatherCard';
+import type { Gather } from '../../shared/gather';
+import { LearnPrompt, type LearnQuestion } from '../components/LearnPrompt';
+import { BulkToday } from '../components/BulkToday';
+import { Swipeable } from '../components/Swipeable';
+import { FertilizeBadge, PotRow, WateringCanChip } from '../components/WateringCan';
+import { taskTypes } from '../lib/taskTypes';
+import { useLongPress } from '../lib/useLongPress';
+import { partnerTask, splitPotFertilizing, useWateringCan, type PotGroup } from '../lib/wateringCan';
 import {
   capitalize,
   daysBetween,
@@ -27,7 +22,6 @@ import {
   undoEvents,
   undoSnooze,
   useCompleteTasks,
-  useFertilizers,
   useSnoozeTasks,
   useTasks,
   type DoneItem,
@@ -41,22 +35,6 @@ function greeting(hour: number) {
   if (hour < 17) return 'God dag';
   return 'God kveld';
 }
-
-const taskTypes: Record<TaskType, { label: string; icon: LucideIcon }> = {
-  vanning: { label: 'Vanning', icon: Droplets },
-  gjødsling: { label: 'Gjødsling', icon: FlaskConical },
-  ompotting: { label: 'Ompotting', icon: Shovel },
-  hypping: { label: 'Hypping', icon: Layers },
-  dusjing: { label: 'Dusjing', icon: ShowerHead },
-  sprøyting: { label: 'Sprøyting', icon: SprayCan },
-  beskjæring: { label: 'Beskjæring', icon: Scissors },
-  rotering: { label: 'Rotering', icon: RotateCw },
-  rengjøring: { label: 'Rengjøring', icon: Sparkles },
-  'vekk-opp': { label: 'Vekk opp', icon: Sunrise },
-  egen: { label: 'Egen oppgave', icon: ClipboardCheck },
-};
-
-const taskLabel = (t: DueTask) => (t.taskType === 'egen' && t.customLabel) || taskTypes[t.taskType].label;
 
 /** Grupperer i den rekkefølgen nøklene først dukker opp. */
 function groupBy(tasks: DueTask[], key: (t: DueTask) => string) {
@@ -110,10 +88,14 @@ export function TodayPage() {
   const snooze = useSnoozeTasks();
   const qc = useQueryClient();
   const [tab, setTab] = useState<'today' | 'upcoming'>('today');
-  const [sheetTask, setSheetTask] = useState<DueTask | null>(null);
+  const [sheet, setSheet] = useState<{ task: DueTask; group?: DueTask[] } | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
   const toastId = useRef(0);
   const closeToast = useCallback(() => setToast(null), []);
+  const [learn, setLearn] = useState<LearnQuestion | null>(null);
+  const closeLearn = useCallback(() => setLearn(null), []);
+  // Læring fra «Er jorden fortsatt fuktig?»: forrige faktor per oppgave, så Angre på utsettet tar den med
+  const learnedBefore = useRef(new Map<string, number>());
 
   const showToast = (message: string, onUndo?: () => Promise<void>) =>
     setToast({
@@ -131,16 +113,30 @@ export function TodayPage() {
   const rooms = groupBy(dueToday, (t) => t.locationName ?? 'Uten rom').sort(([a], [b]) =>
     a === 'Uten rom' ? 1 : b === 'Uten rom' ? -1 : a.localeCompare(b, 'nb'),
   );
+  const [bulk, setBulk] = useState(false);
+  const [can, setCan] = useWateringCan(today);
+  // Vannkanne på: vanning gir også gjødsling for planter med gjødsling forfalt eller innen 3 dager
+  const canFertilizer = (t: DueTask) => (can && t.taskType === 'vanning' ? partnerTask(all, t, 'gjødsling', today, 3) : undefined);
   const activeRoom = useActiveRoom(tab === 'today' ? rooms.map(([room]) => room).join('|') : '');
 
-  function done(items: DoneItem[], tasksDone: DueTask[], outcome: Outcome = 'utført') {
+  function done(items: DoneItem[], tasksDone: DueTask[], outcome: Outcome = 'utført', message?: string) {
     complete.mutate(
       { items, outcome },
       {
         onSuccess: ({ eventIds }) => {
           const verb = outcome === 'utført' ? 'registrert' : 'hoppet over';
-          const what = tasksDone.length === 1 ? taskLabel(tasksDone[0]) : `${tasksDone.length} oppgaver`;
-          showToast(`${what} ${verb}`, () => undoEvents(qc, eventIds));
+          const what = message ?? (tasksDone.length === 1 ? taskLabel(tasksDone[0]) : `${tasksDone.length} oppgaver`);
+          showToast(message ? what : `${what} ${verb}`, () => {
+            setLearn(null);
+            return undoEvents(qc, eventIds);
+          });
+          // Vannet minst 2 dager før fristen: spør om jorden var tørr (lærer intervallet)
+          const t = tasksDone[0];
+          if (outcome === 'utført' && t.taskType === 'vanning' && tasksDone.every((x) => x.plantId === t.plantId)) {
+            if (daysBetween(items[0].occurredOn ?? today, t.due) >= 2) {
+              setLearn({ id: Date.now(), kind: 'dry', scheduleId: t.scheduleId, plantName: t.plantName, eventId: eventIds[0] });
+            }
+          }
         },
         onError: failed,
       },
@@ -151,8 +147,29 @@ export function TodayPage() {
     snooze.mutate(
       { scheduleIds: [t.scheduleId] },
       {
+        onSuccess: ({ until, previous }) => {
+          showToast(`Utsatt til ${relativeDay(until, today, false)}`, () => {
+            setLearn(null);
+            const before = learnedBefore.current;
+            return undoSnooze(
+              qc,
+              previous.map((p) => (before.has(p.scheduleId) ? { ...p, learnedFactor: before.get(p.scheduleId) } : p)),
+            );
+          });
+          learnedBefore.current.delete(t.scheduleId);
+          if (t.taskType === 'vanning') setLearn({ id: Date.now(), kind: 'moist', scheduleId: t.scheduleId, plantName: t.plantName });
+        },
+        onError: failed,
+      },
+    );
+  }
+
+  function gather(g: Gather) {
+    snooze.mutate(
+      { scheduleIds: g.scheduleIds, until: g.target },
+      {
         onSuccess: ({ until, previous }) =>
-          showToast(`Utsatt til ${relativeDay(until, today, false)}`, () => undoSnooze(qc, previous)),
+          showToast(`${g.scheduleIds.length} ${g.taskType} samlet til ${relativeDay(until, today, false)}`, () => undoSnooze(qc, previous)),
         onError: failed,
       },
     );
@@ -160,9 +177,17 @@ export function TodayPage() {
 
   const rowProps = {
     today,
-    onDone: (t: DueTask) => done([{ scheduleId: t.scheduleId }], [t]),
-    onMore: setSheetTask,
+    onDone: (t: DueTask) => {
+      const fert = canFertilizer(t);
+      if (!fert) return done([{ scheduleId: t.scheduleId }], [t]);
+      done([{ scheduleId: t.scheduleId }, { scheduleId: fert.scheduleId, fertilizerId: can }], [t, fert], 'utført', 'Vanning og gjødsling registrert');
+    },
+    onMore: (task: DueTask) => setSheet({ task }),
+    canFertilizer,
   };
+
+  const donePot = (g: PotGroup) =>
+    done(g.tasks.map((t) => ({ scheduleId: t.scheduleId })), g.tasks, 'utført', `Gjødsling av ${new Set(g.tasks.map((t) => t.plantId)).size} planter registrert`);
 
   const count = dueToday.length;
 
@@ -176,6 +201,18 @@ export function TodayPage() {
           </p>
         )}
       </div>
+
+      <WeatherCard today={today} showToast={showToast} />
+      {tab === 'today' && (
+        <div className="flex flex-wrap gap-2">
+          <WateringCanChip fertilizerId={can} onChange={setCan} />
+          {dueToday.length > 0 && (
+            <button onClick={() => setBulk((b) => !b)} aria-pressed={bulk} className={`min-h-9 rounded-full px-3 text-sm ${bulk ? 'bg-primary font-medium text-on-primary' : 'bg-surface'}`}>
+              Velg flere
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Fanene og romvelgeren blir stående øverst mens man scroller */}
       <div className="sticky top-0 z-10 -mx-4 space-y-2 bg-bg px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
@@ -199,7 +236,7 @@ export function TodayPage() {
             </button>
           ))}
         </div>
-        {tab === 'today' && rooms.length > 1 && (
+        {tab === 'today' && !bulk && rooms.length > 1 && (
           <nav aria-label="Gå til rom" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
             {rooms.map(([room, list]) => (
               <button
@@ -218,6 +255,8 @@ export function TodayPage() {
       </div>
 
       <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="space-y-4">
+        {tasks.data && <VacationBanner data={tasks.data} />}
+        {tasks.data && <GatherSuggestion tasks={all} today={today} onGather={gather} />}
         {tasks.isPending ? (
           <>
             <div className="h-40 animate-pulse rounded-3xl bg-surface" />
@@ -233,9 +272,12 @@ export function TodayPage() {
         ) : tab === 'today' ? (
           dueToday.length === 0 ? (
             <p className="rounded-3xl bg-surface p-6 text-center text-subtle">Alt er gjort for i dag 🌱</p>
+          ) : bulk ? (
+            <BulkToday tasks={dueToday} today={today} onExit={() => setBulk(false)} showToast={showToast} failed={failed} />
           ) : (
             rooms.map(([room, list]) => {
               const overdue = list.filter((t) => t.due < today);
+              const { rest, pots } = splitPotFertilizing(list, today);
               return (
                 <div key={room} id={roomId(room)} data-room={room} className="scroll-mt-32 rounded-3xl bg-surface p-4">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -253,9 +295,14 @@ export function TodayPage() {
                     )}
                   </div>
                   <ul className="space-y-4">
-                    {byPlant(list).map((plantTasks) => (
+                    {byPlant(rest).map((plantTasks) => (
                       <li key={plantTasks[0].plantId}>
                         <PlantTasks tasks={plantTasks} {...rowProps} onSnooze={postpone} />
+                      </li>
+                    ))}
+                    {pots.map((g) => (
+                      <li key={g.potId}>
+                        <PotRow group={g} today={today} onDone={donePot} onMore={(x) => setSheet({ task: x.tasks[0], group: x.tasks })} />
                       </li>
                     ))}
                   </ul>
@@ -286,18 +333,27 @@ export function TodayPage() {
       {/* Plass til toasten så den ikke dekker de nederste avkrysningene */}
       {toast && <div className="h-14" aria-hidden />}
 
-      {sheetTask && (
+      {sheet && (
         <DoneSheet
-          task={sheetTask}
+          task={sheet.task}
+          group={sheet.group}
+          waterTasks={(sheet.group ?? [sheet.task])
+            .map((t) => partnerTask(all, t, 'vanning', today, 2))
+            .filter((t): t is DueTask => !!t)}
           today={localToday()}
-          onClose={() => setSheetTask(null)}
-          onSubmit={(item, outcome) => {
-            setSheetTask(null);
-            done([item], [sheetTask], outcome);
+          onClose={() => setSheet(null)}
+          onSubmit={(items, tasksDone, outcome, watered) => {
+            setSheet(null);
+            done(items, tasksDone, outcome, watered ? 'Gjødsling og vanning registrert' : undefined);
           }}
         />
       )}
 
+      <LearnPrompt
+        question={learn}
+        onClose={closeLearn}
+        onLearned={(id, previous) => learn?.kind === 'moist' && learnedBefore.current.set(id, previous)}
+      />
       <Toast toast={toast} onClose={closeToast} />
     </section>
   );
@@ -308,6 +364,7 @@ type RowProps = {
   showRoom?: boolean;
   onDone: (t: DueTask) => void;
   onMore: (t: DueTask) => void;
+  canFertilizer?: (t: DueTask) => DueTask | undefined;
   onSnooze?: (t: DueTask) => void;
 };
 
@@ -342,7 +399,7 @@ function PlantTasks({ tasks, showRoom, ...props }: RowProps & { tasks: DueTask[]
   );
 }
 
-function TaskLine({ task, today, onDone, onMore, onSnooze }: RowProps & { task: DueTask }) {
+function TaskLine({ task, today, onDone, onMore, onSnooze, canFertilizer }: RowProps & { task: DueTask }) {
   const { icon: Icon } = taskTypes[task.taskType];
   const label = taskLabel(task);
   const late = daysBetween(task.due, today);
@@ -352,6 +409,7 @@ function TaskLine({ task, today, onDone, onMore, onSnooze }: RowProps & { task: 
   );
 
   return (
+    <Swipeable onComplete={() => onDone(task)} onSnooze={onSnooze && (() => onSnooze(task))}>
     <HandedRow
       actions={
         <>
@@ -377,6 +435,7 @@ function TaskLine({ task, today, onDone, onMore, onSnooze }: RowProps & { task: 
       <p className="flex min-w-0 items-center gap-1.5 text-sm">
         <Icon size={14} aria-hidden className="shrink-0" />
         <span className="truncate">{label}</span>
+        {canFertilizer?.(task) && <FertilizeBadge />}
         {late > 0 ? (
           <span className="shrink-0 rounded-full bg-alert-bg px-2 text-xs font-medium whitespace-nowrap text-alert">{late} d sent</span>
         ) : late === 0 ? (
@@ -384,118 +443,6 @@ function TaskLine({ task, today, onDone, onMore, onSnooze }: RowProps & { task: 
         ) : null}
       </p>
     </HandedRow>
-  );
-}
-
-/** Kort trykk = `onShort`, hold inne ~450 ms = `onLong`. Virker med finger og mus; avbrytes hvis man drar (scroll). */
-function useLongPress(onShort: () => void, onLong: () => void, ms = 450) {
-  const timer = useRef<number | undefined>(undefined);
-  const fired = useRef(false);
-  const origin = useRef({ x: 0, y: 0 });
-  const clear = () => {
-    window.clearTimeout(timer.current);
-    timer.current = undefined;
-  };
-
-  return {
-    onPointerDown: (e: PointerEvent) => {
-      if (e.button !== 0) return;
-      fired.current = false;
-      origin.current = { x: e.clientX, y: e.clientY };
-      timer.current = window.setTimeout(() => {
-        fired.current = true;
-        timer.current = undefined;
-        navigator.vibrate?.(15);
-        onLong();
-      }, ms);
-    },
-    onPointerMove: (e: PointerEvent) => {
-      if (timer.current && Math.hypot(e.clientX - origin.current.x, e.clientY - origin.current.y) > 10) clear();
-    },
-    onPointerUp: clear,
-    onPointerLeave: clear,
-    onPointerCancel: clear,
-    onClick: () => {
-      // Klikket som følger etter et langt trykk skal ikke også fullføre
-      if (fired.current) fired.current = false;
-      else onShort();
-    },
-    // Høyreklikk / menytast åpner også arket; hindrer systemmenyen ved langt trykk på mobil
-    onContextMenu: (e: { preventDefault: () => void }) => {
-      e.preventDefault();
-      if (fired.current) return;
-      clear();
-      fired.current = true;
-      onLong();
-    },
-  };
-}
-
-function DoneSheet({
-  task,
-  today,
-  onClose,
-  onSubmit,
-}: {
-  task: DueTask;
-  today: string;
-  onClose: () => void;
-  onSubmit: (item: DoneItem, outcome: Outcome) => void;
-}) {
-  const left = useHandedness() === 'left';
-  const isFertilizing = task.taskType === 'gjødsling';
-  const fertilizers = useFertilizers(isFertilizing);
-  const [date, setDate] = useState(today);
-  const [note, setNote] = useState('');
-  // '' = standardgjødsel (serveren velger), 'none' = ingen
-  const [fertilizer, setFertilizer] = useState('');
-  const label = taskLabel(task);
-
-  function submit(outcome: Outcome) {
-    const item: DoneItem = { scheduleId: task.scheduleId, occurredOn: date || today };
-    if (note.trim()) item.note = note.trim();
-    if (isFertilizing && outcome === 'utført' && fertilizer) item.fertilizerId = fertilizer === 'none' ? null : fertilizer;
-    onSubmit(item, outcome);
-  }
-
-  const field = 'mt-1 block w-full rounded-2xl bg-bg px-3 py-2.5 text-base';
-
-  return (
-    <BottomSheet title={`${label}: ${task.plantName}`} onClose={onClose}>
-      <h2 className="text-lg font-semibold">{task.plantName}</h2>
-      <p className="mb-4 text-sm text-subtle">{label}</p>
-      <div className="space-y-3">
-        <label className="block text-sm font-medium">
-          Dato
-          <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className={field} />
-        </label>
-        {isFertilizing && (
-          <label className="block text-sm font-medium">
-            Gjødsel
-            <select value={fertilizer} onChange={(e) => setFertilizer(e.target.value)} className={field}>
-              <option value="">Standardgjødsel</option>
-              {fertilizers.data?.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-              <option value="none">Ingen</option>
-            </select>
-          </label>
-        )}
-        <label className="block text-sm font-medium">
-          Notat
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={`${field} resize-none`} />
-        </label>
-      </div>
-      <div className={`mt-5 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
-        <button onClick={() => submit('hoppet-over')} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
-          Hopp over
-        </button>
-        <button onClick={() => submit('utført')} className="min-h-12 flex-[2] rounded-full bg-primary font-semibold text-on-primary">
-          Fullfør
-        </button>
-      </div>
-    </BottomSheet>
+    </Swipeable>
   );
 }

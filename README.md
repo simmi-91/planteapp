@@ -53,9 +53,21 @@ Push til `main` bygger og deployer via GitHub Actions (`.github/workflows/deploy
    GOOGLE_CLIENT_ID=...
    GOOGLE_CLIENT_SECRET=...
    ALLOWED_EMAILS=<din e-post>
+   VAPID_PUBLIC_KEY=...
+   VAPID_PRIVATE_KEY=...
+   VAPID_SUBJECT=mailto:<din e-post>
    ```
 5. `IMAGE_DIR` må være en absolutt sti utenfor `app/`. Deployen bytter ut hele `app/`, og stopper hvis bildemappen ligger der.
 6. Domenet må ha HTTPS, ellers virker verken sikre cookies eller push-varsler.
+
+### Push-varsler
+
+Appen er en PWA (`public/manifest.webmanifest`, `public/sw.js`) og sender ett samlet varsel per dag på tidspunktet fra Innstillinger → Varsler, med knappene «Vannet ✓» (fullfører dagens vanning) og «Utsett» (utsetter dagens oppgaver med standard antall dager).
+
+- Lag VAPID-nøkler én gang med `npx web-push generate-vapid-keys` og legg dem i `.env` som `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` og `VAPID_SUBJECT=mailto:<e-post>`. Uten dem er push av (serveren logger det ved oppstart). Bytter du nøkler, må varsler slås på igjen på hver enhet.
+- På Android: åpne domenet i Chrome, installer appen (menyen → Legg til på startskjermen), og slå på varsler i Innstillinger. Lokalt virker push på `localhost` i nettleseren på PC-en.
+- Serveren sjekker hvert minutt og husker hvilken dag varselet sist ble sendt (`last_notified_on`), så omstart gir ikke dobbelt varsel. Døde abonnementer (404/410) slettes.
+- Ikonene i `public/` lages fra `public/icon.svg` med `pnpm icons`.
 
 ### Import av v1-data
 
