@@ -1,6 +1,7 @@
 import { Home, Plus, Sun, TreePine } from 'lucide-react';
 import { useState } from 'react';
 import { HandedRow } from '../../components';
+import { LightMeter } from '../../components/LightMeter';
 import {
   decimal,
   HUMIDITY,
@@ -262,6 +263,7 @@ function ZoneSheet({ locationId, item, onClose }: { locationId: string; item?: Z
     nearHeatSource: item?.nearHeatSource ?? false,
   });
   const [error, setError] = useState<string | null>(null);
+  const [meter, setMeter] = useState(false);
   const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
 
   function submit() {
@@ -319,7 +321,18 @@ function ZoneSheet({ locationId, item, onClose }: { locationId: string; item?: Z
       onDelete={item ? remove : undefined}
       saving={save.isPending}
       error={error}
-      confirm={del.node}
+      confirm={
+        del.node ??
+        (meter ? (
+          <LightMeter
+            onClose={() => setMeter(false)}
+            onUse={(r) => {
+              setF((p) => ({ ...p, lightLevel: r.lightLevel, [r.field]: String(r.lux) }));
+              setMeter(false);
+            }}
+          />
+        ) : undefined)
+      }
     >
       <TextField label="Navn" value={f.name} onChange={set('name')} required placeholder="F.eks. Vindu vest" />
       <TextArea label="Beskrivelse" value={f.description} onChange={set('description')} />
@@ -329,6 +342,15 @@ function ZoneSheet({ locationId, item, onClose }: { locationId: string; item?: Z
         options={LIGHT_LEVELS.map((l) => ({ value: l, label: lightLabel[l] }))}
         onChange={set('lightLevel')}
       />
+      <HandedRow
+        actions={
+          <button type="button" onClick={() => setMeter(true)} className="flex min-h-11 items-center gap-1.5 rounded-full bg-muted pr-4 pl-3 text-sm font-medium">
+            <Sun size={18} aria-hidden /> Mål lys
+          </button>
+        }
+      >
+        <span className="text-xs text-subtle">Eller mål med kameraet</span>
+      </HandedRow>
       <div className="grid grid-cols-2 gap-3">
         <SelectField label="Vindusretning" value={f.windowDirection} options={WINDOW_DIRECTIONS} onChange={set('windowDirection')} />
         <NumberField label="Avstand til vindu" value={f.distanceToWindowCm} onChange={set('distanceToWindowCm')} unit="cm" />

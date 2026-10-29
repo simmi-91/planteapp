@@ -5,6 +5,14 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #15 Lysmåler og «Hvor kan den stå?» (worker-9, Opus) ✅
+- **Lysmåler** (`components/LightMeter.tsx`, utregning i `src/shared/light.ts`): «Mål lys» i sone-skjemaet. Bakkameraet måler midtfeltet i 2 sekunder. Med låsbar eksponering regnes lux fra lukketid og ISO, ellers fra lysstyrken (merket «grovt anslag»). Kategorier: mørkt < 500, skygge 500–2 500, indirekte 2 500–10 000, sol > 10 000 lux. «Bruk» fyller lys og lux sommer/vinter etter måned.
+- **«Hvor kan den stå?»** (`components/PlacementSheet.tsx`, `lib/placement.ts`): AI-en rangerer alle sonene som god / ok / dårlig med begrunnelse, nåværende sone merket. «Flytt hit» lager milepælen Flyttet, med Angre.
+- **API**: `POST /plants/:id/placement` (lagrer ingenting).
+- **Testet**: 4 ekte Gemini-kall (fornuftig rangering av alle 10 sonene), Playwright med falskt kamera (bare lysstyrke, låst eksponering, kamera nektet), flytt og angre, mock og 429, 360px lys/mørk. 54 tester totalt. Data satt tilbake.
+- **Koordinator**: løste rutekonflikt i `index.ts` mot #13, sjekket knappene på plantesiden og «Mål lys» i sone-skjemaet.
+- **Gjenstår**: ekte måling på telefon over HTTPS for å se om grensene treffer.
+
 ### Pause: bruksgrensen nærmer seg (koordinator)
 - Brukeren fikk varselet «approaching session usage limit». worker-7 (#12) og worker-9 (#15) fikk beskjed om å stoppe på et trygt punkt, rydde testdata og rapportere. Ingen nye arbeidere startes. Planlagt fortsettelse kl. 18:35.
 - Begge stoppet med ryddet database og stoppede dev-servere. Koden er skrevet og typecheck/tester er grønne, men nettlesertester og build gjenstår:

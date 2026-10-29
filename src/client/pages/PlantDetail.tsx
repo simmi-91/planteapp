@@ -21,6 +21,7 @@ import { capitalize, daysBetween, relativeDay } from '../lib/tasks';
 import { isTaskType, taskTypes } from '../lib/taskTypes';
 import { ChangeList, EditEventSheet, NewEventSheet } from './EventSheets';
 import { VacationButton } from '../components/VacationButton';
+import { PlacementButton } from '../components/PlacementSheet';
 import { StatusActions } from './StatusSheets';
 
 const skipText: Record<DueSkip, string> = {
@@ -132,6 +133,7 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
 
       <StatusActions data={data} />
       {!archived && <VacationButton data={data} />}
+      {!archived && <PlacementButton data={data} />}
 
       <Card title="Om planten">
         <dl className="space-y-2 text-sm">
