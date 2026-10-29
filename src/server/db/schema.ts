@@ -31,6 +31,8 @@ export const TASK_TYPES = [
   'gjødsling',
   'ompotting',
   'hypping',
+  // Dusjing = vann på bladene. Sprøyting er reservert for behandling (f.eks. grønnsåpe).
+  'dusjing',
   'sprøyting',
   'beskjæring',
   'rotering',
@@ -222,6 +224,8 @@ export const events = mysqlTable(
     type: varchar('type', { length: 40 }).notNull(),
     // Milepæl med flere handlinger, f.eks. ['gravd-opp', 'beskåret', 'plantet-i-potte', 'flyttet-inn']
     actions: json('actions').$type<string[]>(),
+    // Hopp over teller som stell for neste frist, men skal ikke se ut som utført i loggen
+    outcome: mysqlEnum('outcome', ['utført', 'hoppet-over']).notNull().default('utført'),
     occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
     datePrecision: mysqlEnum('date_precision', ['day', 'month']).notNull().default('day'),
     note: text('note'),

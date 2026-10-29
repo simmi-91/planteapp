@@ -88,7 +88,7 @@ jobs:
             # Restart app
             DEPLOY_USER=${{ secrets.DEPLOY_RUN_AS_USER }}
             sudo -u $DEPLOY_USER pm2 restart planteapp \
-              || sudo -u $DEPLOY_USER pm2 start npm --name planteapp --cwd /var/www/planteapp/app -- start -- -p 8031
+              || sudo -u $DEPLOY_USER pm2 start dist/server/index.js --name planteapp --cwd /var/www/planteapp/app --node-args="--env-file=.env"
 
             # Health check
             echo "Running health check..."
@@ -116,7 +116,7 @@ jobs:
               sudo rm -rf /var/www/planteapp/app
               sudo mv /var/www/planteapp/app_old /var/www/planteapp/app
               sudo -u $DEPLOY_USER pm2 restart planteapp \
-                || sudo -u $DEPLOY_USER pm2 start npm --name planteapp --cwd /var/www/planteapp/app -- start -- -p 8031
+                || sudo -u $DEPLOY_USER pm2 start dist/server/index.js --name planteapp --cwd /var/www/planteapp/app --node-args="--env-file=.env"
               echo "Rollback complete. Deploy marked as failed."
               exit 1
             fi
