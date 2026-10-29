@@ -17,6 +17,8 @@ const schema = z.object({
     .default('')
     .transform((s) => s.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)),
   GEMINI_API_KEY: z.string().default(''),
+  // Modell-ID for Gemini; ligger i serveroppsettet, ikke i appen
+  GEMINI_MODEL: z.string().default('gemini-3.1-flash-lite'),
   DEV_LOGIN_EMAIL: z.string().default(''),
   // Web Push. Uten nøkler er push av (se README). Lag med `npx web-push generate-vapid-keys`.
   VAPID_PUBLIC_KEY: z.string().default(''),

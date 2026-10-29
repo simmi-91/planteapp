@@ -5,6 +5,11 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### Runde 4 startet, felles Gemini-klient (koordinator)
+- `src/server/lib/gemini.ts`: kaller Gemini bare fra serveren, JSON-svar valideres med zod (ett nytt forsøk ved ugyldig svar), grense 60 kall per bruker per time, tydelige feil for manglende nøkkel og brukt kvote. Testet live med `gemini-3.1-flash-lite` og `gemini-3.5-flash`.
+- `GEMINI_MODEL` i env (standard `gemini-3.1-flash-lite`, samme som v1).
+- Tre arbeidere på **Opus** (brukeren var på 50 % av grensen): worker-7 #12 AI-pleieplan, worker-8 #13 diagnose, worker-9 #14 gjenkjenning.
+
 ### #10 Masseregistrering og sveip (worker-4, Sonnet) ✅
 - **Sveip** (`components/Swipeable.tsx`): mot tommelsiden fullfører, bort fra den utsetter (bare på I dag). Med venstrehånd fullfører sveip mot venstre. Terskel min(90 px, 35 %), fjærer tilbake under terskel, vertikal scroll beholdes. Brukes på oppgavelinjer og potterader.
 - **Masseregistrering**: «Velg flere» på I dag og i plantelista, velg planter (også alle i et rom), så ett stell (vanning, gjødsling med gjødselvalg, dusjing, annet) og dato. Planter med plan følger planen, andre får bare hendelsen. Én toast med Angre.

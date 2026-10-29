@@ -20,9 +20,9 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 9 | Samle oppgaver («Samle gjødsling til fredag») og ferie per plante/potte | 3 | – | worker-5 | ✅ |
 | 10 | Masseregistrering og sveip på oppgaverader | 3 | – | worker-4 | ✅ |
 | 11 | Vær fra met.no på I dag, frost- og regnvarsel for uteplanter | 3 | 2 | worker-6 | ✅ |
-| 12 | AI-pleieplan via Gemini (forslag som må godkjennes; dusjing bare når arten trenger det) | 4 | 7 | – | ⬜ |
-| 13 | Diagnose med chat som kjenner plantens logg | 4 | 1 | – | ⬜ |
-| 14 | Gjenkjenning av plante og frøpose | 4 | 4 | – | ⬜ |
+| 12 | AI-pleieplan via Gemini (forslag som må godkjennes; dusjing bare når arten trenger det) | 4 | 7 | worker-7 | 🔄 |
+| 13 | Diagnose med chat som kjenner plantens logg | 4 | 1 | worker-8 | 🔄 |
+| 14 | Gjenkjenning av plante og frøpose | 4 | 4 | worker-9 | 🔄 |
 | 15 | Lysmåler med kamera, og «Hvor kan den stå?» | 4 | 2 | – | ⬜ |
 
 ## Oppgavene i detalj
@@ -84,14 +84,32 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 - **Sveip** på oppgavelinjer: mot tommelsiden = fullfør, bort fra den = utsett (følger venstre/høyrehånd). Terskel og tilbakefjæring, ingen konflikt med vertikal scroll. Avkrysningsknappene blir værende.
 - **Masseregistrering**: «Velg flere» på I dag og i plantelista. Velg planter, så ett stell (vanning, gjødsling med gjødselvalg, dusjing, egen) og dato. Lagres som stell for hver plante som har planen. Planter uten plan får hendelsen uten å endre planen. Én toast med Angre.
 
-### 12–15
+### Felles for runde 4
+- All AI går gjennom `src/server/lib/gemini.ts` (`geminiJson` med zod-skjema, `geminiText`, `imagePart`). Modell fra `GEMINI_MODEL` (standard `gemini-3.1-flash-lite`). Grense: 60 kall per bruker per time. v1-promptene kan gjenbrukes: `git show 32d50fe:src/lib/gemini/prompts.ts`.
+- Runde 4: worker-8 eier `schema.ts` hvis noe trengs.
+
+### 12. AI-pleieplan
+- «Lag AI-plan» på plantesiden, og «Lag ny plan for nye forhold?» etter milepæler som endrer plassering (Flyttet, Tatt inn, Plantet ut, Ompottet). Også «Foreslå plan» i skjemaet for ny plante.
+- Gemini får art, plassering (lys, vindu, avstand, luftfuktighet, ute/inne, regn), potte, jord, sesong, kort loggsammendrag, nåværende plan og brukerens gjødselregister. Svar: intervaller for vanning og gjødsling, dusjing **bare** hvis arten trenger fuktig luft der den står, sesongintervaller, anbefalt gjødsel fra registeret, ompottingsdato, notater og årsplan.
+- Vises som forskjell mot nåværende plan. Tas bare i bruk når brukeren godkjenner (aldri i stillhet). Lagres i `plants.aiPlan` og schedules. Læringsfaktoren nullstilles for typer der intervallet endres.
+
+### 13. Diagnose med chat
+- «Diagnose» på plantesiden: ett eller flere bilder + beskrivelse. Gemini får bildene, planten, plasseringen og de siste ukenes logg. Svar: frisk/syk, diagnose, årsak, behandling (liste), forebygging, alvorlighet.
+- Oppfølgingsspørsmål i chat som husker samtalen og plantens logg.
+- «Lagre i loggen» lagrer milepælen Diagnostisert (samme format som v1-diagnosene, som allerede vises pent) med bildene koblet til hendelsen.
+
+### 14. Gjenkjenning av plante og frøpose
+- I skjemaet for ny plante: «Gjenkjenn fra bilde» gir navn, latinsk navn, staude/ettårig og alternativer å velge mellom. «Les frøpose» leser teksten på posen og fyller navn, sort, latinsk navn og så-/plantetips i notater.
+- Bildet som ble brukt kan bli plantens første bilde.
+
+### 15. Lysmåler og «Hvor kan den stå?»
 Detaljeres når runden starter.
 
 ## Regler for arbeiderne
 - Les `CLAUDE.md`. **Ikke commit, ikke push.** Endringene blir liggende i worktreen. Koordinatoren fører dem inn.
 - Jobb bare i din egen worktree. Rør ikke andres filer. Felles filer (`src/server/index.ts`, `src/client/main.tsx`, `src/client/Layout.tsx`, `src/client/lib/api.ts`) får bare små tillegg for å koble inn ditt.
 - **Skjema:** Bare én arbeider per runde kan endre `schema.ts`. I runde 1 og 2 var det worker-3, i runde 3 er det worker-5. Kjør `pnpm db:generate` i din worktree og si fra i rapporten. Koordinatoren nummererer migreringen på nytt hvis det trengs.
-- **Oppsett i worktree:** `pnpm install`, kopier `.env` fra hovedmappen og sett egne porter (worker-1: `PORT=8041`, web 5174; worker-2: 8042/5175; worker-3: 8043/5176; worker-4: 8044/5177; worker-5: 8045/5178; worker-6: 8046/5179) og `IMAGE_DIR=/home/elin/_server_/planteapp2/img`. Start egen dev-server (`pnpm dev:api` og `pnpm exec vite --port <web>`), og stopp den når du er ferdig. Den lokale MySQL-databasen deles.
+- **Oppsett i worktree:** `pnpm install`, kopier `.env` fra hovedmappen og sett egne porter (worker-1: `PORT=8041`, web 5174; worker-2: 8042/5175; worker-3: 8043/5176; worker-4: 8044/5177; worker-5: 8045/5178; worker-6: 8046/5179; worker-7: 8047/5180; worker-8: 8048/5181; worker-9: 8049/5182) og `IMAGE_DIR=/home/elin/_server_/planteapp2/img`. Start egen dev-server (`pnpm dev:api` og `pnpm exec vite --port <web>`), og stopp den når du er ferdig. Den lokale MySQL-databasen deles.
 - **Innlogging i tester:** lag en session i `planteapp_sessions` (`id = sha256(token)` hex, bruker `elin91sim@gmail.com`), send cookien `planteapp_session=<token>`, og slett den etterpå. Data du endrer under testing skal settes tilbake (sjekk antall rader før og etter).
 - Skriv kode som ligner den som finnes. All tekst i appen er norsk bokmål. Venstre-/høyrehånd: knapper på tommelsiden, tekst alltid venstrestilt (`HandedRow`).
 - Ferdig betyr: `pnpm typecheck` og `pnpm build` er grønne, og funksjonen er testet mot API-et (og i nettleser hvis mulig, Playwright finnes i `~/.npm/_npx/e41f203b7505f1fb/node_modules/playwright`).
@@ -99,6 +117,7 @@ Detaljeres når runden starter.
 
 ## Logg
 - 2026-10-29: Planen laget. Runde 1 startet (oppgave 1, 2 og 3).
+- 2026-10-29: Runde 4 startet med tre Opus-arbeidere: worker-7 (#12), worker-8 (#13), worker-9 (#14). Felles Gemini-klient lagt til av koordinator.
 - 2026-10-29: #10 ferdig. Runde 3 er ferdig.
 - 2026-10-29: #11 ferdig. worker-5 og worker-6 er ledige; runde 4 (AI) venter på brukeren.
 - 2026-10-29: #9 ferdig.
