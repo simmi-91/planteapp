@@ -10,9 +10,9 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | # | Oppgave | Runde | Avhenger av | Arbeider | Status |
 |---|---|---|---|---|---|
 | 1 | Planter: liste med søk og filter, og plantedetalj (info, plan, logg, bilder) | 1 | – | worker-1 | ✅ |
-| 2 | Innstillinger: steder, soner, potter og gjødsel (vis, legg til, endre, slett) | 1 | – | worker-2 | 🔄 |
+| 2 | Innstillinger: steder, soner, potter og gjødsel (vis, legg til, endre, slett) | 1 | – | worker-2 | ✅ |
 | 3 | PWA og push: installerbar app, daglig samlevarsel med «Vannet ✓» og «Utsett» | 1 | – | worker-3 | 🔄 |
-| 4 | Ny plante og rediger plante, med bildeopplasting (miniatyrer) | 2 | 1, 2 | – | ⬜ |
+| 4 | Ny plante og rediger plante, med bildeopplasting (miniatyrer) | 2 | 1, 2 | worker-2 | 🔄 |
 | 5 | «+ Hendelse»: milepæler med maler, flytting med før/etter, midlertidige justeringer | 2 | 1 | worker-1 | 🔄 |
 | 6 | Arkiv og dvale: arkiver/gjenopprett, dvale med vekk-opp-dato | 2 | 1 | worker-1 | ⬜ (etter #5) |
 | 7 | Smart plan: regelbasert intervall, «Var jorden tørr?»-læring, forklaring av intervallet | 2 | 1 | – | ⬜ |
@@ -54,6 +54,12 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 - Arkiver (med notat, f.eks. «ferdig for sesongen») og gjenopprett fra plantesiden. Arkiverte vises i listen under Arkiverte.
 - Dvale: sett i dvale med vekk-opp-dato (forslag fra v1-planens årsplan hvis den finnes), vekk opp. Logges som milepæler.
 
+### 4. Ny plante og rediger plante
+- `/planter/ny` og `/planter/:id/rediger`: navn, vanlig/latinsk navn, staude/ettårig, sone, potte (delt potte eller egen: diameter, materiale, drenering), i bakken, jord, notater. Pleieplan: intervall per type (vanning, gjødsling, dusjing), av/på.
+- Bildeopplasting: ta bilde eller velg fil, lag 128/512/1600 med sharp (felles med importen), sett som forsidebilde.
+- Endring av sone eller potte i redigering lagres som milepæl («Flyttet» / «Ompottet») med før/etter.
+- Server i egen fil (`routes/plantEdit.ts`) så den ikke kolliderer med #5.
+
 ### 7–15
 Detaljeres når runden starter.
 
@@ -69,4 +75,5 @@ Detaljeres når runden starter.
 
 ## Logg
 - 2026-10-29: Planen laget. Runde 1 startet (oppgave 1, 2 og 3).
+- 2026-10-29: #2 ferdig. worker-2 får #4.
 - 2026-10-29: #1 ferdig. worker-1 får #5 og deretter #6 (begge bygger på plantesiden, så de holdes hos samme arbeider).

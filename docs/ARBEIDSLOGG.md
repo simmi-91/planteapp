@@ -5,6 +5,13 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #2 Innstillinger: steder, soner, potter, gjødsel (worker-2) ✅
+- **Sider**: `/innstillinger/steder`, `/innstillinger/potter`, `/innstillinger/gjodsel`, med lenker fra Innstillinger. Alle felt redigeres i bunnark. Sone har luftfuktighet (styrer dusjing). Rekkefølge med opp/ned. Standardgjødsel velges på gjødselsiden.
+- **API**: `/locations` (+ soner, reorder), `/zones/:id`, `/pots`, `/fertilizers?all=1` med POST/PATCH/DELETE. Sletting av noe i bruk gir 409 med antall, `?force=1` sletter likevel. Brukt gjødsel kan ikke slettes, bare settes inaktiv. `PATCH /settings` tar `defaultFertilizerId`.
+- **Testet**: 44 API-kontroller, tvangssletting med midlertidig plante, nettleser 360px lys/mørk/venstrehånd. Data satt tilbake (før/etter identisk).
+- **Koordinator**: løste konflikt i `src/server/index.ts` mot #1, flyttet «+ Ny …»-knappen under tittelen så tittelen ikke brytes i venstrehåndsmodus.
+- **Gjenstår**: ferie på potter har ingen virkning før #9.
+
 ### #1 Planter: liste og detalj (worker-1) ✅
 - **Liste** (`/planter`): søk på navn og latinsk navn, filter Aktive/Dvale/Arkiverte og rom, gruppert per rom, «sist stelt» for vanning og gjødsling. Filtrene ligger i URL-en.
 - **Detalj** (`/planter/:id`): stort bilde (fullskjerm 1600), om planten, pleieplan med intervall og neste frist (avslåtte dempet), logg med hoppet over og milepæler, v1-diagnoser vist pent, bildegalleri.

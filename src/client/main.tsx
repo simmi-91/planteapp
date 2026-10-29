@@ -6,6 +6,9 @@ import { Layout } from './Layout';
 import { PlantDetailPage } from './pages/PlantDetail';
 import { PlantsPage } from './pages/Plants';
 import { SettingsPage } from './pages/Settings';
+import { FertilizersPage } from './pages/settings/Fertilizers';
+import { LocationsPage } from './pages/settings/Locations';
+import { PotsPage } from './pages/settings/Pots';
 import { TodayPage } from './pages/Today';
 import './styles.css';
 
@@ -22,6 +25,9 @@ const router = createBrowserRouter([
       { path: 'planter', Component: PlantsPage },
       { path: 'planter/:id', Component: PlantDetailPage },
       { path: 'innstillinger', Component: SettingsPage },
+      { path: 'innstillinger/steder', Component: LocationsPage },
+      { path: 'innstillinger/potter', Component: PotsPage },
+      { path: 'innstillinger/gjodsel', Component: FertilizersPage },
     ],
   },
 ]);

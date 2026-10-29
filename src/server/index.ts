@@ -10,8 +10,10 @@ import { runMigrations } from './db/client';
 import { env, isProd } from './env';
 import { eventRoutes } from './routes/events';
 import { fertilizerRoutes } from './routes/fertilizers';
+import { locationRoutes, zoneRoutes } from './routes/locations';
 import { photoRoutes } from './routes/photos';
 import { plantRoutes } from './routes/plants';
+import { potRoutes } from './routes/pots';
 import { settingsRoutes } from './routes/settings';
 import { taskRoutes } from './routes/tasks';
 
@@ -30,7 +32,13 @@ const api = new Hono()
   .use('/photos/*', requireAuth)
   .route('/photos', photoRoutes)
   .use('/plants/*', requireAuth)
-  .route('/plants', plantRoutes);
+  .route('/plants', plantRoutes)
+  .use('/locations/*', requireAuth)
+  .route('/locations', locationRoutes)
+  .use('/zones/*', requireAuth)
+  .route('/zones', zoneRoutes)
+  .use('/pots/*', requireAuth)
+  .route('/pots', potRoutes);
 
 const app = new Hono();
 if (!isProd) app.use(logger());

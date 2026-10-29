@@ -1,9 +1,10 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
-import { userSettings } from '../db/schema';
+import { fertilizers, userSettings } from '../db/schema';
+import { idSchema, jsonBody } from '../lib/validate';
 
 const patchSchema = z
   .object({
@@ -11,6 +12,7 @@ const patchSchema = z
     city: z.string().max(120).nullable(),
     notifyTime: z.string().regex(/^\d{2}:\d{2}$/),
     defaultSnoozeDays: z.number().int().min(1).max(30),
+    defaultFertilizerId: idSchema.nullable(),
   })
   .partial();
 
@@ -25,9 +27,17 @@ export const settingsRoutes = new Hono<AuthEnv>()
     return c.json(row);
   })
   .patch('/', async (c) => {
-    const parsed = patchSchema.safeParse(await c.req.json());
+    const parsed = patchSchema.safeParse(await jsonBody(c.req));
     if (!parsed.success) return c.json({ error: parsed.error.issues }, 400);
     const userId = c.get('user').id;
+    const fertId = parsed.data.defaultFertilizerId;
+    if (fertId) {
+      const [found] = await db
+        .select({ id: fertilizers.id })
+        .from(fertilizers)
+        .where(and(eq(fertilizers.id, fertId), eq(fertilizers.userId, userId)));
+      if (!found) return c.json({ error: 'Ukjent gjødsel' }, 400);
+    }
     await db.update(userSettings).set(parsed.data).where(eq(userSettings.userId, userId));
     const [row] = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
     return c.json(row);

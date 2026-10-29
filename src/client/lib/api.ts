@@ -21,4 +21,5 @@ export type Settings = {
   city: string | null;
   notifyTime: string;
   defaultSnoozeDays: number;
+  defaultFertilizerId: string | null;
 };
