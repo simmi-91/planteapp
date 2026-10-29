@@ -8,6 +8,8 @@ import { VacationBanner } from '../components/VacationBanner';
 import { WeatherCard } from '../components/WeatherCard';
 import type { Gather } from '../../shared/gather';
 import { LearnPrompt, type LearnQuestion } from '../components/LearnPrompt';
+import { BulkToday } from '../components/BulkToday';
+import { Swipeable } from '../components/Swipeable';
 import { FertilizeBadge, PotRow, WateringCanChip } from '../components/WateringCan';
 import { taskTypes } from '../lib/taskTypes';
 import { useLongPress } from '../lib/useLongPress';
@@ -111,6 +113,7 @@ export function TodayPage() {
   const rooms = groupBy(dueToday, (t) => t.locationName ?? 'Uten rom').sort(([a], [b]) =>
     a === 'Uten rom' ? 1 : b === 'Uten rom' ? -1 : a.localeCompare(b, 'nb'),
   );
+  const [bulk, setBulk] = useState(false);
   const [can, setCan] = useWateringCan(today);
   // Vannkanne på: vanning gir også gjødsling for planter med gjødsling forfalt eller innen 3 dager
   const canFertilizer = (t: DueTask) => (can && t.taskType === 'vanning' ? partnerTask(all, t, 'gjødsling', today, 3) : undefined);
@@ -200,7 +203,16 @@ export function TodayPage() {
       </div>
 
       <WeatherCard today={today} showToast={showToast} />
-      {tab === 'today' && <WateringCanChip fertilizerId={can} onChange={setCan} />}
+      {tab === 'today' && (
+        <div className="flex flex-wrap gap-2">
+          <WateringCanChip fertilizerId={can} onChange={setCan} />
+          {dueToday.length > 0 && (
+            <button onClick={() => setBulk((b) => !b)} aria-pressed={bulk} className={`min-h-9 rounded-full px-3 text-sm ${bulk ? 'bg-primary font-medium text-on-primary' : 'bg-surface'}`}>
+              Velg flere
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Fanene og romvelgeren blir stående øverst mens man scroller */}
       <div className="sticky top-0 z-10 -mx-4 space-y-2 bg-bg px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
@@ -224,7 +236,7 @@ export function TodayPage() {
             </button>
           ))}
         </div>
-        {tab === 'today' && rooms.length > 1 && (
+        {tab === 'today' && !bulk && rooms.length > 1 && (
           <nav aria-label="Gå til rom" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
             {rooms.map(([room, list]) => (
               <button
@@ -260,6 +272,8 @@ export function TodayPage() {
         ) : tab === 'today' ? (
           dueToday.length === 0 ? (
             <p className="rounded-3xl bg-surface p-6 text-center text-subtle">Alt er gjort for i dag 🌱</p>
+          ) : bulk ? (
+            <BulkToday tasks={dueToday} today={today} onExit={() => setBulk(false)} showToast={showToast} failed={failed} />
           ) : (
             rooms.map(([room, list]) => {
               const overdue = list.filter((t) => t.due < today);
@@ -395,6 +409,7 @@ function TaskLine({ task, today, onDone, onMore, onSnooze, canFertilizer }: RowP
   );
 
   return (
+    <Swipeable onComplete={() => onDone(task)} onSnooze={onSnooze && (() => onSnooze(task))}>
     <HandedRow
       actions={
         <>
@@ -428,5 +443,6 @@ function TaskLine({ task, today, onDone, onMore, onSnooze, canFertilizer }: RowP
         ) : null}
       </p>
     </HandedRow>
+    </Swipeable>
   );
 }

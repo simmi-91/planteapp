@@ -1,6 +1,7 @@
 import { Check, FlaskConical, Droplets } from 'lucide-react';
 import { useState } from 'react';
 import { BottomSheet, HandedRow } from '../components';
+import { Swipeable } from './Swipeable';
 import { useLongPress } from '../lib/useLongPress';
 import { daysBetween, useFertilizers, type DueTask } from '../lib/tasks';
 import type { PotGroup } from '../lib/wateringCan';
@@ -95,6 +96,7 @@ export function PotRow({
   const names = [...new Set(group.tasks.map((t) => t.plantName))].join(', ');
 
   return (
+    <Swipeable onComplete={() => onDone(group)}>
     <HandedRow
       actions={
         <button
@@ -115,5 +117,6 @@ export function PotRow({
       </p>
       <p className="truncate text-xs text-subtle">{names}</p>
     </HandedRow>
+    </Swipeable>
   );
 }

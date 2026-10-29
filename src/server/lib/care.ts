@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client';
-import { events, schedules, userSettings } from '../db/schema';
+import { events, plants, schedules, userSettings } from '../db/schema';
 import { addDays, ONE_OFF, userToday } from './due';
 import { factorText, nextLearnedFactor, type LearnAnswer } from './learning';
 import { wakePlant } from './lifecycle';
@@ -138,4 +138,64 @@ export async function resetLearning(userId: string, plantId: string, scheduleId:
     .set({ learnedFactor: '1.00' })
     .where(and(eq(schedules.id, scheduleId), eq(schedules.plantId, plantId), eq(schedules.userId, userId)));
   return res.affectedRows > 0;
+}
+
+export type BulkType = 'vanning' | 'gjødsling' | 'dusjing' | 'egen';
+
+/**
+ * Masseregistrering: samme stell for flere planter. Planter med plan av typen følger completeSchedules
+ * (frist nullstilles); de andre får bare en stell-hendelse uten planendring. Returnerer null hvis noen plante mangler.
+ */
+export async function bulkCare(
+  userId: string,
+  plantIds: string[],
+  opts: { taskType: BulkType; customLabel?: string; occurredOn?: string; fertilizerId?: string | null },
+) {
+  const ids = [...new Set(plantIds)];
+  const found = await db
+    .select({ id: plants.id })
+    .from(plants)
+    .where(and(eq(plants.userId, userId), inArray(plants.id, ids)));
+  if (found.length !== ids.length) return null;
+
+  const label = opts.customLabel?.trim() ?? '';
+  const scheds = await db
+    .select()
+    .from(schedules)
+    .where(and(eq(schedules.userId, userId), inArray(schedules.plantId, ids), eq(schedules.taskType, opts.taskType)));
+  const byPlant = new Map<string, Schedule>();
+  for (const sc of scheds) {
+    if (opts.taskType === 'egen' && sc.customLabel !== label) continue;
+    if (!byPlant.has(sc.plantId) || (sc.enabled && !byPlant.get(sc.plantId)!.enabled)) byPlant.set(sc.plantId, sc);
+  }
+
+  const items: DoneItem[] = [...byPlant.values()].map((sc) => ({
+    scheduleId: sc.id,
+    ...(opts.occurredOn && { occurredOn: opts.occurredOn }),
+    ...(opts.taskType === 'gjødsling' && opts.fertilizerId !== undefined && { fertilizerId: opts.fertilizerId }),
+  }));
+  const eventIds = items.length
+    ? await completeSchedules(userId, new Map(scheds.filter((x) => byPlant.get(x.plantId) === x).map((x) => [x.id, x])), items, 'utført', 'app')
+    : [];
+
+  const loose = ids.filter((id) => !byPlant.has(id));
+  if (loose.length) {
+    const [today, settings] = await Promise.all([userToday(userId), settingsFor(userId)]);
+    const fertilizerId = opts.taskType === 'gjødsling' ? (opts.fertilizerId === undefined ? (settings?.defaultFertilizerId ?? null) : opts.fertilizerId) : null;
+    const rows = loose.map((plantId) => ({
+      id: randomUUID(),
+      userId,
+      plantId,
+      kind: 'stell' as const,
+      type: opts.taskType,
+      outcome: 'utført' as const,
+      occurredOn: opts.occurredOn ?? today,
+      note: opts.taskType === 'egen' ? label || null : null,
+      fertilizerId,
+      source: 'app' as const,
+    }));
+    await db.insert(events).values(rows);
+    eventIds.push(...rows.map((r) => r.id));
+  }
+  return eventIds;
 }

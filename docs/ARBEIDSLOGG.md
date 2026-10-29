@@ -5,6 +5,13 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #10 Masseregistrering og sveip (worker-4, Sonnet) ✅
+- **Sveip** (`components/Swipeable.tsx`): mot tommelsiden fullfører, bort fra den utsetter (bare på I dag). Med venstrehånd fullfører sveip mot venstre. Terskel min(90 px, 35 %), fjærer tilbake under terskel, vertikal scroll beholdes. Brukes på oppgavelinjer og potterader.
+- **Masseregistrering**: «Velg flere» på I dag og i plantelista, velg planter (også alle i et rom), så ett stell (vanning, gjødsling med gjødselvalg, dusjing, annet) og dato. Planter med plan følger planen, andre får bare hendelsen. Én toast med Angre.
+- **API**: `POST /tasks/bulk` (`bulkCare()` i `lib/care.ts`).
+- **Testet**: curl og Playwright med høyre- og venstrehånd (terskel, fullfør, utsett, angre, velg flere). Data satt tilbake. Koordinator løste konflikt mot #11 og testet sveip med venstrehånd.
+- **Gjenstår**: ekte berøringssveip på telefon er ikke testet (Playwright bruker mus).
+
 ### #11 Vær (worker-6, Sonnet) ✅
 - **Værkort** på I dag: i dag og 3 dager frem fra met.no (min/maks, nedbør, symbol), sammenleggbart, «Værdata: MET Norway». Tom tilstand lenker til innstillingene.
 - **Frost**: under 2 °C de neste 48 timene gir varsel med antall uteplanter («Frost natt til fredag (−3 °C): 5 uteplanter»), også som linje i det daglige push-varselet.

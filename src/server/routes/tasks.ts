@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { fertilizers, schedules } from '../db/schema';
-import { completeSchedules, learnFromAnswer, ownSchedules, snoozeSchedules } from '../lib/care';
+import { bulkCare, completeSchedules, learnFromAnswer, ownSchedules, snoozeSchedules } from '../lib/care';
 import { addDays, dueTasks, userToday } from '../lib/due';
 import { factorText, LEARN_MAX, LEARN_MIN } from '../lib/learning';
 import { vacationInfo } from '../lib/vacation';
@@ -25,6 +25,14 @@ const doneSchema = z.object({
     .min(1)
     .max(500),
   outcome: z.enum(['utført', 'hoppet-over']).optional(),
+});
+
+const bulkSchema = z.object({
+  plantIds: z.array(idSchema).min(1).max(500),
+  taskType: z.enum(['vanning', 'gjødsling', 'dusjing', 'egen']),
+  customLabel: z.string().trim().max(120).optional(),
+  occurredOn: dateSchema.optional(),
+  fertilizerId: idSchema.nullable().optional(),
 });
 
 const snoozeSchema = z.object({
@@ -86,6 +94,23 @@ export const taskRoutes = new Hono<AuthEnv>()
     }
 
     const eventIds = await completeSchedules(userId, own, items, outcome, 'app');
+    return c.json({ eventIds });
+  })
+  .post('/bulk', async (c) => {
+    const parsed = bulkSchema.safeParse(await jsonBody(c.req));
+    if (!parsed.success) return c.json({ error: parsed.error.issues }, 400);
+    const { plantIds, ...opts } = parsed.data;
+    if (opts.taskType === 'egen' && !opts.customLabel) return c.json({ error: 'Mangler tekst' }, 400);
+    const userId = c.get('user').id;
+    if (opts.fertilizerId) {
+      const [f] = await db
+        .select({ id: fertilizers.id })
+        .from(fertilizers)
+        .where(and(eq(fertilizers.userId, userId), eq(fertilizers.id, opts.fertilizerId)));
+      if (!f) return c.json({ error: 'Ukjent gjødsel' }, 400);
+    }
+    const eventIds = await bulkCare(userId, plantIds, opts);
+    if (!eventIds) return c.json({ error: 'Fant ikke planten' }, 404);
     return c.json({ eventIds });
   })
   .post('/snooze', async (c) => {

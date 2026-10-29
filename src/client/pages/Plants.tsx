@@ -1,5 +1,10 @@
 import { Droplets, FlaskConical, Leaf, Plus, Search } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { BulkBar, BulkSheet, PlantPickRow, RoomPick } from '../components/BulkCare';
+import { Toast, type ToastData } from '../components';
+import { undoBulk } from '../lib/bulk';
 import { ago, formatDate, usePlants, type PlantListItem } from '../lib/plants';
 import { daysBetween, localToday } from '../lib/tasks';
 
@@ -25,6 +30,24 @@ export function PlantsPage() {
   const room = params.get('rom');
   const q = params.get('q') ?? '';
   const today = localToday();
+  const qc = useQueryClient();
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState(new Set<string>());
+  const [sheet, setSheet] = useState(false);
+  const [toast, setToast] = useState<ToastData | null>(null);
+  const closeToast = useCallback(() => setToast(null), []);
+  const say = (message: string, onUndo?: () => Promise<void>) =>
+    setToast({ id: Date.now(), message, onUndo: onUndo && (() => void onUndo().catch(() => say('Kunne ikke angre. Prøv igjen.'))) });
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected(new Set());
+  };
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   const set = (key: string, value: string | null) =>
     setParams(
@@ -60,6 +83,15 @@ export function PlantsPage() {
         <Link to="/planter/ny" className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary">
           <Plus size={18} aria-hidden /> Ny plante
         </Link>
+        {status === 'aktive' && (
+          <button
+            onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+            aria-pressed={selecting}
+            className={`mt-2 ml-2 min-h-11 rounded-full px-4 text-sm ${selecting ? 'bg-primary font-semibold text-on-primary' : 'bg-surface'}`}
+          >
+            Velg flere
+          </button>
+        )}
         {plants.data && (
           <p className="mt-1 text-subtle">
             {inStatus.length} {status === 'aktive' ? 'aktive' : status === 'dvale' ? 'i dvale' : 'arkiverte'}
@@ -134,19 +166,50 @@ export function PlantsPage() {
       ) : (
         [...groups].map(([name, list]) => (
           <div key={name} className="rounded-3xl bg-surface p-4">
-            <h2 className="mb-2 font-semibold">
-              {name} <span className="font-normal text-subtle">· {list.length}</span>
-            </h2>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">
+                {name} <span className="font-normal text-subtle">· {list.length}</span>
+              </h2>
+              {selecting && <RoomPick ids={list.map((p) => p.id)} selected={selected} onChange={setSelected} />}
+            </div>
             <ul className="-mx-2">
               {list.map((p) => (
                 <li key={p.id}>
-                  <PlantRow plant={p} today={today} />
+                  {selecting ? (
+                    <PlantPickRow
+                      plant={{ id: p.id, name: p.name, sub: p.zoneName, photoId: p.photoId }}
+                      checked={selected.has(p.id)}
+                      onToggle={() => toggle(p.id)}
+                    />
+                  ) : (
+                    <PlantRow plant={p} today={today} />
+                  )}
                 </li>
               ))}
             </ul>
           </div>
         ))
       )}
+      {selecting && (
+        <>
+          <div className="h-16" aria-hidden />
+          <BulkBar count={selected.size} onCancel={stopSelecting} onNext={() => setSheet(true)} />
+        </>
+      )}
+      {sheet && (
+        <BulkSheet
+          plantIds={[...selected]}
+          today={today}
+          onClose={() => setSheet(false)}
+          onError={() => say('Kunne ikke lagre. Prøv igjen.')}
+          onDone={(eventIds, message) => {
+            setSheet(false);
+            stopSelecting();
+            say(message, () => undoBulk(qc, eventIds));
+          }}
+        />
+      )}
+      <Toast toast={toast} onClose={closeToast} />
     </section>
   );
 }
