@@ -5,6 +5,16 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #11 Vær (worker-6, Sonnet) ✅
+- **Værkort** på I dag: i dag og 3 dager frem fra met.no (min/maks, nedbør, symbol), sammenleggbart, «Værdata: MET Norway». Tom tilstand lenker til innstillingene.
+- **Frost**: under 2 °C de neste 48 timene gir varsel med antall uteplanter («Frost natt til fredag (−3 °C): 5 uteplanter»), også som linje i det daglige push-varselet.
+- **Regn**: minst 5 mm ventet de neste 24 timene gir forslag om å hoppe over vanning for regnutsatte uteplanter, med Angre. (met.no compact har ikke passert nedbør.)
+- **Sted**: «Sted for værvarsel» i Innstillinger med «Bruk min posisjon» og stedssøk (Nominatim, maks 1/s).
+- **API**: `GET /weather`, `/weather/search`, `/weather/reverse`. `PATCH /settings` tar `latitude`/`longitude`. Buffer i minnet per posisjon i opptil 1 time.
+- **Testet**: live met.no og Nominatim, frost/regn med lagret met.no-respons (6 tester) og mocket API i Playwright. Koordinator testet kortet mot live met.no med Oslo og satte posisjonen tilbake.
+- **Koordinator**: løste importkonflikt i Today.tsx (værkort øverst, vannkanne under).
+- **Brukeren må**: velge sted under Innstillinger → Sted for værvarsel (posisjonen er ikke satt).
+
 ### #9 Samle oppgaver og ferie (worker-5, Sonnet) ✅
 - **Samle**: minst 3 gjødslinger eller dusjinger med frist i dag … i dag+4 gir forslaget «Samle gjødsling til søndag (3)». Måldag = seneste frist, maks 3 dager etter den tidligste. Bruker utsett med ny `until`-dato, kan angres og avvises (husket per dag).
 - **Ferie per plante**: knapp «Ferie / vanningssystem» på plantesiden (`POST /plants/:id/vacation`). I dag viser «På ferie: N planter».

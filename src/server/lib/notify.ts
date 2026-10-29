@@ -35,8 +35,8 @@ function names(list: string[], max = 3) {
 }
 
 /** Varselteksten for dagens oppgaver. Null hvis ingenting forfaller. */
-export function dailySummary(tasks: DueTask[]): PushPayload | null {
-  if (!tasks.length) return null;
+export function dailySummary(tasks: DueTask[], frostLine?: string | null): PushPayload | null {
+  if (!tasks.length) return frostLine ? { title: frostLine, body: '', tag: 'daglig', url: '/', actions: [] } : null;
   // Flere planter kan hete det samme («Tomat»): tell planter, men vis hvert navn én gang
   const watering = tasks.filter((t) => t.taskType === 'vanning');
   const waterCount = new Set(watering.map((t) => t.plantId)).size;
@@ -50,6 +50,7 @@ export function dailySummary(tasks: DueTask[]): PushPayload | null {
 
   const lines: string[] = [];
   if (waterCount) lines.push(names(water));
+  if (frostLine) lines.push(frostLine);
   for (const [label, plants] of groups) {
     const unique = [...new Set(plants)];
     lines.push(`${label}: ${plants.length > 3 ? plural(plants.length, 'plante', 'planter') : names(unique)}`);

@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { useMe, useSettings, useUpdateSettings } from '../lib/hooks';
 import { AwaySettings } from '../components/AwaySettings';
 import { NotificationSettings } from './NotificationSettings';
+import { WeatherSettings } from './WeatherSettings';
 
 const links = [
   { to: '/innstillinger/steder', label: 'Steder og soner', sub: 'Rom, balkong, lys og luftfuktighet', icon: MapPin },
@@ -75,6 +76,8 @@ export function SettingsPage() {
           </Link>
         ))}
       </nav>
+
+      <WeatherSettings />
 
       <NotificationSettings />
 

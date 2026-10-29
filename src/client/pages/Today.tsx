@@ -5,6 +5,7 @@ import { HandedRow, Toast, type ToastData } from '../components';
 import { DoneSheet, taskLabel } from '../components/DoneSheet';
 import { GatherSuggestion } from '../components/GatherSuggestion';
 import { VacationBanner } from '../components/VacationBanner';
+import { WeatherCard } from '../components/WeatherCard';
 import type { Gather } from '../../shared/gather';
 import { LearnPrompt, type LearnQuestion } from '../components/LearnPrompt';
 import { FertilizeBadge, PotRow, WateringCanChip } from '../components/WateringCan';
@@ -198,6 +199,7 @@ export function TodayPage() {
         )}
       </div>
 
+      <WeatherCard today={today} showToast={showToast} />
       {tab === 'today' && <WateringCanChip fertilizerId={can} onChange={setCan} />}
 
       {/* Fanene og romvelgeren blir stående øverst mens man scroller */}

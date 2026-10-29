@@ -6,6 +6,7 @@ import { pushSubscriptions, userSettings } from '../db/schema';
 import { env } from '../env';
 import { awayNow, dueTasks } from './due';
 import { dailySummary, shouldNotify, type PushPayload } from './notify';
+import { frostFor, frostLine } from './weather';
 
 // Web Push: én samlet push per bruker per dag på notifyTime, med knappene «Vannet ✓» og «Utsett».
 // Knappene håndteres i public/sw.js, som kaller POST /api/push/action med sesjonscookien.
@@ -70,7 +71,8 @@ export async function pushTick(now = new Date()) {
         .set({ lastNotifiedOn: today })
         .where(and(eq(userSettings.userId, u.userId), or(isNull(userSettings.lastNotifiedOn), ne(userSettings.lastNotifiedOn, today))));
       if (res.affectedRows === 0) continue;
-      const payload = dailySummary(await dueTasks(u.userId, today, today));
+      const frost = await frostFor(u.userId).catch(() => null); // været er et tillegg, aldri en grunn til å miste varselet
+      const payload = dailySummary(await dueTasks(u.userId, today, today), frost && frostLine(frost, frost.plantCount, frost.timezone));
       if (payload) await sendToUser(u.userId, payload);
     } catch (err) {
       console.error(`push-tikk feilet for bruker ${u.userId}:`, err);

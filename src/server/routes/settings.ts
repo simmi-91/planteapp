@@ -10,6 +10,8 @@ const patchSchema = z
   .object({
     handedness: z.enum(['left', 'right']),
     city: z.string().max(120).nullable(),
+    latitude: z.number().min(-90).max(90).nullable(),
+    longitude: z.number().min(-180).max(180).nullable(),
     notifyTime: z.string().regex(/^\d{2}:\d{2}$/),
     defaultSnoozeDays: z.number().int().min(1).max(30),
     defaultFertilizerId: idSchema.nullable(),
@@ -41,7 +43,12 @@ export const settingsRoutes = new Hono<AuthEnv>()
         .where(and(eq(fertilizers.id, fertId), eq(fertilizers.userId, userId)));
       if (!found) return c.json({ error: 'Ukjent gjødsel' }, 400);
     }
-    await db.update(userSettings).set(parsed.data).where(eq(userSettings.userId, userId));
+    const { latitude, longitude, ...rest } = parsed.data;
+    const coords = {
+      ...(latitude !== undefined && { latitude: latitude === null ? null : latitude.toFixed(5) }),
+      ...(longitude !== undefined && { longitude: longitude === null ? null : longitude.toFixed(5) }),
+    };
+    await db.update(userSettings).set({ ...rest, ...coords }).where(eq(userSettings.userId, userId));
     const [row] = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
     return c.json(row);
   });

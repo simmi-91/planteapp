@@ -20,6 +20,7 @@ import { potRoutes } from './routes/pots';
 import { pushRoutes } from './routes/push';
 import { settingsRoutes } from './routes/settings';
 import { taskRoutes } from './routes/tasks';
+import { weatherRoutes } from './routes/weather';
 
 // '/x/*' matcher også '/x' i Hono, så dette beskytter rotrutene også
 const api = new Hono()
@@ -46,7 +47,9 @@ const api = new Hono()
   .use('/pots/*', requireAuth)
   .route('/pots', potRoutes)
   .use('/push/*', requireAuth)
-  .route('/push', pushRoutes);
+  .route('/push', pushRoutes)
+  .use('/weather/*', requireAuth)
+  .route('/weather', weatherRoutes);
 
 const app = new Hono();
 if (!isProd) app.use(logger());
