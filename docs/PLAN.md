@@ -18,7 +18,7 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 7 | Smart plan: «Var jorden tørr?»-læring og forklaring av intervallet | 2 | 1 | worker-3 | ✅ |
 | 8 | Vannkanne-modus, «vannet også» ved gjødsling, gjødsling samlet per potte | 3 | 2 | worker-4 | ✅ |
 | 9 | Samle oppgaver («Samle gjødsling til fredag») og ferie per plante/potte | 3 | – | worker-5 | 🔄 |
-| 10 | Masseregistrering og sveip på oppgaverader | 3 | – | – | ⬜ |
+| 10 | Masseregistrering og sveip på oppgaverader | 3 | – | worker-4 | 🔄 |
 | 11 | Vær fra met.no på I dag, frost- og regnvarsel for uteplanter | 3 | 2 | worker-6 | 🔄 |
 | 12 | AI-pleieplan via Gemini (forslag som må godkjennes; dusjing bare når arten trenger det) | 4 | 7 | – | ⬜ |
 | 13 | Diagnose med chat som kjenner plantens logg | 4 | 1 | – | ⬜ |
@@ -80,7 +80,11 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 - Kort på I dag: i dag og 3 dager frem (min/maks, nedbør, symbol).
 - **Frost**: under 2 °C de neste 48 timene → varsel med uteplantene det gjelder. **Regn**: minst 5 mm siste/neste 24 timer → forslag om å hoppe over vanning for regnutsatte uteplanter (én knapp, kan angres). Frostvarsel tas også med i det daglige push-varselet.
 
-### 10, 12–15
+### 10. Masseregistrering og sveip
+- **Sveip** på oppgavelinjer: mot tommelsiden = fullfør, bort fra den = utsett (følger venstre/høyrehånd). Terskel og tilbakefjæring, ingen konflikt med vertikal scroll. Avkrysningsknappene blir værende.
+- **Masseregistrering**: «Velg flere» på I dag og i plantelista. Velg planter, så ett stell (vanning, gjødsling med gjødselvalg, dusjing, egen) og dato. Lagres som stell for hver plante som har planen. Planter uten plan får hendelsen uten å endre planen. Én toast med Angre.
+
+### 12–15
 Detaljeres når runden starter.
 
 ## Regler for arbeiderne
@@ -95,7 +99,7 @@ Detaljeres når runden starter.
 
 ## Logg
 - 2026-10-29: Planen laget. Runde 1 startet (oppgave 1, 2 og 3).
-- 2026-10-29: #8 ferdig.
+- 2026-10-29: #8 ferdig. worker-4 får #10.
 - 2026-10-29: Runde 3 startet 13:45 med tre Sonnet-arbeidere: worker-4 (#8), worker-5 (#9), worker-6 (#11). Ved ~90 % bruk: pause på trygt punkt. Planlagt fortsettelse 18:35.
 - 2026-10-29: #6 ferdig. Runde 2 er ferdig.
 - 2026-10-29: #7 ferdig. worker-3 venter på ny oppgave.
