@@ -47,7 +47,7 @@ export function SettingsPage() {
             }
           >
             <p className="font-medium">Monstera</p>
-            <p className="flex items-center gap-1 text-sm text-subtle [justify-content:inherit]">
+            <p className="flex items-center gap-1 text-sm text-subtle">
               <Droplets size={14} aria-hidden /> Vann
             </p>
           </HandedRow>

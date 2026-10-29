@@ -313,13 +313,12 @@ type RowProps = {
 
 /** Planten vises én gang, med alle oppgavene sine under navnet */
 function PlantTasks({ tasks, showRoom, ...props }: RowProps & { tasks: DueTask[] }) {
-  const left = useHandedness() === 'left';
   const plant = tasks[0];
   const sub = [showRoom && plant.locationName, plant.zoneName].filter(Boolean).join(' · ');
 
   return (
     <div>
-      <div className={`flex items-center gap-3 ${left ? 'flex-row-reverse text-right' : ''}`}>
+      <div className="flex items-center gap-3">
         {plant.photoId ? (
           <img src={`/api/photos/${plant.photoId}/128`} alt="" loading="lazy" className="size-12 shrink-0 rounded-full bg-muted object-cover" />
         ) : (
@@ -344,7 +343,6 @@ function PlantTasks({ tasks, showRoom, ...props }: RowProps & { tasks: DueTask[]
 }
 
 function TaskLine({ task, today, onDone, onMore, onSnooze }: RowProps & { task: DueTask }) {
-  const left = useHandedness() === 'left';
   const { icon: Icon } = taskTypes[task.taskType];
   const label = taskLabel(task);
   const late = daysBetween(task.due, today);
@@ -376,7 +374,7 @@ function TaskLine({ task, today, onDone, onMore, onSnooze }: RowProps & { task: 
         </>
       }
     >
-      <p className={`flex min-w-0 items-center gap-1.5 text-sm ${left ? 'flex-row-reverse' : ''}`}>
+      <p className="flex min-w-0 items-center gap-1.5 text-sm">
         <Icon size={14} aria-hidden className="shrink-0" />
         <span className="truncate">{label}</span>
         {late > 0 ? (

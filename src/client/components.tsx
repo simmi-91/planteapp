@@ -3,13 +3,13 @@ import { useHandedness } from './lib/hooks';
 
 /**
  * Rad der `actions` havner på tommelsiden (høyre for høyrehendte, venstre for venstrehendte).
- * Brukes for oppgaverader så avkrysningen alltid er nær tommelen.
+ * Brukes for oppgaverader så avkrysningen alltid er nær tommelen. Teksten er venstrestilt uansett.
  */
 export function HandedRow({ children, actions }: { children: ReactNode; actions: ReactNode }) {
   const left = useHandedness() === 'left';
   return (
     <div className={`flex items-center gap-3 ${left ? 'flex-row-reverse' : ''}`}>
-      <div className={`min-w-0 flex-1 ${left ? 'text-right' : ''}`}>{children}</div>
+      <div className="min-w-0 flex-1">{children}</div>
       <div className={`flex shrink-0 items-center gap-1 ${left ? 'flex-row-reverse' : ''}`}>{actions}</div>
     </div>
   );
@@ -37,7 +37,7 @@ export function Toast({ toast, onClose }: { toast: ToastData | null; onClose: ()
           <div
             className={`pointer-events-auto flex items-center gap-3 rounded-full bg-primary py-2 text-on-primary shadow-lg ${left ? 'flex-row-reverse pr-5 pl-2' : 'pr-2 pl-5'}`}
           >
-            <span className={`min-w-0 flex-1 truncate text-sm ${left ? 'text-right' : ''}`}>{toast.message}</span>
+            <span className="min-w-0 flex-1 truncate text-sm">{toast.message}</span>
             {toast.onUndo && (
               <button
                 onClick={() => {
