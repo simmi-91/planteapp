@@ -1,15 +1,42 @@
-import { and, desc, eq, inArray, max } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, max } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
-import { events, fertilizers, locations, photos, plants, pots, zones } from '../db/schema';
+import { events, fertilizers, locations, photos, plants, pots, tempAdjustments, zones } from '../db/schema';
 import { plantSchedules, userToday } from '../lib/due';
 import { UUID_RE } from '../lib/validate';
+import { plantEventRoutes, restorableFields } from './plantEvents';
 
 // «Sist stelt»-ikonene i listen
 const LAST_DONE_TYPES = ['vanning', 'gjødsling'];
 
 export const plantRoutes = new Hono<AuthEnv>()
+  // Valg for skjemaene: soner gruppert per rom, og potter. Full CRUD ligger i innstillingene.
+  .get('/options', async (c) => {
+    const userId = c.get('user').id;
+    const [locs, zoneRows, potRows] = await Promise.all([
+      db
+        .select({ id: locations.id, name: locations.name, isOutdoor: locations.isOutdoor })
+        .from(locations)
+        .where(eq(locations.userId, userId))
+        .orderBy(asc(locations.sortOrder), asc(locations.name)),
+      db
+        .select({ id: zones.id, name: zones.name, locationId: zones.locationId })
+        .from(zones)
+        .where(eq(zones.userId, userId))
+        .orderBy(asc(zones.sortOrder), asc(zones.name)),
+      db
+        .select({ id: pots.id, name: pots.name, zoneId: pots.zoneId, sizeLiters: pots.sizeLiters, diameterCm: pots.diameterCm, material: pots.material })
+        .from(pots)
+        .where(eq(pots.userId, userId))
+        .orderBy(asc(pots.name)),
+    ]);
+    return c.json({
+      locations: locs.map((l) => ({ ...l, zones: zoneRows.filter((z) => z.locationId === l.id).map(({ locationId: _l, ...z }) => z) })),
+      pots: potRows,
+    });
+  })
+  .route('/:id/events', plantEventRoutes)
   .get('/', async (c) => {
     const userId = c.get('user').id;
     const [rows, last] = await Promise.all([
@@ -83,7 +110,7 @@ export const plantRoutes = new Hono<AuthEnv>()
 
     const today = await userToday(userId);
     const place = { isOutdoor: location?.isOutdoor ?? null, humidity: zone?.humidity ?? null, potOnVacation: pot?.onVacation ?? null };
-    const [schedules, log, gallery] = await Promise.all([
+    const [schedules, log, gallery, adjustments] = await Promise.all([
       plantSchedules(userId, plant, place, today),
       db
         .select({
@@ -95,6 +122,7 @@ export const plantRoutes = new Hono<AuthEnv>()
           occurredOn: events.occurredOn,
           datePrecision: events.datePrecision,
           note: events.note,
+          changes: events.changes,
           fertilizerName: fertilizers.name,
           source: events.source,
         })
@@ -107,6 +135,18 @@ export const plantRoutes = new Hono<AuthEnv>()
         .from(photos)
         .where(and(eq(photos.userId, userId), eq(photos.plantId, id)))
         .orderBy(desc(photos.takenOn), desc(photos.createdAt)),
+      db
+        .select({
+          id: tempAdjustments.id,
+          eventId: tempAdjustments.eventId,
+          taskType: tempAdjustments.taskType,
+          factor: tempAdjustments.factor,
+          reason: tempAdjustments.reason,
+          endsOn: tempAdjustments.endsOn,
+        })
+        .from(tempAdjustments)
+        .where(and(eq(tempAdjustments.userId, userId), eq(tempAdjustments.plantId, id), gte(tempAdjustments.endsOn, today)))
+        .orderBy(asc(tempAdjustments.endsOn)),
     ]);
 
     const { legacyJson: _legacy, aiPlan: _ai, userId: _user, ...rest } = plant;
@@ -125,7 +165,12 @@ export const plantRoutes = new Hono<AuthEnv>()
         onVacation: pot.onVacation,
       },
       schedules: schedules.map(({ userId: _u, plantId: _p, learnedFactor, ...s }) => ({ ...s, learnedFactor: Number(learnedFactor) })),
-      events: log,
+      // Planendringen (schedule) er intern; klienten får plantefeltene og om de kan settes tilbake
+      events: log.map(({ changes, ...e }) => {
+        const { schedule: _s, ...plantChanges } = changes ?? {};
+        return { ...e, changes: Object.keys(plantChanges).length ? plantChanges : null, restorable: restorableFields(plant, changes) };
+      }),
+      adjustments: adjustments.map((a) => ({ ...a, factor: Number(a.factor) })),
       photos: gallery,
     });
   });

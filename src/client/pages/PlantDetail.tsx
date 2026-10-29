@@ -1,11 +1,14 @@
-import { ArrowLeft, Flag, Leaf, Stethoscope, X } from 'lucide-react';
+import { ArrowLeft, Flag, Leaf, Plus, Stethoscope, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { HandedRow } from '../components';
 import { ApiError } from '../lib/api';
+import { milestoneLabel, templateFor } from '../lib/milestones';
 import {
   formatDate,
   parseDiagnosis,
   usePlant,
+  type Adjustment,
   type Diagnosis,
   type DueSkip,
   type PlantDetail,
@@ -15,25 +18,7 @@ import {
 } from '../lib/plants';
 import { capitalize, daysBetween, relativeDay } from '../lib/tasks';
 import { isTaskType, taskTypes } from '../lib/taskTypes';
-
-const milestones: Record<string, string> = {
-  kjøpt: 'Kjøpt',
-  sådd: 'Sådd',
-  'sådd-ute': 'Sådd ute',
-  'sådd-inne': 'Sådd inne',
-  'plantet-ut': 'Plantet ut',
-  ompottet: 'Ompottet',
-  flyttet: 'Flyttet',
-  'tatt-inn': 'Tatt inn',
-  dvale: 'Gikk i dvale',
-  våknet: 'Våknet',
-  høstet: 'Høstet',
-  diagnostisert: 'Diagnose',
-  friskmeldt: 'Friskmeldt',
-  delt: 'Delt',
-  'stikling-tatt': 'Stikling tatt',
-  ferdig: 'Ferdig for sesongen',
-};
+import { ChangeList, EditEventSheet, NewEventSheet } from './EventSheets';
 
 const skipText: Record<DueSkip, string> = {
   avslått: 'Avslått',
@@ -48,10 +33,7 @@ const skipText: Record<DueSkip, string> = {
 
 const lightText: Record<string, string> = { mørkt: 'Mørkt', skygge: 'Skygge', indirekte: 'Indirekte lys', sol: 'Sol' };
 
-const fallbackLabel = (type: string) => {
-  const s = type.replace(/-/g, ' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
+const ONE_OFF = ['ompotting', 'hypping', 'beskjæring', 'vekk-opp'];
 
 const every = (days: number) => (days === 1 ? 'hver dag' : `hver ${days}. dag`);
 
@@ -109,6 +91,8 @@ export function PlantDetailPage() {
 
 function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string) => void }) {
   const { plant: p, zone, location, pot, today } = data;
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<PlantEvent | null>(null);
   const place = [location?.name, zone?.name].filter(Boolean).join(' · ');
   const archived = !!p.archivedAt;
 
@@ -116,7 +100,13 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
     <>
       {p.coverPhotoId ? (
         <button onClick={() => onView(p.coverPhotoId!)} className="block w-full" aria-label="Vis bildet i full størrelse">
-          <img src={`/api/photos/${p.coverPhotoId}/512`} alt={p.name} className="aspect-square w-full rounded-3xl bg-muted object-cover" />
+          <img
+            src={`/api/photos/${p.coverPhotoId}/512`}
+            srcSet={`/api/photos/${p.coverPhotoId}/512 512w, /api/photos/${p.coverPhotoId}/1600 1600w`}
+            sizes="(min-width: 36rem) 34rem, calc(100vw - 2rem)"
+            alt={p.name}
+            className="aspect-square w-full rounded-3xl bg-muted object-cover"
+          />
         </button>
       ) : (
         <div className="flex aspect-[2/1] items-center justify-center rounded-3xl bg-surface">
@@ -148,6 +138,15 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
       </Card>
 
       <Card title="Pleieplan">
+        {data.adjustments.length > 0 && (
+          <ul className="mb-3 space-y-2">
+            {data.adjustments.map((a) => (
+              <li key={a.id} className="rounded-2xl bg-accent px-3 py-2 text-sm">
+                {adjustmentText(a, today)}
+              </li>
+            ))}
+          </ul>
+        )}
         {data.schedules.length === 0 ? (
           <p className="text-sm text-subtle">Ingen pleieplan ennå.</p>
         ) : (
@@ -161,17 +160,41 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
         )}
       </Card>
 
-      <Card title="Logg">
-        <Log events={data.events} today={today} />
-      </Card>
+      <div className="rounded-3xl bg-surface p-4">
+        <div className="mb-3">
+          <HandedRow
+            actions={
+              !archived && (
+                <button onClick={() => setAdding(true)} className="flex min-h-11 items-center gap-1 rounded-full bg-primary pr-4 pl-3 text-sm font-semibold text-on-primary">
+                  <Plus size={18} aria-hidden />
+                  Hendelse
+                </button>
+              )
+            }
+          >
+            <h2 className="font-semibold">Logg</h2>
+          </HandedRow>
+        </div>
+        <Log events={data.events} today={today} onOpen={setEditing} />
+      </div>
 
       {data.photos.length > 0 && (
         <Card title={`Bilder · ${data.photos.length}`}>
           <Gallery photos={data.photos} today={today} onView={onView} />
         </Card>
       )}
+
+      {adding && <NewEventSheet data={data} onClose={() => setAdding(false)} />}
+      {editing && <EditEventSheet data={data} event={editing} onClose={() => setEditing(null)} />}
     </>
   );
+}
+
+/** «Ingen gjødsling til 10. desember – ompottet» */
+function adjustmentText(a: Adjustment, today: string) {
+  const task = taskTypes[a.taskType].label.toLowerCase();
+  const what = a.factor === 0 ? `Ingen ${task}` : a.factor > 1 ? `Sjeldnere ${task}` : `Oftere ${task}`;
+  return `${what} til ${formatDate(a.endsOn, today)} – ${a.reason}`;
 }
 
 function potText({ plant: p, pot }: PlantDetail) {
@@ -200,7 +223,7 @@ function ScheduleRow({ schedule: s, today }: { schedule: PlantSchedule; today: s
 
   let interval: string;
   if (!s.intervalDays) {
-    interval = s.dueOn ? 'Engangsoppgave' : 'Ved behov';
+    interval = ONE_OFF.includes(s.taskType) ? 'Engangsoppgave' : 'Ved behov';
   } else {
     interval = capitalize(every(s.intervalDays));
     if (s.seasonalNow && s.seasonalNow !== s.intervalDays) interval = `${capitalize(every(s.seasonalNow))} nå (ellers ${every(s.intervalDays)})`;
@@ -245,14 +268,26 @@ function ScheduleRow({ schedule: s, today }: { schedule: PlantSchedule; today: s
 
 const LOG_STEP = 20;
 
-function Log({ events, today }: { events: PlantEvent[]; today: string }) {
+function Log({ events, today, onOpen }: { events: PlantEvent[]; today: string; onOpen: (e: PlantEvent) => void }) {
   const [shown, setShown] = useState(LOG_STEP);
   if (events.length === 0) return <p className="text-sm text-subtle">Ingenting logget ennå.</p>;
   return (
     <>
       <ol className="space-y-2">
         {events.slice(0, shown).map((e) => (
-          <li key={e.id}>{e.kind === 'milepæl' ? <Milestone event={e} today={today} /> : <CareEntry event={e} today={today} />}</li>
+          <li key={e.id}>
+            {/* div i stedet for button, så diagnoser med lister er gyldig innhold og leses opp */}
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => onOpen(e)}
+              onKeyDown={(k) => (k.key === 'Enter' || k.key === ' ') && (k.preventDefault(), onOpen(e))}
+              title={`${e.kind === 'milepæl' ? 'Endre eller slett' : 'Slett'} ${eventLabel(e).toLowerCase()}`}
+              className="cursor-pointer rounded-2xl active:bg-muted"
+            >
+              {e.kind === 'milepæl' ? <Milestone event={e} today={today} /> : <CareEntry event={e} today={today} />}
+            </div>
+          </li>
         ))}
       </ol>
       {events.length > shown && (
@@ -264,10 +299,13 @@ function Log({ events, today }: { events: PlantEvent[]; today: string }) {
   );
 }
 
+const eventLabel = (e: PlantEvent) =>
+  e.kind === 'stell' && isTaskType(e.type) ? taskTypes[e.type].label : milestoneLabel(e.type);
+
 function CareEntry({ event: e, today }: { event: PlantEvent; today: string }) {
   const type = isTaskType(e.type) ? e.type : 'egen';
   const { icon: Icon } = taskTypes[type];
-  const label = isTaskType(e.type) ? taskTypes[e.type].label : fallbackLabel(e.type);
+  const label = isTaskType(e.type) ? taskTypes[e.type].label : milestoneLabel(e.type);
   const skipped = e.outcome === 'hoppet-over';
 
   return (
@@ -290,7 +328,7 @@ function CareEntry({ event: e, today }: { event: PlantEvent; today: string }) {
 
 function Milestone({ event: e, today }: { event: PlantEvent; today: string }) {
   const diagnosis = parseDiagnosis(e.note);
-  const Icon = diagnosis || e.type === 'diagnostisert' ? Stethoscope : Flag;
+  const Icon = diagnosis ? Stethoscope : (templateFor(e.type)?.icon ?? Flag);
   return (
     <div className="rounded-2xl bg-accent p-3 text-sm">
       <div className="flex items-start gap-3">
@@ -298,10 +336,15 @@ function Milestone({ event: e, today }: { event: PlantEvent; today: string }) {
           <Icon size={16} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{milestones[e.type] ?? fallbackLabel(e.type)}</p>
+          <p className="font-semibold">{milestoneLabel(e.type)}</p>
           <p className="text-subtle">{capitalize(formatDate(e.occurredOn, today, e.datePrecision))}</p>
           {e.actions && e.actions.length > 0 && (
-            <p className="mt-1">{e.actions.map((a) => milestones[a] ?? fallbackLabel(a)).join(', ')}</p>
+            <p className="mt-1">{e.actions.map(milestoneLabel).join(', ')}</p>
+          )}
+          {e.changes && (
+            <div className="mt-1">
+              <ChangeList changes={e.changes} />
+            </div>
           )}
         </div>
       </div>

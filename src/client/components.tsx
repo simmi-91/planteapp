@@ -76,7 +76,7 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
         onClick={() => performance.now() - openedAt.current > 400 && onClose()}
         aria-hidden
       />
-      <div className="absolute inset-x-0 bottom-0 mx-auto max-w-xl rounded-t-3xl bg-surface px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div className="absolute inset-x-0 bottom-0 mx-auto max-h-[90dvh] max-w-xl overflow-y-auto overscroll-contain rounded-t-3xl bg-surface px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-muted" aria-hidden />
         {children}
       </div>

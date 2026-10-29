@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import { parseDate, type TaskType } from './tasks';
 
@@ -48,7 +48,41 @@ export type PlantEvent = {
   note: string | null;
   fertilizerName: string | null;
   source: 'app' | 'push' | 'import';
+  /** Plantefelt milepælen endret: { zoneId: { from, to } } */
+  changes: Partial<Record<PlantField, { from: unknown; to: unknown }>> | null;
+  /** Felt som fortsatt har «til»-verdien og kan settes tilbake ved sletting */
+  restorable: PlantField[];
 };
+
+export type PlantField = 'zoneId' | 'potId' | 'potDiameterCm' | 'potMaterial' | 'hasDrainage' | 'soil' | 'inGround';
+
+export type Adjustment = { id: string; eventId: string | null; taskType: TaskType; factor: number; reason: string; endsOn: string };
+
+export type PlantOptions = {
+  locations: { id: string; name: string; isOutdoor: boolean; zones: { id: string; name: string }[] }[];
+  pots: { id: string; name: string; zoneId: string | null; sizeLiters: string | null; diameterCm: number | null; material: string | null }[];
+};
+
+export type PlantSet = Partial<{
+  zoneId: string | null;
+  potId: string | null;
+  potDiameterCm: number | null;
+  potMaterial: string | null;
+  hasDrainage: boolean | null;
+  soil: string | null;
+  inGround: boolean;
+}>;
+
+export type NewMilestone = {
+  type: string;
+  occurredOn: string;
+  datePrecision: 'day' | 'month';
+  note?: string | null;
+  actions?: string[] | null;
+  set?: PlantSet;
+};
+
+export type MilestonePatch = Partial<Pick<NewMilestone, 'type' | 'occurredOn' | 'datePrecision' | 'note' | 'actions'>>;
 
 export type PlantPhoto = { id: string; takenOn: string; eventId: string | null; width: number | null; height: number | null };
 
@@ -62,6 +96,8 @@ export type PlantDetail = {
     lifespan: 'staude' | 'ettårig' | null;
     status: 'aktiv' | 'dvale';
     wakeUpOn: string | null;
+    zoneId: string | null;
+    potId: string | null;
     inGround: boolean;
     potDiameterCm: number | null;
     potMaterial: string | null;
@@ -88,12 +124,38 @@ export type PlantDetail = {
   schedules: PlantSchedule[];
   events: PlantEvent[];
   photos: PlantPhoto[];
+  adjustments: Adjustment[];
 };
 
 export const usePlants = () => useQuery({ queryKey: ['plants'], queryFn: () => api<PlantListItem[]>('/plants') });
 
 export const usePlant = (id: string) =>
   useQuery({ queryKey: ['plants', id], queryFn: () => api<PlantDetail>(`/plants/${encodeURIComponent(id)}`) });
+
+export const usePlantOptions = () =>
+  useQuery({ queryKey: ['plant-options'], queryFn: () => api<PlantOptions>('/plants/options'), staleTime: 5 * 60_000 });
+
+/** Hendelser endrer både planten, listen og fristene på I dag */
+function useEventMutation<V, R>(fn: (vars: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ['plants'] }), qc.invalidateQueries({ queryKey: ['tasks'] })]),
+  });
+}
+
+const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
+
+export const useCreateMilestone = (plantId: string) =>
+  useEventMutation((m: NewMilestone) => api<{ eventId: string }>(`/plants/${plantId}/events`, json('POST', m)));
+
+export const useUpdateEvent = (plantId: string) =>
+  useEventMutation(({ id, ...patch }: MilestonePatch & { id: string }) => api<{ ok: true }>(`/plants/${plantId}/events/${id}`, json('PATCH', patch)));
+
+export const useDeleteEvent = (plantId: string) =>
+  useEventMutation(({ id, restore }: { id: string; restore: boolean }) =>
+    api<{ ok: true; restored: PlantField[] }>(`/plants/${plantId}/events/${id}${restore ? '?restore=1' : ''}`, json('DELETE')),
+  );
 
 // --- Datoer ---
 

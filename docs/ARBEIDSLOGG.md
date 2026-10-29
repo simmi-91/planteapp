@@ -5,6 +5,16 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #5 «+ Hendelse» og skarpere hovedbilde (worker-1) ✅
+- **Milepæler**: «+ Hendelse» på plantesiden med 13 maler. Dato med dag eller bare måned, notat, forhåndsvalgte handlinger. Flyttet/Tatt inn/Plantet ut spør om sone, Ompottet om potte (felles, egen eller i bakken) og jord.
+- **Endringer** lagres som før/etter i `events.changes` og oppdaterer planten i samme transaksjon. Sletting kan sette planten tilbake hvis feltene ikke er endret siden.
+- **Midlertidige justeringer**: Ompottet → ingen gjødsling i 6 uker, Kraftig beskåret → vanning ×1,5 i 4 uker, Plantet ut → vanning ×0,7 i 2 uker. Vises øverst i pleieplanen. Ompottet nullstiller også en planlagt ompotting (gjenopprettes ved sletting).
+- **Logg**: trykk på en hendelse for å endre eller slette. Stell kan slettes, ikke endres.
+- **API**: `POST/PATCH/DELETE /plants/:id/events`, `GET /plants/options` (soner og potter), `adjustments` i `GET /plants/:id`.
+- **Bilde**: hovedbildet bruker `srcSet` 512w/1600w, så skarpe skjermer får 1600. Galleri og lister er uendret.
+- **Testet**: opprett/rediger/slett med og uten tilbakestilling, justeringer påvirker fristen, 360px lys/mørk. Koordinator sjekket malarket og at hovedbildet henter 1600. Data satt tilbake.
+- **Gjenstår**: endringer i sone/potte kan ikke redigeres i etterkant (slett og lag på nytt). Foto på hendelser kommer med #4.
+
 ### #3 PWA og push (worker-3) ✅
 - **PWA**: `public/manifest.webmanifest`, håndskrevet `public/sw.js` (ingen caching), ikoner 192/512/maskable/apple-touch/badge laget med `scripts/make-icons.ts` (`pnpm icons`).
 - **Push**: `web-push` med VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). Uten nøkler er push av og serveren logger det. API `/push/key|subscribe|unsubscribe|test|action`.

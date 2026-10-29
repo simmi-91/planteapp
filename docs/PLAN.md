@@ -13,8 +13,8 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 2 | Innstillinger: steder, soner, potter og gjødsel (vis, legg til, endre, slett) | 1 | – | worker-2 | ✅ |
 | 3 | PWA og push: installerbar app, daglig samlevarsel med «Vannet ✓» og «Utsett» | 1 | – | worker-3 | ✅ (VAPID-nøkler i prod gjenstår, brukeren) |
 | 4 | Ny plante og rediger plante, med bildeopplasting (miniatyrer) | 2 | 1, 2 | worker-2 | 🔄 |
-| 5 | «+ Hendelse»: milepæler med maler, flytting med før/etter, midlertidige justeringer | 2 | 1 | worker-1 | 🔄 |
-| 6 | Arkiv og dvale: arkiver/gjenopprett, dvale med vekk-opp-dato | 2 | 1 | worker-1 | ⬜ (etter #5) |
+| 5 | «+ Hendelse»: milepæler med maler, flytting med før/etter, midlertidige justeringer | 2 | 1 | worker-1 | ✅ |
+| 6 | Arkiv og dvale: arkiver/gjenopprett, dvale med vekk-opp-dato | 2 | 1 | worker-1 | 🔄 |
 | 7 | Smart plan: regelbasert intervall, «Var jorden tørr?»-læring, forklaring av intervallet | 2 | 1 | worker-3 | 🔄 |
 | 8 | Vannkanne-modus, «vannet også» ved gjødsling, gjødsling samlet per potte | 3 | 2 | – | ⬜ |
 | 9 | Samle oppgaver («Samle gjødsling til fredag») og ferie per plante/potte | 3 | – | – | ⬜ |
@@ -81,6 +81,7 @@ Detaljeres når runden starter.
 
 ## Logg
 - 2026-10-29: Planen laget. Runde 1 startet (oppgave 1, 2 og 3).
+- 2026-10-29: #5 ferdig (med skarpere hovedbilde). worker-1 får #6.
 - 2026-10-29: #3 ferdig. worker-3 får #7. Runde 1 er ferdig.
 - 2026-10-29: #2 ferdig. worker-2 får #4.
 - 2026-10-29: #1 ferdig. worker-1 får #5 og deretter #6 (begge bygger på plantesiden, så de holdes hos samme arbeider).
