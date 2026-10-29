@@ -19,10 +19,10 @@ mv app_old app
 
 if [ -n "$DEPLOY_USER" ]; then
   sudo -u "$DEPLOY_USER" pm2 restart planteapp \
-    || sudo -u "$DEPLOY_USER" pm2 start npm --name planteapp --cwd "$PLANTEAPP_DIR/app" -- start -- -p 8031
+    || sudo -u "$DEPLOY_USER" pm2 start dist/server/index.js --name planteapp --cwd "$PLANTEAPP_DIR/app" --node-args="--env-file=.env"
 else
   pm2 restart planteapp \
-    || pm2 start npm --name planteapp --cwd "$PLANTEAPP_DIR/app" -- start -- -p 8031
+    || pm2 start dist/server/index.js --name planteapp --cwd "$PLANTEAPP_DIR/app" --node-args="--env-file=.env"
 fi
 
 echo "Rollback complete. Failed version saved as app_bad."
