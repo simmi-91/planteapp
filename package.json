@@ -17,7 +17,7 @@
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
     "icons": "tsx scripts/make-icons.ts",
-    "test": "tsx --test src/server/lib/*.test.ts"
+    "test": "tsx --test src/server/lib/*.test.ts src/shared/*.test.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.5",

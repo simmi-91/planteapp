@@ -162,6 +162,10 @@ export const useDeleteEvent = (plantId: string) =>
     api<{ ok: true; restored: PlantField[] }>(`/plants/${plantId}/events/${id}${restore ? '?restore=1' : ''}`, json('DELETE')),
   );
 
+/** Ferie / vanningssystem på planten: ingen vanning på I dag */
+export const usePlantVacation = (plantId: string) =>
+  useEventMutation((on: boolean) => api<{ onVacation: boolean }>(`/plants/${plantId}/vacation`, json('POST', { on })));
+
 export type StatusAction = 'archive' | 'unarchive' | 'dormancy' | 'wake';
 
 /** Arkiver, gjenopprett, sett i dvale og vekk opp. Logges som milepæler på serveren. */

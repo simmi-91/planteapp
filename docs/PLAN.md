@@ -17,7 +17,7 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 6 | Arkiv og dvale: arkiver/gjenopprett, dvale med vekk-opp-dato | 2 | 1 | worker-1 | ✅ |
 | 7 | Smart plan: «Var jorden tørr?»-læring og forklaring av intervallet | 2 | 1 | worker-3 | ✅ |
 | 8 | Vannkanne-modus, «vannet også» ved gjødsling, gjødsling samlet per potte | 3 | 2 | worker-4 | ✅ |
-| 9 | Samle oppgaver («Samle gjødsling til fredag») og ferie per plante/potte | 3 | – | worker-5 | 🔄 |
+| 9 | Samle oppgaver («Samle gjødsling til fredag») og ferie per plante/potte | 3 | – | worker-5 | ✅ |
 | 10 | Masseregistrering og sveip på oppgaverader | 3 | – | worker-4 | 🔄 |
 | 11 | Vær fra met.no på I dag, frost- og regnvarsel for uteplanter | 3 | 2 | worker-6 | 🔄 |
 | 12 | AI-pleieplan via Gemini (forslag som må godkjennes; dusjing bare når arten trenger det) | 4 | 7 | – | ⬜ |
@@ -99,6 +99,7 @@ Detaljeres når runden starter.
 
 ## Logg
 - 2026-10-29: Planen laget. Runde 1 startet (oppgave 1, 2 og 3).
+- 2026-10-29: #9 ferdig.
 - 2026-10-29: #8 ferdig. worker-4 får #10.
 - 2026-10-29: Runde 3 startet 13:45 med tre Sonnet-arbeidere: worker-4 (#8), worker-5 (#9), worker-6 (#11). Ved ~90 % bruk: pause på trygt punkt. Planlagt fortsettelse 18:35.
 - 2026-10-29: #6 ferdig. Runde 2 er ferdig.

@@ -7,6 +7,7 @@ import { fertilizers, schedules } from '../db/schema';
 import { completeSchedules, learnFromAnswer, ownSchedules, snoozeSchedules } from '../lib/care';
 import { addDays, dueTasks, userToday } from '../lib/due';
 import { factorText, LEARN_MAX, LEARN_MIN } from '../lib/learning';
+import { vacationInfo } from '../lib/vacation';
 import { dateSchema, idSchema, jsonBody } from '../lib/validate';
 
 const daysQuery = z.coerce.number().int().min(0).max(366).default(14);
@@ -29,6 +30,8 @@ const doneSchema = z.object({
 const snoozeSchema = z.object({
   scheduleIds: z.array(idSchema).min(1).max(500),
   days: z.number().int().min(1).max(365).optional(),
+  // Egen dato (samle oppgaver). Går foran `days`.
+  until: dateSchema.optional(),
 });
 
 const learnSchema = z.object({
@@ -58,7 +61,8 @@ export const taskRoutes = new Hono<AuthEnv>()
     if (!days.success) return c.json({ error: days.error.issues }, 400);
     const userId = c.get('user').id;
     const today = await userToday(userId);
-    return c.json({ today, tasks: await dueTasks(userId, today, addDays(today, days.data)) });
+    const tasks = await dueTasks(userId, today, addDays(today, days.data));
+    return c.json({ today, tasks, ...(await vacationInfo(userId, today)) });
   })
   .post('/done', async (c) => {
     const parsed = doneSchema.safeParse(await jsonBody(c.req));
@@ -90,7 +94,8 @@ export const taskRoutes = new Hono<AuthEnv>()
     const userId = c.get('user').id;
     const own = await ownSchedules(userId, parsed.data.scheduleIds);
     if (!own) return c.json({ error: 'Fant ikke oppgaven' }, 404);
-    const { until, previous } = await snoozeSchedules(userId, own, parsed.data.days);
+    if (parsed.data.until && parsed.data.until <= (await userToday(userId))) return c.json({ error: 'Datoen må være frem i tid' }, 400);
+    const { until, previous } = await snoozeSchedules(userId, own, parsed.data.days, parsed.data.until);
     return c.json({ until, previous });
   })
   .post('/unsnooze', async (c) => {

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { fertilizers, userSettings } from '../db/schema';
-import { idSchema, jsonBody } from '../lib/validate';
+import { dateSchema, idSchema, jsonBody } from '../lib/validate';
 
 const patchSchema = z
   .object({
@@ -13,8 +13,11 @@ const patchSchema = z
     notifyTime: z.string().regex(/^\d{2}:\d{2}$/),
     defaultSnoozeDays: z.number().int().min(1).max(30),
     defaultFertilizerId: idSchema.nullable(),
+    awayFrom: dateSchema.nullable(),
+    awayUntil: dateSchema.nullable(),
   })
-  .partial();
+  .partial()
+  .refine((v) => !v.awayFrom || !v.awayUntil || v.awayFrom <= v.awayUntil, { message: 'Fra-datoen må komme før til-datoen' });
 
 export const settingsRoutes = new Hono<AuthEnv>()
   .get('/', async (c) => {

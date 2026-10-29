@@ -4,7 +4,7 @@ import webpush from 'web-push';
 import { db } from '../db/client';
 import { pushSubscriptions, userSettings } from '../db/schema';
 import { env } from '../env';
-import { dueTasks } from './due';
+import { awayNow, dueTasks } from './due';
 import { dailySummary, shouldNotify, type PushPayload } from './notify';
 
 // Web Push: én samlet push per bruker per dag på notifyTime, med knappene «Vannet ✓» og «Utsett».
@@ -52,6 +52,8 @@ export async function pushTick(now = new Date()) {
       timezone: userSettings.timezone,
       notifyTime: userSettings.notifyTime,
       lastNotifiedOn: userSettings.lastNotifiedOn,
+      awayFrom: userSettings.awayFrom,
+      awayUntil: userSettings.awayUntil,
     })
     .from(userSettings)
     .innerJoin(pushSubscriptions, eq(pushSubscriptions.userId, userSettings.userId));
@@ -60,6 +62,8 @@ export async function pushTick(now = new Date()) {
     try {
       const { send, today } = shouldNotify(now, u.timezone, u.notifyTime, u.lastNotifiedOn);
       if (!send) continue;
+      // Hjemmet er borte: ikke noe daglig varsel
+      if (awayNow(u, today)) continue;
       // Merk som sendt før sending: heller ett tapt varsel enn to ved omstart eller overlappende tikk
       const [res] = await db
         .update(userSettings)

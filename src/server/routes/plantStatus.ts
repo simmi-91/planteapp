@@ -56,6 +56,16 @@ async function prepare<S extends z.ZodType>(c: Context<AuthEnv>, schema: S) {
 }
 
 export const plantStatusRoutes = new Hono<AuthEnv>()
+  // Ferie / vanningssystem: ingen vanning på I dag. Ingen milepæl, bryteren er enkel å snu.
+  .post('/vacation', async (c) => {
+    const parsed = z.object({ on: z.boolean() }).strict().safeParse(await jsonBody(c.req));
+    if (!parsed.success) return c.json({ error: parsed.error.issues }, 400);
+    const userId = c.get('user').id;
+    const plant = await ownPlant(userId, c.req.param('id') ?? '');
+    if (!plant) return c.json({ error: 'Fant ikke planten' }, 404);
+    await db.update(plants).set({ onVacation: parsed.data.on }).where(and(eq(plants.id, plant.id), eq(plants.userId, userId)));
+    return c.json({ onVacation: parsed.data.on });
+  })
   .post('/archive', async (c) => {
     const r = await prepare(c, archiveSchema);
     if ('error' in r) return c.json({ error: r.error }, r.status);

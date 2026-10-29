@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { HandedRow } from '../components';
 import { api } from '../lib/api';
 import { useMe, useSettings, useUpdateSettings } from '../lib/hooks';
+import { AwaySettings } from '../components/AwaySettings';
 import { NotificationSettings } from './NotificationSettings';
 
 const links = [
@@ -76,6 +77,8 @@ export function SettingsPage() {
       </nav>
 
       <NotificationSettings />
+
+      <AwaySettings />
 
       {me && (
         <div className="flex items-center justify-between rounded-3xl bg-surface p-4">

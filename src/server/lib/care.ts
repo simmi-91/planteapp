@@ -71,9 +71,9 @@ export async function completeSchedules(
 }
 
 /** Utsetter til i dag + `days` (standard fra innstillingene). Returnerer forrige verdi for angre. */
-export async function snoozeSchedules(userId: string, own: Map<string, Schedule>, days?: number) {
+export async function snoozeSchedules(userId: string, own: Map<string, Schedule>, days?: number, untilDate?: string) {
   const [today, settings] = await Promise.all([userToday(userId), settingsFor(userId)]);
-  const until = addDays(today, days ?? settings?.defaultSnoozeDays ?? 2);
+  const until = untilDate ?? addDays(today, days ?? settings?.defaultSnoozeDays ?? 2);
   const previous = [...own.values()].map((s) => ({ scheduleId: s.id, snoozedUntil: s.snoozedUntil }));
   await db
     .update(schedules)

@@ -22,4 +22,7 @@ export type Settings = {
   notifyTime: string;
   defaultSnoozeDays: number;
   defaultFertilizerId: string | null;
+  /** Hjemmet borte (inkludert begge dager) */
+  awayFrom: string | null;
+  awayUntil: string | null;
 };

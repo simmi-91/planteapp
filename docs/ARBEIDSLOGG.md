@@ -5,6 +5,15 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #9 Samle oppgaver og ferie (worker-5, Sonnet) ✅
+- **Samle**: minst 3 gjødslinger eller dusjinger med frist i dag … i dag+4 gir forslaget «Samle gjødsling til søndag (3)». Måldag = seneste frist, maks 3 dager etter den tidligste. Bruker utsett med ny `until`-dato, kan angres og avvises (husket per dag).
+- **Ferie per plante**: knapp «Ferie / vanningssystem» på plantesiden (`POST /plants/:id/vacation`). I dag viser «På ferie: N planter».
+- **Borte**: ny seksjon i Innstillinger med fra/til-dato. Mens du er borte vises ingen vanning, gjødsling eller dusjing og ingen daglig push. Etter hjemkomst: «Velkommen hjem: N oppgaver ventet» i 3 dager.
+- **Skjema**: `user_settings.away_from` og `away_until`, migrering `0005_ferie-hjemme.sql` (ADD COLUMN).
+- **Testet**: API (utsett med dato, borte-periode, hjemkomst, ferie av/på, validering), Playwright 360px lys/mørk/venstrehånd. 6 nye tester. Data satt tilbake.
+- **Koordinator**: løste importkonflikt i Today.tsx mot #8, flyttet samle-logikken til `src/shared/gather.ts` (brukes av både klient og server, så klienten ikke importerer serverkode), testskriptet tar med `src/shared/*.test.ts`.
+- **Ikke testet**: hopp over push i nettleser (push er av lokalt).
+
 ### #8 Vannkanne, «vannet også», gjødsling per potte (worker-4, Sonnet) ✅
 - **Vannkanne**: chip på I dag («Vannkanne: <gjødsel>»). Når den er på, tar avkrysning av vanning med gjødslingen for samme plante hvis den forfaller innen 3 dager. Merket med gjødselikon, én toast og én Angre for begge. Valget huskes på enheten til dagen er over.
 - **«Vannet også»** i langt-trykk-arket for gjødsling når vanningen forfaller innen 2 dager. På som standard for flytende gjødsel.

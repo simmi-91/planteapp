@@ -36,6 +36,13 @@
       "when": 1793274911283,
       "tag": "0004_push-varsel-sendt",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1793278030763,
+      "tag": "0005_ferie-hjemme",
+      "breakpoints": true
     }
   ]
 }

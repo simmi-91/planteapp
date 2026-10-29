@@ -39,6 +39,16 @@ export function addDays(date: string, days: number) {
   return d.toISOString().slice(0, 10);
 }
 
+export type Away = { from: string; until: string };
+
+/** Typene som hviler når hjemmet er borte (engangsoppgaver som ompotting vises som vanlig) */
+export const AWAY_TYPES: TaskType[] = ['vanning', 'gjødsling', 'dusjing'];
+
+/** Borte-perioden hvis den gjelder `today` */
+export function awayNow(s: { awayFrom: string | null; awayUntil: string | null } | undefined, today: string): Away | null {
+  return s?.awayFrom && s.awayUntil && s.awayFrom <= today && today <= s.awayUntil ? { from: s.awayFrom, until: s.awayUntil } : null;
+}
+
 export async function userToday(userId: string) {
   const [s] = await db.select({ timezone: userSettings.timezone }).from(userSettings).where(eq(userSettings.userId, userId));
   return todayIn(s?.timezone ?? 'Europe/Oslo');
@@ -130,7 +140,7 @@ export const activeAdjustments = (userId: string, today: string, plantId?: strin
 
 /** Alle oppgaver med frist til og med `until`, sortert etter frist */
 export async function dueTasks(userId: string, today: string, until: string): Promise<DueTask[]> {
-  const [rows, lastDone, adjustments] = await Promise.all([
+  const [rows, lastDone, adjustments, [settings]] = await Promise.all([
     db
       .select({
         schedule: schedules,
@@ -151,13 +161,18 @@ export async function dueTasks(userId: string, today: string, until: string): Pr
       .where(and(eq(schedules.userId, userId), eq(schedules.enabled, true), isNull(plants.archivedAt))),
     lastDoneMap(userId),
     activeAdjustments(userId, today),
+    db.select({ awayFrom: userSettings.awayFrom, awayUntil: userSettings.awayUntil }).from(userSettings).where(eq(userSettings.userId, userId)),
   ]);
+
+  // Hjemmet er borte: det som forfaller til og med hjemkomstdagen skjules (og vises som forfalt etterpå)
+  const away = awayNow(settings, today);
 
   const tasks: DueTask[] = [];
   for (const { schedule: s, plant: p, ...r } of rows) {
     const done = lastDone.get(`${p.id}:${s.taskType}`) ?? null;
     const { due } = scheduleDue(s, p, r, done, adjustments, today);
     if (!due || due > until) continue;
+    if (away && due <= away.until && AWAY_TYPES.includes(s.taskType)) continue;
 
     tasks.push({
       scheduleId: s.id,

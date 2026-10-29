@@ -3,6 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HandedRow, Toast, type ToastData } from '../components';
 import { DoneSheet, taskLabel } from '../components/DoneSheet';
+import { GatherSuggestion } from '../components/GatherSuggestion';
+import { VacationBanner } from '../components/VacationBanner';
+import type { Gather } from '../../shared/gather';
 import { LearnPrompt, type LearnQuestion } from '../components/LearnPrompt';
 import { FertilizeBadge, PotRow, WateringCanChip } from '../components/WateringCan';
 import { taskTypes } from '../lib/taskTypes';
@@ -157,6 +160,17 @@ export function TodayPage() {
     );
   }
 
+  function gather(g: Gather) {
+    snooze.mutate(
+      { scheduleIds: g.scheduleIds, until: g.target },
+      {
+        onSuccess: ({ until, previous }) =>
+          showToast(`${g.scheduleIds.length} ${g.taskType} samlet til ${relativeDay(until, today, false)}`, () => undoSnooze(qc, previous)),
+        onError: failed,
+      },
+    );
+  }
+
   const rowProps = {
     today,
     onDone: (t: DueTask) => {
@@ -227,6 +241,8 @@ export function TodayPage() {
       </div>
 
       <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="space-y-4">
+        {tasks.data && <VacationBanner data={tasks.data} />}
+        {tasks.data && <GatherSuggestion tasks={all} today={today} onGather={gather} />}
         {tasks.isPending ? (
           <>
             <div className="h-40 animate-pulse rounded-3xl bg-surface" />
