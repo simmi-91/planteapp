@@ -2,6 +2,7 @@ import { AlarmClock, Check, Leaf } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { BottomSheet, HandedRow, Toast, type ToastData } from '../components';
+import { LearnPrompt, type LearnQuestion } from '../components/LearnPrompt';
 import { useHandedness } from '../lib/hooks';
 import { taskTypes } from '../lib/taskTypes';
 import {
@@ -85,6 +86,10 @@ export function TodayPage() {
   const [toast, setToast] = useState<ToastData | null>(null);
   const toastId = useRef(0);
   const closeToast = useCallback(() => setToast(null), []);
+  const [learn, setLearn] = useState<LearnQuestion | null>(null);
+  const closeLearn = useCallback(() => setLearn(null), []);
+  // Læring fra «Er jorden fortsatt fuktig?»: forrige faktor per oppgave, så Angre på utsettet tar den med
+  const learnedBefore = useRef(new Map<string, number>());
 
   const showToast = (message: string, onUndo?: () => Promise<void>) =>
     setToast({
@@ -111,7 +116,17 @@ export function TodayPage() {
         onSuccess: ({ eventIds }) => {
           const verb = outcome === 'utført' ? 'registrert' : 'hoppet over';
           const what = tasksDone.length === 1 ? taskLabel(tasksDone[0]) : `${tasksDone.length} oppgaver`;
-          showToast(`${what} ${verb}`, () => undoEvents(qc, eventIds));
+          showToast(`${what} ${verb}`, () => {
+            setLearn(null);
+            return undoEvents(qc, eventIds);
+          });
+          // Vannet minst 2 dager før fristen: spør om jorden var tørr (lærer intervallet)
+          const t = tasksDone[0];
+          if (outcome === 'utført' && items.length === 1 && t.taskType === 'vanning') {
+            if (daysBetween(items[0].occurredOn ?? today, t.due) >= 2) {
+              setLearn({ id: Date.now(), kind: 'dry', scheduleId: t.scheduleId, plantName: t.plantName, eventId: eventIds[0] });
+            }
+          }
         },
         onError: failed,
       },
@@ -122,8 +137,18 @@ export function TodayPage() {
     snooze.mutate(
       { scheduleIds: [t.scheduleId] },
       {
-        onSuccess: ({ until, previous }) =>
-          showToast(`Utsatt til ${relativeDay(until, today, false)}`, () => undoSnooze(qc, previous)),
+        onSuccess: ({ until, previous }) => {
+          showToast(`Utsatt til ${relativeDay(until, today, false)}`, () => {
+            setLearn(null);
+            const before = learnedBefore.current;
+            return undoSnooze(
+              qc,
+              previous.map((p) => (before.has(p.scheduleId) ? { ...p, learnedFactor: before.get(p.scheduleId) } : p)),
+            );
+          });
+          learnedBefore.current.delete(t.scheduleId);
+          if (t.taskType === 'vanning') setLearn({ id: Date.now(), kind: 'moist', scheduleId: t.scheduleId, plantName: t.plantName });
+        },
         onError: failed,
       },
     );
@@ -269,6 +294,11 @@ export function TodayPage() {
         />
       )}
 
+      <LearnPrompt
+        question={learn}
+        onClose={closeLearn}
+        onLearned={(id, previous) => learn?.kind === 'moist' && learnedBefore.current.set(id, previous)}
+      />
       <Toast toast={toast} onClose={closeToast} />
     </section>
   );

@@ -34,7 +34,7 @@ export type TasksResponse = { today: string; tasks: DueTask[] };
 export type Fertilizer = { id: string; name: string; type: string };
 export type Outcome = 'utført' | 'hoppet-over';
 export type DoneItem = { scheduleId: string; occurredOn?: string; note?: string; fertilizerId?: string | null };
-export type SnoozePrevious = { scheduleId: string; snoozedUntil: string | null }[];
+export type SnoozePrevious = { scheduleId: string; snoozedUntil: string | null; learnedFactor?: number }[];
 
 const DAYS = 14;
 const tasksKey = ['tasks', DAYS] as const;

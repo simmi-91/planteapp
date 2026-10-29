@@ -5,6 +5,16 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #7 Smart plan: læring og forklaring (worker-3) ✅
+- **«Var jorden tørr?»** vises når vanning fullføres minst 2 dager før fristen (Ja → ×0,9, svaret i `soilWasDry`). **«Er jorden fortsatt fuktig?»** ved utsett av vanning (Ja → ×1,08). Faktoren holdes mellom 0,6 og 1,6. Vanlig trykk på eller etter fristen spør ikke, og spørsmålet blokkerer ikke.
+- **Angre** tar også læringen tilbake, både for fullføring og utsett.
+- **Forklaring** på plantesiden under «Hvorfor disse intervallene?»: grunnintervall, sesong, læring i prosent, midlertidige justeringer. «Nullstill læring» når faktoren ikke er 1.
+- **API**: `POST /tasks/learn`, `GET /plants/:id/plan`, `POST /plants/:id/schedules/:scheduleId/reset-learning`.
+- **Filer**: `lib/learning.ts`, `lib/plan.ts` (intervallmatematikk flyttet hit fra `due.ts`), `routes/plantPlan.ts`, `components/LearnPrompt.tsx`, `components/PlanExplanation.tsx`. 14 tester.
+- **Testet**: alle svar og feilkoder, angre, nullstill, Playwright på I dag. Data satt tilbake (alle faktorer 1.00).
+- **Koordinator**: løste importkonflikt i `index.ts`, koblet `PlanExplanation` inn i pleieplan-kortet som en sammenleggbar seksjon.
+- **Gjenstår**: serveren sjekker ikke selv at vanningen var minst 2 dager før fristen (klienten avgjør).
+
 ### #4 Ny plante og rediger plante (worker-2) ✅
 - **Sider**: `/planter/ny` og `/planter/:id/rediger` (`PlantForm.tsx`). Navn, arter, levetid, sone (per rom), potte (egen, delt eller i bakken), jord, notater, pleieplan med intervall og av/på for vanning, gjødsling og dusjing, valgfri dato for ompotting og hypping.
 - **Bilder**: «Ta bilde» og «Velg bilde», 128/512/1600 webp med EXIF-rotasjon, sett som forside, slett (filene slettes også). Maks 20 MB.

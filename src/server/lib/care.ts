@@ -3,6 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client';
 import { events, schedules, userSettings } from '../db/schema';
 import { addDays, ONE_OFF, userToday } from './due';
+import { factorText, nextLearnedFactor, type LearnAnswer } from './learning';
 
 // Fullfør og utsett, felles for /tasks og handlingsknappene i push-varselet
 
@@ -76,4 +77,62 @@ export async function snoozeSchedules(userId: string, own: Map<string, Schedule>
     .set({ snoozedUntil: until })
     .where(and(eq(schedules.userId, userId), inArray(schedules.id, [...own.keys()])));
   return { until, previous };
+}
+
+type ScheduleChange = { from: Record<string, unknown>; to: Record<string, unknown> };
+type LearnResult = { learnedFactor: number; previous: number } | { error: string; status: 400 | 404 | 409 };
+
+/**
+ * Svar på «Var jorden tørr?» (etter tidlig vanning, med eventId) eller «Er jorden fortsatt fuktig?» (etter utsett).
+ * Ved tidlig vanning lagres svaret i events.soilWasDry, og forrige faktor i events.changes.schedule.from,
+ * så angre av vanningen også angrer læringen.
+ */
+export async function learnFromAnswer(userId: string, scheduleId: string, answer: LearnAnswer, eventId?: string): Promise<LearnResult> {
+  return db.transaction(async (tx): Promise<LearnResult> => {
+    const [s] = await tx
+      .select()
+      .from(schedules)
+      .where(and(eq(schedules.id, scheduleId), eq(schedules.userId, userId)))
+      .for('update');
+    if (!s) return { error: 'Fant ikke oppgaven', status: 404 };
+    if (s.taskType !== 'vanning') return { error: 'Læring gjelder bare vanning', status: 400 };
+
+    const previous = Number(s.learnedFactor);
+    const learnedFactor = nextLearnedFactor(previous, answer);
+
+    if (answer !== 'fuktig') {
+      if (!eventId) return { error: 'Mangler eventId', status: 400 };
+      const [e] = await tx
+        .select()
+        .from(events)
+        .where(and(eq(events.id, eventId), eq(events.userId, userId)))
+        .for('update');
+      const change = e?.changes?.schedule as ScheduleChange | undefined;
+      if (!e || !change || e.kind !== 'stell' || e.type !== 'vanning' || change.from.scheduleId !== s.id) {
+        return { error: 'Fant ikke vanningen', status: 404 };
+      }
+      if (e.soilWasDry !== null) return { error: 'Allerede besvart', status: 409 };
+      const changes = {
+        ...e.changes,
+        schedule: {
+          from: { ...change.from, learnedFactor: factorText(previous) },
+          to: { ...change.to, learnedFactor: factorText(learnedFactor) },
+        },
+      };
+      await tx.update(events).set({ soilWasDry: answer === 'tørr', changes }).where(eq(events.id, e.id));
+    }
+    if (learnedFactor !== previous) {
+      await tx.update(schedules).set({ learnedFactor: factorText(learnedFactor) }).where(eq(schedules.id, s.id));
+    }
+    return { learnedFactor, previous };
+  });
+}
+
+/** «Nullstill læring». False hvis planen ikke finnes for planten. */
+export async function resetLearning(userId: string, plantId: string, scheduleId: string) {
+  const [res] = await db
+    .update(schedules)
+    .set({ learnedFactor: '1.00' })
+    .where(and(eq(schedules.id, scheduleId), eq(schedules.plantId, plantId), eq(schedules.userId, userId)));
+  return res.affectedRows > 0;
 }

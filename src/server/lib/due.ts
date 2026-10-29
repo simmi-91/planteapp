@@ -1,6 +1,9 @@
 import { and, eq, gte, isNull, max } from 'drizzle-orm';
 import { db } from '../db/client';
 import { events, locations, photos, plants, pots, schedules, tempAdjustments, userSettings, zones, type TaskType } from '../db/schema';
+import { intervalFor, ONE_OFF, type Seasonal } from './plan';
+
+export { explainSchedule, ONE_OFF, type PlanExplanation } from './plan';
 
 // Se docs/design-hendelser-og-logg.md: det finnes ingen oppgaverader.
 // Neste frist = siste stell av typen + intervall (sesong × læring × midlertidig justering),
@@ -22,7 +25,6 @@ export type DueTask = {
   oneOff: boolean;
 };
 
-export const ONE_OFF: TaskType[] = ['ompotting', 'hypping', 'beskjæring', 'vekk-opp'];
 
 /** Dagens dato (YYYY-MM-DD) i brukerens tidssone */
 export function todayIn(timezone: string) {
@@ -49,13 +51,6 @@ function needsMisting(isOutdoor: boolean | null, humidity: 'lav' | 'normal' | 'h
   if (humidity === 'høy') return false;
   if (humidity === 'lav') return true;
   return HEATING_MONTHS.includes(month);
-}
-
-type Seasonal = { months: number[]; intervalDays: number }[] | null;
-
-function intervalFor(base: number, seasonal: Seasonal, month: number, factor: number) {
-  const days = seasonal?.find((s) => s.months.includes(month))?.intervalDays ?? base;
-  return Math.max(1, Math.round(days * factor));
 }
 
 type Schedule = typeof schedules.$inferSelect;
@@ -123,7 +118,7 @@ async function lastDoneMap(userId: string, plantId?: string) {
   return new Map(last.map((l) => [`${l.plantId}:${l.type}`, l.last]));
 }
 
-const activeAdjustments = (userId: string, today: string, plantId?: string) =>
+export const activeAdjustments = (userId: string, today: string, plantId?: string) =>
   db
     .select()
     .from(tempAdjustments)

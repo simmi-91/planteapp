@@ -2,6 +2,7 @@ import { ArrowLeft, Flag, Leaf, Pencil, Plus, Stethoscope, X } from 'lucide-reac
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { HandedRow } from '../components';
+import { PlanExplanation } from '../components/PlanExplanation';
 import { ApiError } from '../lib/api';
 import { milestoneLabel, templateFor } from '../lib/milestones';
 import {
@@ -160,6 +161,14 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
               </li>
             ))}
           </ul>
+        )}
+        {!p.archivedAt && (
+          <details className="mt-4 border-t border-muted pt-3">
+            <summary className="min-h-9 cursor-pointer text-sm font-medium">Hvorfor disse intervallene?</summary>
+            <div className="mt-2">
+              <PlanExplanation plantId={p.id} />
+            </div>
+          </details>
         )}
       </Card>
 

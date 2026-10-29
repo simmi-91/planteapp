@@ -14,6 +14,7 @@ import { fertilizerRoutes } from './routes/fertilizers';
 import { locationRoutes, zoneRoutes } from './routes/locations';
 import { photoRoutes } from './routes/photos';
 import { plantEditRoutes } from './routes/plantEdit';
+import { plantPlanRoutes } from './routes/plantPlan';
 import { plantRoutes } from './routes/plants';
 import { potRoutes } from './routes/pots';
 import { pushRoutes } from './routes/push';
@@ -37,6 +38,7 @@ const api = new Hono()
   .use('/plants/*', requireAuth)
   .route('/plants', plantRoutes)
   .route('/plants', plantEditRoutes)
+  .route('/plants', plantPlanRoutes)
   .use('/locations/*', requireAuth)
   .route('/locations', locationRoutes)
   .use('/zones/*', requireAuth)

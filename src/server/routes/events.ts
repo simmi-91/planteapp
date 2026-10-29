@@ -8,7 +8,8 @@ import { idSchema, jsonBody } from '../lib/validate';
 
 const undoSchema = z.object({ eventIds: z.array(idSchema).min(1).max(500) });
 
-type ScheduleState = { scheduleId?: string; dueOn: string | null; snoozedUntil: string | null };
+// learnedFactor finnes bare når «Var jorden tørr?» ble besvart etter vanningen
+type ScheduleState = { scheduleId?: string; dueOn: string | null; snoozedUntil: string | null; learnedFactor?: string };
 
 export const eventRoutes = new Hono<AuthEnv>().post('/undo', async (c) => {
   const parsed = undoSchema.safeParse(await jsonBody(c.req));
@@ -31,7 +32,7 @@ export const eventRoutes = new Hono<AuthEnv>().post('/undo', async (c) => {
         : and(eq(schedules.plantId, e.plantId), eq(schedules.taskType, e.type as typeof schedules.$inferSelect.taskType), eq(schedules.customLabel, ''));
       await tx
         .update(schedules)
-        .set({ dueOn: from.dueOn, snoozedUntil: from.snoozedUntil })
+        .set({ dueOn: from.dueOn, snoozedUntil: from.snoozedUntil, ...(from.learnedFactor && { learnedFactor: from.learnedFactor }) })
         .where(and(eq(schedules.userId, userId), where));
     }
     await tx.delete(events).where(and(eq(events.userId, userId), inArray(events.id, ids)));

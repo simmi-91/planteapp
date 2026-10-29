@@ -4,8 +4,9 @@ import { z } from 'zod';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { fertilizers, schedules } from '../db/schema';
-import { completeSchedules, ownSchedules, snoozeSchedules } from '../lib/care';
+import { completeSchedules, learnFromAnswer, ownSchedules, snoozeSchedules } from '../lib/care';
 import { addDays, dueTasks, userToday } from '../lib/due';
+import { factorText, LEARN_MAX, LEARN_MIN } from '../lib/learning';
 import { dateSchema, idSchema, jsonBody } from '../lib/validate';
 
 const daysQuery = z.coerce.number().int().min(0).max(366).default(14);
@@ -30,8 +31,25 @@ const snoozeSchema = z.object({
   days: z.number().int().min(1).max(365).optional(),
 });
 
+const learnSchema = z.object({
+  scheduleId: idSchema,
+  eventId: idSchema.optional(),
+  // tørr / ikke-tørr: svar på «Var jorden tørr?» etter tidlig vanning. fuktig: «Er jorden fortsatt fuktig?» etter utsett.
+  answer: z.enum(['tørr', 'ikke-tørr', 'fuktig']),
+});
+
 const unsnoozeSchema = z.object({
-  previous: z.array(z.object({ scheduleId: idSchema, snoozedUntil: dateSchema.nullable() })).min(1).max(500),
+  previous: z
+    .array(
+      z.object({
+        scheduleId: idSchema,
+        snoozedUntil: dateSchema.nullable(),
+        // Satt når «Er jorden fortsatt fuktig?» ble besvart etter utsettet: angre tar læringen tilbake også
+        learnedFactor: z.number().min(LEARN_MIN).max(LEARN_MAX).optional(),
+      }),
+    )
+    .min(1)
+    .max(500),
 });
 
 export const taskRoutes = new Hono<AuthEnv>()
@@ -85,9 +103,17 @@ export const taskRoutes = new Hono<AuthEnv>()
       for (const p of parsed.data.previous) {
         await tx
           .update(schedules)
-          .set({ snoozedUntil: p.snoozedUntil })
+          .set({ snoozedUntil: p.snoozedUntil, ...(p.learnedFactor !== undefined && { learnedFactor: factorText(p.learnedFactor) }) })
           .where(and(eq(schedules.id, p.scheduleId), eq(schedules.userId, userId)));
       }
     });
     return c.json({ ok: true as const });
+  })
+  .post('/learn', async (c) => {
+    const parsed = learnSchema.safeParse(await jsonBody(c.req));
+    if (!parsed.success) return c.json({ error: parsed.error.issues }, 400);
+    const { scheduleId, eventId, answer } = parsed.data;
+    const result = await learnFromAnswer(c.get('user').id, scheduleId, answer, eventId);
+    if ('error' in result) return c.json({ error: result.error }, result.status);
+    return c.json(result);
   });
