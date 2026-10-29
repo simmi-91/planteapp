@@ -19,6 +19,8 @@ export class GeminiError extends Error {
 
 export const geminiEnabled = () => !!env.GEMINI_API_KEY;
 
+const TIMEOUT_MS = 45_000;
+
 // Enkel grense per bruker så en feil i klienten ikke brenner kvoten (gratisnivået er begrenset)
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_PER_WINDOW = 60;
@@ -36,12 +38,17 @@ async function generate(userId: string, contents: GeminiContent[], json: boolean
   rateLimit(userId);
   const res = await fetch(`${BASE}/${env.GEMINI_MODEL}:generateContent`, {
     method: 'POST',
+    // Overbelastet modell kan henge lenge; gi heller en tydelig feil
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
     body: JSON.stringify({
       contents,
       ...(system && { systemInstruction: { parts: [{ text: system }] } }),
       generationConfig: json ? { responseMimeType: 'application/json' } : undefined,
     }),
+  }).catch((err: unknown) => {
+    if (err instanceof Error && err.name === 'TimeoutError') throw new GeminiError(504, 'AI-tjenesten brukte for lang tid. Prøv igjen.');
+    throw new GeminiError(502, 'Fikk ikke kontakt med AI-tjenesten.');
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => '');

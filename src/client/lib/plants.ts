@@ -50,8 +50,8 @@ export type PlantEvent = {
   source: 'app' | 'push' | 'import';
   /** Plantefelt milepælen endret: { zoneId: { from, to } } */
   changes: Partial<Record<PlantField, { from: unknown; to: unknown }>> | null;
-  /** Felt som fortsatt har «til»-verdien og kan settes tilbake ved sletting */
-  restorable: PlantField[];
+  /** Felt som fortsatt har «til»-verdien og kan settes tilbake ved sletting; 'plan' = intervallene fra «Ny plan» */
+  restorable: (PlantField | 'plan')[];
 };
 
 export type PlantField =
@@ -133,6 +133,8 @@ export type PlantDetail = {
   adjustments: Adjustment[];
   /** Forslag til vekk-opp-dato fra AI-planens årsplan */
   wakeSuggestion: string | null;
+  /** Når AI-planen sist ble laget */
+  aiPlanAt?: string | null;
 };
 
 export const usePlants = () => useQuery({ queryKey: ['plants'], queryFn: () => api<PlantListItem[]>('/plants') });

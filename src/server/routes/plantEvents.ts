@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { events, photos, plants, pots, schedules, tempAdjustments, zones } from '../db/schema';
+import { restoreAiPlan } from '../lib/aiPlanStore';
 import { addDays, userToday } from '../lib/due';
 import { applyPlantChanges, restorePlantChanges, type Changes, type ScheduleState, type Tx } from '../lib/lifecycle';
 import { MILESTONE_ADJUSTMENTS, MILESTONE_TYPES, POT_MATERIALS } from '../lib/milestones';
@@ -241,7 +242,9 @@ export const plantEventRoutes = new Hono<AuthEnv>()
             .where(and(eq(schedules.userId, userId), where));
         }
       }
-      const restored = restore ? await restorePlantChanges(tx, userId, plant.id, changes) : [];
+      const restored: string[] = restore ? await restorePlantChanges(tx, userId, plant.id, changes) : [];
+      // «Ny plan» (AI-plan): intervallene og forrige AI-plan
+      if (restore) restored.push(...(await restoreAiPlan(tx, userId, plant.id, changes)));
       await tx.delete(tempAdjustments).where(and(eq(tempAdjustments.eventId, e.id), eq(tempAdjustments.userId, userId)));
       // Bildene blir liggende i galleriet
       await tx.update(photos).set({ eventId: null }).where(and(eq(photos.eventId, e.id), eq(photos.userId, userId)));

@@ -5,6 +5,19 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-10-29
 
+### #12 AI-pleieplan (worker-7, Opus) ✅ – planen er ferdig
+- **«Lag AI-plan» / «Lag ny plan»** i pleieplan-kortet, **«Lag ny plan for nye forhold?»** etter Flyttet, Tatt inn, Plantet ut og Ompottet, og **«Foreslå plan med AI»** for ny plante.
+- **Prompt**: art, status, rom og sone (alle felt), potte og jord, dato, årstid og by, nåværende plan med læring og justeringer, 60 dagers logg komprimert, gjødselregisteret (bare navn derfra godtas) og forrige plan forkortet. Dusjing bare når arten trenger fuktig luft der den står, alltid med begrunnelse.
+- **Forslaget** vises som forskjell per type med begrunnelse, og tas bare i bruk når brukeren krysser av og trykker «Bruk planen». Lagres i schedules og `plants.aiPlan`, læringen nullstilles der intervallet endres, og milepælen «Ny plan» kan angres med tilbakestilling.
+- **Gjødselhvile**: «ikke gjødsle nå» lagres som 90 dager (vises som «hvile» i arket), så gjødsling ikke slås helt av når den bare skal hvile.
+- **API**: `POST /plants/:id/ai-plan`, `/ai-plan/apply`, `POST /plants/ai-plan/draft`.
+- **Testet**: 6 ekte Gemini-kall, 9 tester med lagret svar, Playwright (feil, mock lys/mørk, ekte forslag med delvis godkjenning, angre, ny plante). Koordinator testet forslaget for Fredslilje i den sammenslåtte koden (2,6 s).
+- **Koordinator**: løste konflikter i `index.ts` og `PlantForm.tsx`, la inn tidsgrense på 45 s i `gemini.ts` (overbelastet Gemini ga 43 s venting).
+- **Gjenstår**: «Hvorfor disse intervallene?» viser gjødselhvile som «hver 90. dag». Ny plante får ikke sesongintervaller fra utkastet (bruk «Lag AI-plan» etterpå).
+
+### Planen er ferdig (koordinator)
+- Alle 15 oppgavene i `docs/PLAN.md` er levert, gjennomgått og committet på `v2`. Brukeren pusher selv.
+
 ### #15 Lysmåler og «Hvor kan den stå?» (worker-9, Opus) ✅
 - **Lysmåler** (`components/LightMeter.tsx`, utregning i `src/shared/light.ts`): «Mål lys» i sone-skjemaet. Bakkameraet måler midtfeltet i 2 sekunder. Med låsbar eksponering regnes lux fra lukketid og ISO, ellers fra lysstyrken (merket «grovt anslag»). Kategorier: mørkt < 500, skygge 500–2 500, indirekte 2 500–10 000, sol > 10 000 lux. «Bruk» fyller lys og lux sommer/vinter etter måned.
 - **«Hvor kan den stå?»** (`components/PlacementSheet.tsx`, `lib/placement.ts`): AI-en rangerer alle sonene som god / ok / dårlig med begrunnelse, nåværende sone merket. «Flytt hit» lager milepælen Flyttet, med Angre.

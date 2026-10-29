@@ -16,6 +16,7 @@ import { identifyRoutes } from './routes/identify';
 import { locationRoutes, zoneRoutes } from './routes/locations';
 import { photoRoutes } from './routes/photos';
 import { placementRoutes } from './routes/placement';
+import { plantAiRoutes } from './routes/plantAi';
 import { plantEditRoutes } from './routes/plantEdit';
 import { plantPlanRoutes } from './routes/plantPlan';
 import { plantRoutes } from './routes/plants';
@@ -45,6 +46,7 @@ const api = new Hono()
   .route('/plants', plantPlanRoutes)
   .route('/plants', diagnoseRoutes)
   .route('/plants', placementRoutes)
+  .route('/plants', plantAiRoutes)
   .use('/identify/*', requireAuth)
   .route('/identify', identifyRoutes)
   .use('/locations/*', requireAuth)

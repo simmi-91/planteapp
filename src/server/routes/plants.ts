@@ -4,6 +4,7 @@ import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { events, fertilizers, locations, photos, plants, pots, tempAdjustments, zones } from '../db/schema';
 import { plantSchedules, userToday } from '../lib/due';
+import { planRestorable } from '../lib/aiPlanStore';
 import { restorableFields, suggestWakeUp } from '../lib/lifecycle';
 import { UUID_RE } from '../lib/validate';
 import { plantEventRoutes } from './plantEvents';
@@ -133,6 +134,8 @@ export const plantRoutes = new Hono<AuthEnv>()
       plant: rest,
       // Forslag til vekk-opp-dato fra AI-planen, brukes i «Sett i dvale»
       wakeSuggestion: suggestWakeUp(plant.aiPlan, today),
+      // Når AI-planen sist ble laget (knappen «Lag AI-plan» / «Lag ny plan»)
+      aiPlanAt: ((plant.aiPlan as { generatedAt?: string } | null)?.generatedAt ?? null) as string | null,
       zone: zone && { id: zone.id, name: zone.name, lightLevel: zone.lightLevel, humidity: zone.humidity },
       location: location && { id: location.id, name: location.name, isOutdoor: location.isOutdoor },
       pot: pot && {
@@ -147,8 +150,11 @@ export const plantRoutes = new Hono<AuthEnv>()
       schedules: schedules.map(({ userId: _u, plantId: _p, learnedFactor, ...s }) => ({ ...s, learnedFactor: Number(learnedFactor) })),
       // Planendringen (schedule) er intern; klienten får plantefeltene og om de kan settes tilbake
       events: log.map(({ changes, ...e }) => {
-        const { schedule: _s, ...plantChanges } = changes ?? {};
-        return { ...e, changes: Object.keys(plantChanges).length ? plantChanges : null, restorable: restorableFields(plant, changes) };
+        const { schedule: _s, plan: _p, ...plantChanges } = changes ?? {};
+        const restorable: string[] = restorableFields(plant, changes);
+        // «Ny plan»: intervallene står i notatet; «plan» betyr at de kan settes tilbake
+        if (planRestorable(schedules, plant.aiPlan, changes)) restorable.push('plan');
+        return { ...e, changes: Object.keys(plantChanges).length ? plantChanges : null, restorable };
       }),
       adjustments: adjustments.map((a) => ({ ...a, factor: Number(a.factor) })),
       photos: gallery,

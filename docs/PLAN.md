@@ -20,7 +20,7 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 9 | Samle oppgaver («Samle gjødsling til fredag») og ferie per plante/potte | 3 | – | worker-5 | ✅ |
 | 10 | Masseregistrering og sveip på oppgaverader | 3 | – | worker-4 | ✅ |
 | 11 | Vær fra met.no på I dag, frost- og regnvarsel for uteplanter | 3 | 2 | worker-6 | ✅ |
-| 12 | AI-pleieplan via Gemini (forslag som må godkjennes; dusjing bare når arten trenger det) | 4 | 7 | worker-7 | 🔄 |
+| 12 | AI-pleieplan via Gemini (forslag som må godkjennes; dusjing bare når arten trenger det) | 4 | 7 | worker-7 | ✅ |
 | 13 | Diagnose med chat som kjenner plantens logg | 4 | 1 | worker-8 | ✅ |
 | 14 | Gjenkjenning av plante og frøpose | 4 | 4 | worker-9 | ✅ |
 | 15 | Lysmåler med kamera, og «Hvor kan den stå?» | 4 | 2 | worker-9 | ✅ |
@@ -118,6 +118,7 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 
 ## Logg
 - 2026-10-29: Planen laget. Runde 1 startet (oppgave 1, 2 og 3).
+- 2026-10-29: #12 ferdig. **Alle 15 oppgavene er ferdige.**
 - 2026-10-29: #15 ferdig. Bare #12 gjenstår (worker-7).
 - 2026-10-29: #13 ferdig. worker-8 er ledig.
 - 2026-10-29: #14 ferdig. worker-9 får #15.
