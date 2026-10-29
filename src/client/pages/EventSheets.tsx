@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { BottomSheet } from '../components';
+import { AiPlanSheet } from '../components/AiPlanSheet';
 import { useHandedness } from '../lib/hooks';
 import { CUSTOM, milestoneLabel, POT_MATERIALS, TEMPLATES, templateFor, type MilestoneTemplate } from '../lib/milestones';
 import {
@@ -167,12 +168,12 @@ function ActionChips({ keys, selected, onToggle }: { keys: string[]; selected: s
 }
 
 /** Avbryt og hovedknappen; hovedknappen på tommelsiden */
-function SheetButtons({ onCancel, children }: { onCancel: () => void; children: ReactNode }) {
+function SheetButtons({ onCancel, cancelLabel = 'Avbryt', children }: { onCancel: () => void; cancelLabel?: string; children: ReactNode }) {
   const left = useHandedness() === 'left';
   return (
     <div className={`mt-5 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
       <button type="button" onClick={onCancel} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
-        Avbryt
+        {cancelLabel}
       </button>
       {children}
     </div>
@@ -195,6 +196,9 @@ const errorText = (e: unknown) => {
 
 type PotMode = 'pot' | 'own' | 'ground';
 
+/** Milepæler som endrer forholdene planten står i */
+const NEW_CONDITIONS = ['flyttet', 'tatt-inn', 'plantet-ut', 'ompottet'];
+
 export function NewEventSheet({ data, onClose }: { data: PlantDetail; onClose: () => void }) {
   const { plant: p, today } = data;
   const [template, setTemplate] = useState<MilestoneTemplate | null>(null);
@@ -212,6 +216,9 @@ export function NewEventSheet({ data, onClose }: { data: PlantDetail; onClose: (
   const [material, setMaterial] = useState(p.potMaterial ?? '');
   const [drainage, setDrainage] = useState(p.hasDrainage === null ? '' : p.hasDrainage ? 'ja' : 'nei');
   const [soil, setSoil] = useState(p.soil ?? '');
+  // Etter Flyttet, Tatt inn, Plantet ut og Ompottet: «Lag ny plan for nye forhold?»
+  const [saved, setSaved] = useState<{ eventId: string; label: string } | null>(null);
+  const [planning, setPlanning] = useState(false);
 
   function choose(t: MilestoneTemplate) {
     setTemplate(t);
@@ -238,7 +245,23 @@ export function NewEventSheet({ data, onClose }: { data: PlantDetail; onClose: (
     }
     create.mutate(
       { type, occurredOn: date.date, datePrecision: date.precision, note: note.trim() || null, actions, set },
-      { onSuccess: onClose },
+      { onSuccess: (r) => (NEW_CONDITIONS.includes(type) ? setSaved({ eventId: r.eventId, label: template?.label ?? type }) : onClose()) },
+    );
+  }
+
+  if (planning && saved) return <AiPlanSheet plantId={p.id} plantName={p.name} reason={saved.eventId} onClose={onClose} />;
+  if (saved) {
+    return (
+      <BottomSheet title={`${saved.label}: ${p.name}`} onClose={onClose}>
+        <h2 className="text-lg font-semibold">{saved.label} er lagret</h2>
+        <p className="mb-1 text-sm text-subtle">{p.name}</p>
+        <p className="text-sm">Lag ny plan for nye forhold? AI foreslår intervaller for der planten står nå, og du velger hva som tas i bruk.</p>
+        <SheetButtons onCancel={onClose} cancelLabel="Ikke nå">
+          <button type="button" onClick={() => setPlanning(true)} className={primary}>
+            Lag ny plan
+          </button>
+        </SheetButtons>
+      </BottomSheet>
     );
   }
 
@@ -455,7 +478,7 @@ export function EditEventSheet({ data, event: e, onClose }: { data: PlantDetail;
 
   const restorable = e.restorable.length > 0;
   const restoreText = restorable
-    ? e.restorable.map((f) => `${fieldLabels[f].toLowerCase()}`).join(', ')
+    ? e.restorable.map((f) => (f === 'plan' ? 'pleieplanen' : fieldLabels[f].toLowerCase())).join(', ')
     : '';
 
   if (confirming) {
@@ -465,11 +488,13 @@ export function EditEventSheet({ data, event: e, onClose }: { data: PlantDetail;
         <p className="mb-4 text-sm text-subtle">
           {formatDate(e.occurredOn, today, e.datePrecision)}. Dette kan ikke angres.
         </p>
-        {e.changes && (
+        {(e.changes || restorable) && (
           <div className="space-y-3 text-sm">
-            <div className="rounded-2xl bg-bg p-3">
-              <ChangeList changes={e.changes} />
-            </div>
+            {e.changes && (
+              <div className="rounded-2xl bg-bg p-3">
+                <ChangeList changes={e.changes} />
+              </div>
+            )}
             {restorable ? (
               <label className="flex items-start gap-3">
                 <input type="checkbox" checked={restore} onChange={(ev) => setRestore(ev.target.checked)} className="mt-0.5 size-5 accent-current" />

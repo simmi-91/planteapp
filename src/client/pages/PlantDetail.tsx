@@ -2,6 +2,7 @@ import { ArrowLeft, Flag, Leaf, Plus, Stethoscope, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { HandedRow } from '../components';
+import { AiPlanButton } from '../components/AiPlanSheet';
 import { PlanExplanation } from '../components/PlanExplanation';
 import { ApiError } from '../lib/api';
 import { milestoneLabel, templateFor } from '../lib/milestones';
@@ -21,6 +22,7 @@ import { capitalize, daysBetween, relativeDay } from '../lib/tasks';
 import { isTaskType, taskTypes } from '../lib/taskTypes';
 import { ChangeList, EditEventSheet, NewEventSheet } from './EventSheets';
 import { VacationButton } from '../components/VacationButton';
+import { PlacementButton } from '../components/PlacementSheet';
 import { StatusActions } from './StatusSheets';
 
 const skipText: Record<DueSkip, string> = {
@@ -132,6 +134,7 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
 
       <StatusActions data={data} />
       {!archived && <VacationButton data={data} />}
+      {!archived && <PlacementButton data={data} />}
 
       <Card title="Om planten">
         <dl className="space-y-2 text-sm">
@@ -164,6 +167,7 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
             ))}
           </ul>
         )}
+        {!archived && <AiPlanButton plantId={p.id} plantName={p.name} aiPlanAt={data.aiPlanAt} today={today} />}
         {!p.archivedAt && (
           <details className="mt-4 border-t border-muted pt-3">
             <summary className="min-h-9 cursor-pointer text-sm font-medium">Hvorfor disse intervallene?</summary>

@@ -1,0 +1,57 @@
+{
+  "wateringIntervalDays": 9,
+  "wateringReason": "Planten står i stuen med moderat lys og jevn temperatur, som krever moderat uttørking mellom vanninger.",
+  "fertilizingIntervalDays": 21,
+  "fertilizingReason": "Anthurium trenger jevn næringstilførsel i vekstperioden for å utvikle blader og blomster.",
+  "misting": {
+    "needed": true,
+    "intervalDays": 2,
+    "reason": "Flamingo krever høy luftfuktighet, spesielt i fyringssesongen når inneluften blir tørr."
+  },
+  "seasonalAdjustments": [
+    {
+      "months": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "wateringIntervalDays": 14,
+      "fertilizingIntervalDays": null
+    },
+    {
+      "months": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "wateringIntervalDays": 7,
+      "fertilizingIntervalDays": 14
+    }
+  ],
+  "recommendedFertilizerName": "Flytende plantegjødsel",
+  "fertilizerDose": "Halv dose av etikettens anbefaling, vannes ut i fuktig jord.",
+  "fertilizerReason": "Rasktvirkende næring som gir god effekt, men bør tynnes ut for å unngå rødskade i pottekultur.",
+  "repottingDate": "2027-04-15",
+  "repottingReason": "Vår er optimal tid for å gi planten frisk jord og sjekke rotveksten før hovedvekstsesongen.",
+  "notes": "Anthurium trives best med stabil temperatur og indirekte lys, unngå trekk fra vinduer. Hold jorden jevnt fuktig, men ikke våt, for å forhindre rotråte. Dusjing av blader er viktig for å etterligne dens naturlige tropiske miljø.",
+  "annualPlan": [
+    {
+      "month": 2,
+      "action": "Øk vanning og start gjødsling forsiktig."
+    },
+    {
+      "month": 4,
+      "action": "Vurder ompotting med luftig jordblanding."
+    },
+    {
+      "month": 6,
+      "action": "Full gjødslingsrytme og regelmessig vanning."
+    },
+    {
+      "month": 10,
+      "action": "Reduser vanning og stopp gjødsling gradvis."
+    }
+  ]
+}

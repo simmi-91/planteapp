@@ -2,7 +2,9 @@ import { Camera, ChevronLeft, Droplets, FlaskConical, ImagePlus, Layers, ShowerH
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BottomSheet } from '../components';
+import { AiDraftButton } from '../components/AiPlanSheet';
 import { IdentifyButtons } from '../components/IdentifySheet';
+import type { AiPlan } from '../lib/aiPlan';
 import { api } from '../lib/api';
 import { useHandedness } from '../lib/hooks';
 import type { IdentifyFill } from '../lib/identify';
@@ -261,6 +263,21 @@ function PlantForm({ data }: { data?: PlantEditData }) {
     }
   }
 
+  // «Foreslå plan med AI» (ny plante): fyller intervallene og ompottingsdatoen
+  const aiInput = () =>
+    f.name.trim() || f.latinName.trim()
+      ? { ...placeOf(f), name: f.name.trim() || f.latinName.trim(), commonName: textOrNull(f.commonName), latinName: textOrNull(f.latinName), lifespan: f.lifespan, hasDrainage: f.potMode === 'egen' ? f.hasDrainage : null, soil: textOrNull(f.soil), notes: textOrNull(f.notes) }
+      : 'Skriv navnet på planten først.';
+  function fillFromAi(p: AiPlan) {
+    const r = (enabled: boolean, days: number | null | undefined, old: RecState): RecState => ({ ...old, enabled, interval: days ? String(days) : old.interval });
+    setRec((x) => ({
+      vanning: r(true, p.wateringIntervalDays, x.vanning),
+      gjødsling: r(p.fertilizingIntervalDays !== null, p.fertilizingIntervalDays, x.gjødsling),
+      dusjing: r(p.misting.needed, p.misting.intervalDays, x.dusjing),
+    }));
+    if (p.repottingDate) setOnce((o) => ({ ...o, ompotting: { enabled: true, dueOn: p.repottingDate! } }));
+  }
+
   const sharedPots = pots.map((p) => {
     const loc = locations.find((l) => l.zones.some((z) => z.id === p.zoneId));
     const zone = loc?.zones.find((z) => z.id === p.zoneId);
@@ -408,6 +425,7 @@ function PlantForm({ data }: { data?: PlantEditData }) {
       </Card>
 
       <Card title="Pleieplan">
+        {!data && <AiDraftButton input={aiInput} onPlan={fillFromAi} />}
         <ul className="space-y-3">
           {RECURRING.map((t) => {
             const s = rec[t];
