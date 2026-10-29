@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { access, constants, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
@@ -31,6 +31,17 @@ if (isProd) {
   app.get('*', (c) => {
     c.header('Cache-Control', 'no-cache');
     return c.html(indexHtml);
+  });
+}
+
+if (isProd) {
+  // Bildemappen må overleve deploy (som bytter ut hele app/) og være skrivbar for appen
+  const imageDir = path.resolve(env.IMAGE_DIR);
+  if (!path.isAbsolute(env.IMAGE_DIR) || imageDir.startsWith(path.dirname(process.cwd()) + path.sep + 'app')) {
+    throw new Error(`IMAGE_DIR ('${env.IMAGE_DIR}') må være en absolutt sti utenfor app/`);
+  }
+  await access(imageDir, constants.W_OK).catch(() => {
+    throw new Error(`IMAGE_DIR ('${imageDir}') finnes ikke eller er ikke skrivbar for appen`);
   });
 }
 
