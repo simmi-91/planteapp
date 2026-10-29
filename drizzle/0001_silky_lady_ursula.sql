@@ -1,0 +1,1 @@
+ALTER TABLE `planteapp_events` ADD `outcome` enum('utført','hoppet-over') DEFAULT 'utført' NOT NULL;

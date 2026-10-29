@@ -8,6 +8,27 @@
       "when": 1793269866611,
       "tag": "0000_new_jackpot",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1793271795974,
+      "tag": "0001_silky_lady_ursula",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1793273341913,
+      "tag": "0002_supreme_warstar",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1793273510840,
+      "tag": "0003_ingen-beskjaering-oppgaver",
+      "breakpoints": true
     }
   ]
 }

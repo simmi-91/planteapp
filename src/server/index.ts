@@ -8,13 +8,26 @@ import { authRoutes } from './auth/routes';
 import { requireAuth } from './auth/session';
 import { runMigrations } from './db/client';
 import { env, isProd } from './env';
+import { eventRoutes } from './routes/events';
+import { fertilizerRoutes } from './routes/fertilizers';
+import { photoRoutes } from './routes/photos';
 import { settingsRoutes } from './routes/settings';
+import { taskRoutes } from './routes/tasks';
 
+// '/x/*' matcher også '/x' i Hono, så dette beskytter rotrutene også
 const api = new Hono()
   .get('/health', (c) => c.json({ ok: true }))
   .route('/auth', authRoutes)
   .use('/settings/*', requireAuth)
-  .route('/settings', settingsRoutes);
+  .route('/settings', settingsRoutes)
+  .use('/tasks/*', requireAuth)
+  .route('/tasks', taskRoutes)
+  .use('/events/*', requireAuth)
+  .route('/events', eventRoutes)
+  .use('/fertilizers/*', requireAuth)
+  .route('/fertilizers', fertilizerRoutes)
+  .use('/photos/*', requireAuth)
+  .route('/photos', photoRoutes);
 
 const app = new Hono();
 if (!isProd) app.use(logger());

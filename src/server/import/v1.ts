@@ -127,6 +127,10 @@ const lines = (a: string[] | undefined) => (a?.length ? a.join('\n') : null);
 const LIGHT = { 'full-sol': 'sol', halvskygge: 'indirekte', skygge: 'skygge' } as const;
 const RECURRING = ['vanning', 'gjødsling', 'sprøyting'] as const;
 const PLAN_KEY = { vanning: 'wateringIntervalDays', gjødsling: 'fertilizingIntervalDays', sprøyting: 'mistingIntervalDays' } as const;
+// v1-sprøyting var dusjing med vann. I v2 er sprøyting behandling (f.eks. grønnsåpe).
+const v2Type = (t: TaskType): TaskType => (t === 'sprøyting' ? 'dusjing' : t);
+// Arter som klarer seg i vanlig inneluft, så v1-planens dusjing slås av (samme liste som migrering 0002)
+const NO_MISTING = new Set(['Hydrangea macrophylla', 'Epipremnum aureum', 'Chlorophytum comosum', 'Pilea peperomioides', "Tradescantia spathacea 'Tricolor'", 'Persea americana', 'Mentha spicata var. crispa']);
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
@@ -255,7 +259,7 @@ async function main() {
       userId: uid,
       plantId: sid('plant', t.plantId),
       kind: 'stell' as const,
-      type: t.type,
+      type: v2Type(t.type),
       occurredOn: osloDate(t.completedAt!),
       datePrecision: 'day' as const,
       note: t.note || null,
@@ -306,7 +310,9 @@ async function main() {
       if (!interval) continue;
 
       // En aktiv plante uten åpen v1-oppgave av typen hadde den slått av
-      const enabled = !!p.archivedAt || p.status === 'dvale' || open.some((t) => t.type === type);
+      const enabled =
+        (!!p.archivedAt || p.status === 'dvale' || open.some((t) => t.type === type)) &&
+        !(type === 'sprøyting' && NO_MISTING.has(p.latinName ?? ''));
       if (!enabled) disabled.push(`${p.name} (${type})`);
 
       const seasonal =
@@ -320,7 +326,7 @@ async function main() {
         id: sid('schedule', `${p.id}:${type}`),
         userId: uid,
         plantId: sid('plant', p.id),
-        taskType: type,
+        taskType: v2Type(type),
         customLabel: '',
         intervalDays: interval,
         seasonalIntervals: seasonal?.length ? seasonal : null,
@@ -329,8 +335,9 @@ async function main() {
       });
     }
 
-    // Engangsoppgaver: tidligste åpne dato blir neste forfall (resten ligger i legacy_json og ai_plan)
-    for (const type of ['ompotting', 'hypping', 'beskjæring', 'vekk-opp'] as const) {
+    // Engangsoppgaver: tidligste åpne dato blir neste forfall (resten ligger i legacy_json og ai_plan).
+    // Beskjæring er ikke en oppgave i v2, bare noe som kan logges.
+    for (const type of ['ompotting', 'hypping', 'vekk-opp'] as const) {
       const dates = open.filter((t) => t.type === type).map((t) => t.dueDate).sort();
       if (!dates.length) continue;
       scheduleRows.push({
@@ -421,9 +428,9 @@ async function main() {
       await upsert(plants, plantRows);
       await upsert(events, eventRows);
       await upsert(photos, photoRows);
-      // Det v2 har lært eller utsatt selv, skal ikke overskrives ved ny kjøring
+      // Det v2 har lært, utsatt eller slått av selv, skal ikke overskrives ved ny kjøring
       const normalized = scheduleRows.map((r) => ({ intervalDays: null, seasonalIntervals: null, dueOn: null, snoozedUntil: null, ...r }));
-      await upsert(schedules, normalized, ['learnedFactor', 'snoozedUntil']);
+      await upsert(schedules, normalized, ['learnedFactor', 'snoozedUntil', 'enabled']);
       await tx
         .update(userSettings)
         .set({
