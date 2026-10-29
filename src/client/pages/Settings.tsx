@@ -1,0 +1,70 @@
+import { Check, Droplets, Hand, LogOut } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { HandedRow } from '../components';
+import { api } from '../lib/api';
+import { useMe, useSettings, useUpdateSettings } from '../lib/hooks';
+
+export function SettingsPage() {
+  const me = useMe().data?.user;
+  const settings = useSettings();
+  const update = useUpdateSettings();
+  const qc = useQueryClient();
+  const handedness = settings.data?.handedness ?? 'right';
+
+  async function logout() {
+    await api('/auth/logout', { method: 'POST' });
+    qc.setQueryData(['me'], { user: null });
+  }
+
+  return (
+    <section className="space-y-6">
+      <h1 className="text-3xl font-bold">Innstillinger</h1>
+
+      <div className="space-y-3 rounded-3xl bg-surface p-4">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <Hand size={18} aria-hidden /> Hånd
+        </h2>
+        <p className="text-sm text-subtle">Avkrysning og knapper legges på samme side som tommelen.</p>
+        <div className="flex rounded-full bg-muted p-1" role="radiogroup" aria-label="Hånd">
+          {(['left', 'right'] as const).map((h) => (
+            <button
+              key={h}
+              role="radio"
+              aria-checked={handedness === h}
+              onClick={() => update.mutate({ handedness: h })}
+              className={`flex-1 rounded-full py-2 text-sm font-medium ${handedness === h ? 'bg-primary text-on-primary' : ''}`}
+            >
+              {h === 'left' ? 'Venstre' : 'Høyre'}
+            </button>
+          ))}
+        </div>
+        <div className="rounded-2xl bg-bg p-3" aria-label="Forhåndsvisning">
+          <HandedRow
+            actions={
+              <span className="flex size-10 items-center justify-center rounded-full border-2 border-primary">
+                <Check size={18} aria-hidden />
+              </span>
+            }
+          >
+            <p className="font-medium">Monstera</p>
+            <p className="flex items-center gap-1 text-sm text-subtle [justify-content:inherit]">
+              <Droplets size={14} aria-hidden /> Vann
+            </p>
+          </HandedRow>
+        </div>
+      </div>
+
+      {me && (
+        <div className="flex items-center justify-between rounded-3xl bg-surface p-4">
+          <div className="min-w-0">
+            <p className="truncate font-medium">{me.name ?? me.email}</p>
+            <p className="truncate text-sm text-subtle">{me.email}</p>
+          </div>
+          <button onClick={logout} className="flex items-center gap-1 rounded-full bg-muted px-4 py-2 text-sm">
+            <LogOut size={16} aria-hidden /> Logg ut
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

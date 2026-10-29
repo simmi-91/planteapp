@@ -1,0 +1,261 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  date,
+  datetime,
+  decimal,
+  index,
+  int,
+  json,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  uniqueIndex,
+  varchar,
+} from 'drizzle-orm/mysql-core';
+
+// Se docs/design-hendelser-og-logg.md for tankene bak modellen:
+// én hendelseslogg (events) + pleieplan per oppgavetype (schedules). Ingen forhåndsopprettede oppgaverader.
+
+const id = () => varchar('id', { length: 36 }).primaryKey();
+const userId = () => varchar('user_id', { length: 36 }).notNull().references(() => users.id, { onDelete: 'cascade' });
+const createdAt = () => datetime('created_at').notNull().default(sql`CURRENT_TIMESTAMP`);
+
+export const TASK_TYPES = [
+  'vanning',
+  'gjødsling',
+  'ompotting',
+  'hypping',
+  'sprøyting',
+  'beskjæring',
+  'rotering',
+  'rengjøring',
+  'vekk-opp',
+  'egen',
+] as const;
+export type TaskType = (typeof TASK_TYPES)[number];
+
+export const LIGHT_LEVELS = ['mørkt', 'skygge', 'indirekte', 'sol'] as const;
+
+// ── Bruker og innlogging ─────────────────────────────────────────────
+
+export const users = mysqlTable('users', {
+  id: id(),
+  googleSub: varchar('google_sub', { length: 64 }).unique(),
+  email: varchar('email', { length: 255 }).notNull().unique(),
+  name: varchar('name', { length: 255 }),
+  avatarUrl: varchar('avatar_url', { length: 1024 }),
+  createdAt: createdAt(),
+});
+
+export const sessions = mysqlTable('sessions', {
+  // sha256 av session-token; selve tokenet ligger bare i cookien
+  id: varchar('id', { length: 64 }).primaryKey(),
+  userId: userId(),
+  expiresAt: datetime('expires_at').notNull(),
+});
+
+export const userSettings = mysqlTable('user_settings', {
+  userId: varchar('user_id', { length: 36 }).primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  handedness: mysqlEnum('handedness', ['left', 'right']).notNull().default('right'),
+  city: varchar('city', { length: 120 }),
+  latitude: decimal('latitude', { precision: 8, scale: 5 }),
+  longitude: decimal('longitude', { precision: 8, scale: 5 }),
+  timezone: varchar('timezone', { length: 64 }).notNull().default('Europe/Oslo'),
+  notifyTime: varchar('notify_time', { length: 5 }).notNull().default('08:00'),
+  defaultSnoozeDays: int('default_snooze_days').notNull().default(2),
+  defaultFertilizerId: varchar('default_fertilizer_id', { length: 36 }),
+});
+
+// ── Steder ──────────────────────────────────────────────────────────
+
+export const locations = mysqlTable('locations', {
+  id: id(),
+  userId: userId(),
+  name: varchar('name', { length: 120 }).notNull(),
+  description: text('description'),
+  isOutdoor: boolean('is_outdoor').notNull().default(false),
+  tempSummerAvg: decimal('temp_summer_avg', { precision: 4, scale: 1 }),
+  tempWinterAvg: decimal('temp_winter_avg', { precision: 4, scale: 1 }),
+  sortOrder: int('sort_order').notNull().default(0),
+  createdAt: createdAt(),
+});
+
+export const zones = mysqlTable('zones', {
+  id: id(),
+  userId: userId(),
+  locationId: varchar('location_id', { length: 36 }).notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 120 }).notNull(),
+  description: text('description'),
+  lightLevel: mysqlEnum('light_level', LIGHT_LEVELS),
+  windowDirection: mysqlEnum('window_direction', ['N', 'NØ', 'Ø', 'SØ', 'S', 'SV', 'V', 'NV']),
+  distanceToWindowCm: int('distance_to_window_cm'),
+  luxSummer: int('lux_summer'),
+  luxWinter: int('lux_winter'),
+  humidity: mysqlEnum('humidity', ['lav', 'normal', 'høy']),
+  isRainExposed: boolean('is_rain_exposed').notNull().default(false),
+  hasGrowLight: boolean('has_grow_light').notNull().default(false),
+  growLightHours: int('grow_light_hours'),
+  hasHeatMat: boolean('has_heat_mat').notNull().default(false),
+  nearHeatSource: boolean('near_heat_source').notNull().default(false),
+  sortOrder: int('sort_order').notNull().default(0),
+});
+
+export const pots = mysqlTable('pots', {
+  id: id(),
+  userId: userId(),
+  name: varchar('name', { length: 120 }).notNull(),
+  zoneId: varchar('zone_id', { length: 36 }).references(() => zones.id, { onDelete: 'set null' }),
+  sizeLiters: decimal('size_liters', { precision: 6, scale: 1 }),
+  diameterCm: int('diameter_cm'),
+  material: mysqlEnum('material', ['plast', 'terrakotta', 'keramikk', 'tre', 'stoff', 'metall', 'glass', 'annet']),
+  hasDrainage: boolean('has_drainage'),
+  onVacation: boolean('on_vacation').notNull().default(false),
+});
+
+// ── Gjødsel ─────────────────────────────────────────────────────────
+
+export const fertilizers = mysqlTable('fertilizers', {
+  id: id(),
+  userId: userId(),
+  name: varchar('name', { length: 160 }).notNull(),
+  type: mysqlEnum('type', ['granulat', 'flytende', 'annet']).notNull(),
+  composition: mysqlEnum('composition', ['organisk', 'mineralsk', 'hjemmelaget']),
+  npk: varchar('npk', { length: 40 }),
+  role: mysqlEnum('role', ['hovednæring', 'biostimulant', 'jordforbedrer', 'supplement', 'kalsiumkilde']),
+  releaseSpeed: mysqlEnum('release_speed', ['rask', 'langsom', 'svært langsom']),
+  minIntervalDays: int('min_interval_days'),
+  frequency: text('frequency'),
+  dose: text('dose'),
+  usage: text('usage'),
+  bestFor: text('best_for'),
+  avoidFor: text('avoid_for'),
+  warnings: text('warnings'),
+  quantityNote: text('quantity_note'),
+  active: boolean('active').notNull().default(true),
+});
+
+// ── Planter ─────────────────────────────────────────────────────────
+
+export const plants = mysqlTable(
+  'plants',
+  {
+    id: id(),
+    userId: userId(),
+    name: varchar('name', { length: 160 }).notNull(),
+    commonName: varchar('common_name', { length: 160 }),
+    latinName: varchar('latin_name', { length: 160 }),
+    lifespan: mysqlEnum('lifespan', ['staude', 'ettårig']),
+    status: mysqlEnum('status', ['aktiv', 'dvale']).notNull().default('aktiv'),
+    wakeUpOn: date('wake_up_on', { mode: 'string' }),
+    zoneId: varchar('zone_id', { length: 36 }).references(() => zones.id, { onDelete: 'set null' }),
+    potId: varchar('pot_id', { length: 36 }).references(() => pots.id, { onDelete: 'set null' }),
+    inGround: boolean('in_ground').notNull().default(false),
+    // Pottefelt brukes når planten ikke deler potte (potId er null)
+    potDiameterCm: int('pot_diameter_cm'),
+    potMaterial: varchar('pot_material', { length: 20 }),
+    hasDrainage: boolean('has_drainage'),
+    soil: varchar('soil', { length: 40 }),
+    coverPhotoId: varchar('cover_photo_id', { length: 36 }),
+    onVacation: boolean('on_vacation').notNull().default(false),
+    notes: text('notes'),
+    aiPlan: json('ai_plan'),
+    // Originalt v1-objekt, så ingenting går tapt ved import
+    legacyJson: json('legacy_json'),
+    archivedAt: datetime('archived_at'),
+    archiveNote: text('archive_note'),
+    createdAt: createdAt(),
+    updatedAt: datetime('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`).$onUpdate(() => new Date()),
+  },
+  (t) => [index('plants_user_idx').on(t.userId, t.archivedAt)],
+);
+
+// Én rad per plante og oppgavetype. Neste forfall = siste event av typen + intervall.
+export const schedules = mysqlTable(
+  'schedules',
+  {
+    id: id(),
+    userId: userId(),
+    plantId: varchar('plant_id', { length: 36 }).notNull().references(() => plants.id, { onDelete: 'cascade' }),
+    taskType: mysqlEnum('task_type', TASK_TYPES).notNull(),
+    customLabel: varchar('custom_label', { length: 80 }).notNull().default(''),
+    intervalDays: int('interval_days'),
+    // Sesongvariasjon fra plan: [{ months: [11,12,1], intervalDays: 14 }]
+    seasonalIntervals: json('seasonal_intervals'),
+    // Engangsoppgaver (ompotting, hypping …) har fast dato i stedet for intervall
+    dueOn: date('due_on', { mode: 'string' }),
+    learnedFactor: decimal('learned_factor', { precision: 4, scale: 2 }).notNull().default('1.00'),
+    snoozedUntil: date('snoozed_until', { mode: 'string' }),
+    enabled: boolean('enabled').notNull().default(true),
+  },
+  (t) => [uniqueIndex('schedules_plant_type_uq').on(t.plantId, t.taskType, t.customLabel)],
+);
+
+// Midlertidige justeringer etter store inngrep (ompotting, nedklipping, flytting inn …)
+export const tempAdjustments = mysqlTable('temp_adjustments', {
+  id: id(),
+  userId: userId(),
+  plantId: varchar('plant_id', { length: 36 }).notNull().references(() => plants.id, { onDelete: 'cascade' }),
+  eventId: varchar('event_id', { length: 36 }),
+  taskType: mysqlEnum('task_type', TASK_TYPES).notNull(),
+  // 0 = pause, >1 = sjeldnere, <1 = oftere
+  factor: decimal('factor', { precision: 4, scale: 2 }).notNull(),
+  reason: varchar('reason', { length: 255 }).notNull(),
+  endsOn: date('ends_on', { mode: 'string' }).notNull(),
+});
+
+// ── Hendelseslogg ───────────────────────────────────────────────────
+
+export const events = mysqlTable(
+  'events',
+  {
+    id: id(),
+    userId: userId(),
+    plantId: varchar('plant_id', { length: 36 }).notNull().references(() => plants.id, { onDelete: 'cascade' }),
+    kind: mysqlEnum('kind', ['stell', 'milepæl']).notNull(),
+    // stell: en TaskType. milepæl: 'ompottet', 'flyttet', 'tatt-inn', 'plantet-ut', … eller egen
+    type: varchar('type', { length: 40 }).notNull(),
+    // Milepæl med flere handlinger, f.eks. ['gravd-opp', 'beskåret', 'plantet-i-potte', 'flyttet-inn']
+    actions: json('actions').$type<string[]>(),
+    occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
+    datePrecision: mysqlEnum('date_precision', ['day', 'month']).notNull().default('day'),
+    note: text('note'),
+    fertilizerId: varchar('fertilizer_id', { length: 36 }),
+    soilWasDry: boolean('soil_was_dry'),
+    // Før/etter for felt som ble endret: { zoneId: { from, to }, potId: { from, to }, … }
+    changes: json('changes').$type<Record<string, { from: unknown; to: unknown }>>(),
+    source: mysqlEnum('source', ['app', 'push', 'import']).notNull().default('app'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('events_plant_type_idx').on(t.plantId, t.type, t.occurredOn), index('events_user_date_idx').on(t.userId, t.occurredOn)],
+);
+
+export const photos = mysqlTable(
+  'photos',
+  {
+    id: id(),
+    userId: userId(),
+    plantId: varchar('plant_id', { length: 36 }).notNull().references(() => plants.id, { onDelete: 'cascade' }),
+    eventId: varchar('event_id', { length: 36 }),
+    takenOn: date('taken_on', { mode: 'string' }).notNull(),
+    // Filnavn uten størrelse; varianter ligger som <base>-128.webp, -512.webp, -1600.webp
+    fileBase: varchar('file_base', { length: 120 }).notNull(),
+    width: int('width'),
+    height: int('height'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('photos_plant_idx').on(t.plantId, t.takenOn)],
+);
+
+// ── Push ────────────────────────────────────────────────────────────
+
+export const pushSubscriptions = mysqlTable('push_subscriptions', {
+  id: id(),
+  userId: userId(),
+  endpointHash: varchar('endpoint_hash', { length: 64 }).notNull().unique(),
+  endpoint: text('endpoint').notNull(),
+  p256dh: varchar('p256dh', { length: 255 }).notNull(),
+  auth: varchar('auth', { length: 255 }).notNull(),
+  createdAt: createdAt(),
+  lastSuccessAt: datetime('last_success_at'),
+});

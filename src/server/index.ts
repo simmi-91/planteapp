@@ -1,0 +1,42 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Hono } from 'hono';
+import { logger } from 'hono/logger';
+import { authRoutes } from './auth/routes';
+import { requireAuth } from './auth/session';
+import { runMigrations } from './db/client';
+import { env, isProd } from './env';
+import { settingsRoutes } from './routes/settings';
+
+const api = new Hono()
+  .get('/health', (c) => c.json({ ok: true }))
+  .route('/auth', authRoutes)
+  .use('/settings/*', requireAuth)
+  .route('/settings', settingsRoutes);
+
+const app = new Hono();
+if (!isProd) app.use(logger());
+app.route('/api', api);
+
+if (isProd) {
+  // Hashede filer i /assets kan caches for alltid; index.html aldri
+  app.use('/assets/*', async (c, next) => {
+    await next();
+    c.header('Cache-Control', 'public, max-age=31536000, immutable');
+  });
+  app.use('/*', serveStatic({ root: './dist/client' }));
+  const indexHtml = await readFile(path.resolve('dist/client/index.html'), 'utf8');
+  app.get('*', (c) => {
+    c.header('Cache-Control', 'no-cache');
+    return c.html(indexHtml);
+  });
+}
+
+await runMigrations(path.resolve('drizzle'));
+serve({ fetch: app.fetch, port: env.PORT }, (info) => {
+  console.log(`planteapp lytter på http://localhost:${info.port}`);
+});
+
+export type ApiType = typeof api;
