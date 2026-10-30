@@ -9,7 +9,7 @@ type Period = { summary?: { symbol_code?: string }; details?: { precipitation_am
 export type MetEntry = {
   time: string;
   data: {
-    instant: { details: { air_temperature?: number } };
+    instant: { details: { air_temperature?: number; cloud_area_fraction?: number } };
     next_1_hours?: Period;
     next_6_hours?: Period;
     next_12_hours?: Period;
@@ -81,3 +81,15 @@ export function frostLine(frost: Frost, plantCount: number, tz: string) {
   return `Frost ${when} (${String(frost.minTemp).replace('-', '−')} °C)${plants}`;
 }
 
+
+/** Skydekke (0–100 %) og symbol akkurat nå, fra tidsserien som ligger nærmest tidspunktet */
+export function conditionsAt(met: MetResponse, now = Date.now()) {
+  const series = met.properties.timeseries;
+  if (!series.length) return null;
+  const e = series.reduce((best, x) => (Math.abs(Date.parse(x.time) - now) < Math.abs(Date.parse(best.time) - now) ? x : best));
+  const cloud = e.data.instant.details.cloud_area_fraction;
+  return {
+    cloudCover: cloud == null ? null : Math.round(cloud),
+    symbol: e.data.next_1_hours?.summary?.symbol_code ?? e.data.next_6_hours?.summary?.symbol_code ?? null,
+  };
+}

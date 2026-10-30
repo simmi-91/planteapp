@@ -1,7 +1,7 @@
 // Kjør: pnpm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { frameStats, lightCategory, luxFromExposure, luxFromLuma, roundLux, scalePosition, seasonField } from './light';
+import { cloudText, frameStats, lightCategory, luxFromExposure, luxFromLuma, roundLux, scalePosition, seasonField, typicalLux } from './light';
 
 const frame = (r: number, g: number, b: number, n = 100) => Array.from({ length: n }, () => [r, g, b, 255]).flat();
 
@@ -74,4 +74,25 @@ test('sesong: april–september er sommer', () => {
   assert.equal(seasonField(9), 'luxSummer');
   assert.equal(seasonField(10), 'luxWinter');
   assert.equal(seasonField(1), 'luxWinter');
+});
+
+test('typicalLux: median per sesong, april–september er sommer', () => {
+  const r = [
+    { lux: 3000, measuredAt: '2026-06-10T11:00:00Z' },
+    { lux: 9000, measuredAt: '2026-07-10T11:00:00Z' },
+    { lux: 5000, measuredAt: '2026-08-10T11:00:00Z' },
+    { lux: 800, measuredAt: '2026-11-10T11:00:00Z' },
+  ];
+  assert.deepEqual(typicalLux(r, 'luxSummer'), { lux: 5000, count: 3 });
+  assert.deepEqual(typicalLux(r, 'luxWinter'), { lux: 800, count: 1 });
+  assert.equal(typicalLux([], 'luxSummer'), null);
+  // Partall: snittet av de to i midten
+  assert.equal(typicalLux(r.slice(0, 2), 'luxSummer')?.lux, 6000);
+});
+
+test('cloudText: grenser', () => {
+  assert.equal(cloudText(0), 'klart');
+  assert.equal(cloudText(50), 'delvis skyet');
+  assert.equal(cloudText(100), 'overskyet');
+  assert.equal(cloudText(null), null);
 });

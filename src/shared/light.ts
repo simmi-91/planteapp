@@ -90,3 +90,25 @@ export function roundLux(lux: number) {
 
 /** April–september er sommer, ellers vinter */
 export const seasonField = (month: number) => (month >= 4 && month <= 9 ? 'luxSummer' : 'luxWinter') as 'luxSummer' | 'luxWinter';
+
+/** Typisk lux for en sesong: medianen av målingene fra den sesongen (april–september er sommer) */
+export function typicalLux(readings: { lux: number; measuredAt: string }[], field: 'luxSummer' | 'luxWinter') {
+  const lux = readings
+    .filter((r) => seasonField(new Date(r.measuredAt).getUTCMonth() + 1) === field)
+    .map((r) => r.lux)
+    .sort((a, b) => a - b);
+  if (!lux.length) return null;
+  const mid = lux.length >> 1;
+  const median = lux.length % 2 ? lux[mid] : (lux[mid - 1] + lux[mid]) / 2;
+  return { lux: roundLux(median), count: lux.length };
+}
+
+/** Skydekke i prosent som tekst */
+export function cloudText(cover: number | null | undefined) {
+  if (cover == null) return null;
+  if (cover < 12) return 'klart';
+  if (cover < 37) return 'lettskyet';
+  if (cover < 62) return 'delvis skyet';
+  if (cover < 87) return 'skyet';
+  return 'overskyet';
+}

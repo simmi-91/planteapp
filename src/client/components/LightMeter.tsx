@@ -6,7 +6,7 @@ import { frameStats, LIGHT_LEVELS, lightCategory, luxFromExposure, luxFromLuma, 
 // Lysmåler i sonens skjema: bakkameraet måler lysstyrken i midten av bildet i ca. 2 sekunder.
 // Med låst eksponering (lukkertid og ISO kan leses) blir anslaget bedre; ellers er det svært grovt.
 
-export type LightReading = { lightLevel: LightLevel; lux: number; field: 'luxSummer' | 'luxWinter' };
+export type LightReading = { lightLevel: LightLevel; lux: number; field: 'luxSummer' | 'luxWinter'; method: 'exposure' | 'luma' };
 
 const LABEL: Record<LightLevel, string> = { mørkt: 'Mørkt', skygge: 'Skygge', indirekte: 'Indirekte lys', sol: 'Direkte sol' };
 const RANGE: Record<LightLevel, string> = { mørkt: 'under 500 lux', skygge: '500–2 500 lux', indirekte: '2 500–10 000 lux', sol: 'over 10 000 lux' };
@@ -167,7 +167,7 @@ export function LightMeter({ onUse, onClose }: { onUse: (r: LightReading) => voi
             {result.clipped && ' Mye av bildet var hvitt, så lyset kan være sterkere.'}
           </p>
           <p className="text-sm">
-            «Bruk» setter Lys til «{LABEL[result.level]}» og {seasonText} til {nb.format(result.lux)}.
+            «Lagre måling» legger målingen i loggen for sonen og setter Lys og {seasonText} til typisk verdi av målingene i denne sesongen.
           </p>
         </>
       )}
@@ -183,10 +183,10 @@ export function LightMeter({ onUse, onClose }: { onUse: (r: LightReading) => voi
             </button>
             <button
               type="button"
-              onClick={() => onUse({ lightLevel: result.level, lux: result.lux, field })}
+              onClick={() => onUse({ lightLevel: result.level, lux: result.lux, field, method: result.method })}
               className="min-h-12 flex-[2] rounded-full bg-primary font-semibold text-on-primary"
             >
-              Bruk
+              Lagre måling
             </button>
           </>
         ) : (
