@@ -67,11 +67,12 @@ export function MoveButtons({ label, onMove, first, last }: { label: string; onM
   );
 }
 
-export function TextField({ label, value, onChange, required, placeholder }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; placeholder?: string }) {
+export function TextField({ label, value, onChange, required, placeholder, hint }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; placeholder?: string; hint?: string }) {
   return (
     <label className="block text-sm font-medium">
       {label}
       <input value={value} onChange={(e) => onChange(e.target.value)} required={required} placeholder={placeholder} className={field} />
+      {hint && <span className="mt-1 block text-xs font-normal text-subtle">{hint}</span>}
     </label>
   );
 }

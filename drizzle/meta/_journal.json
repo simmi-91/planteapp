@@ -43,6 +43,13 @@
       "when": 1793278030763,
       "tag": "0005_ferie-hjemme",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1793363567902,
+      "tag": "0006_visningsnavn-fra-v1",
+      "breakpoints": true
     }
   ]
 }

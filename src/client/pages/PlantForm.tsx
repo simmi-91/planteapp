@@ -329,8 +329,15 @@ function PlantForm({ data }: { data?: PlantEditData }) {
       </Card>
 
       <Card title="Om planten">
-        <TextField label="Navn" value={f.name} onChange={set('name')} required placeholder="F.eks. Monstera i stua" />
-        <TextField label="Vanlig navn" value={f.commonName} onChange={set('commonName')} placeholder="F.eks. Vindusblad" />
+        <TextField
+          label="Visningsnavn"
+          value={f.name}
+          onChange={set('name')}
+          required
+          placeholder="F.eks. Gullranke i hvit potte"
+          hint="Navnet du ser i listene. Bruk det til å skille like planter."
+        />
+        <TextField label="Art (vanlig navn)" value={f.commonName} onChange={set('commonName')} placeholder="F.eks. Gullranke" hint="Hva slags plante det er." />
         <label className="block text-sm font-medium">
           Latinsk navn
           <input value={f.latinName} onChange={(e) => set('latinName')(e.target.value)} className={`${field} italic`} placeholder="Monstera deliciosa" />
