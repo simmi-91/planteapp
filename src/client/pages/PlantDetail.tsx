@@ -1,8 +1,10 @@
-import { ArrowLeft, Flag, Leaf, Plus, Stethoscope, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowLeft, Flag, Leaf, Plus, Stethoscope } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { HandedRow } from '../components';
 import { AiPlanButton } from '../components/AiPlanSheet';
+import { PhotoViewer } from '../components/PhotoViewer';
+import { PlantCareActions } from '../components/PlantCareActions';
 import { PlanExplanation } from '../components/PlanExplanation';
 import { ApiError } from '../lib/api';
 import { milestoneLabel, templateFor } from '../lib/milestones';
@@ -132,6 +134,7 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
         {archived && p.archiveNote && <p className="mt-2 text-sm whitespace-pre-line text-subtle">{p.archiveNote}</p>}
       </div>
 
+      {!archived && <PlantCareActions plantId={p.id} today={today} />}
       <StatusActions data={data} />
       {!archived && <VacationButton data={data} />}
       {!archived && <PlacementButton data={data} />}
@@ -451,28 +454,6 @@ function Gallery({ photos, today, onView }: { photos: PlantPhoto[]; today: strin
         </li>
       ))}
     </ol>
-  );
-}
-
-/** Bildet i full størrelse. Lukkes med Escape, trykk eller lukkeknappen. */
-function PhotoViewer({ photoId, onClose }: { photoId: string; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/90" role="dialog" aria-modal="true" aria-label="Bilde" onClick={onClose}>
-      <img src={`/api/photos/${photoId}/1600`} alt="" className="max-h-full max-w-full object-contain" />
-      <button
-        onClick={onClose}
-        aria-label="Lukk"
-        className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 flex size-11 items-center justify-center rounded-full bg-black/60 text-white"
-      >
-        <X size={22} aria-hidden />
-      </button>
-    </div>
   );
 }
 

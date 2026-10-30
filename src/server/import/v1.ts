@@ -227,12 +227,14 @@ async function main() {
   const tasksByPlant = new Map<string, V1Task[]>();
   for (const t of v1Tasks) tasksByPlant.set(t.plantId, [...(tasksByPlant.get(t.plantId) ?? []), t]);
   const plantRows = v1Plants.map((p) => {
+    const display = p.commonName || p.name;
     const openTasks = (tasksByPlant.get(p.id) ?? []).filter((t) => !t.completedAt);
     return {
       id: sid('plant', p.id),
       userId: uid,
-      name: p.name,
-      commonName: p.commonName || null,
+      // v1 viste commonName som navn («Gullranke hvit porselen potte»); name var arten
+      name: display,
+      commonName: p.commonName && p.name.toLowerCase() !== display.toLowerCase() ? p.name : null,
       latinName: p.latinName || null,
       lifespan: p.type ?? null,
       status: p.status ?? 'aktiv',

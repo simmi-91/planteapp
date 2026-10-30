@@ -1,9 +1,11 @@
 import { AlarmClock, Check, Leaf } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { HandedRow, Toast, type ToastData } from '../components';
 import { DoneSheet, taskLabel } from '../components/DoneSheet';
 import { GatherSuggestion } from '../components/GatherSuggestion';
+import { PhotoViewer } from '../components/PhotoViewer';
 import { VacationBanner } from '../components/VacationBanner';
 import { WeatherCard } from '../components/WeatherCard';
 import type { Gather } from '../../shared/gather';
@@ -372,22 +374,26 @@ type RowProps = {
 function PlantTasks({ tasks, showRoom, ...props }: RowProps & { tasks: DueTask[] }) {
   const plant = tasks[0];
   const sub = [showRoom && plant.locationName, plant.zoneName].filter(Boolean).join(' · ');
+  const [viewing, setViewing] = useState(false);
 
   return (
     <div>
       <div className="flex items-center gap-3">
         {plant.photoId ? (
-          <img src={`/api/photos/${plant.photoId}/128`} alt="" loading="lazy" className="size-12 shrink-0 rounded-full bg-muted object-cover" />
+          <button onClick={() => setViewing(true)} aria-label={`Vis bilde av ${plant.plantName}`} className="shrink-0 rounded-full">
+            <img src={`/api/photos/${plant.photoId}/128`} alt="" loading="lazy" className="size-12 rounded-full bg-muted object-cover" />
+          </button>
         ) : (
           <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted">
             <Leaf size={20} aria-hidden />
           </span>
         )}
-        <div className="min-w-0 flex-1">
+        <Link to={`/planter/${plant.plantId}`} className="block min-h-11 min-w-0 flex-1 py-0.5">
           <p className="truncate font-medium">{plant.plantName}</p>
           {sub && <p className="truncate text-sm text-subtle">{sub}</p>}
-        </div>
+        </Link>
       </div>
+      {viewing && plant.photoId && <PhotoViewer photoId={plant.photoId} onClose={() => setViewing(false)} />}
       <ul className="mt-1 space-y-1">
         {tasks.map((t) => (
           <li key={t.scheduleId}>
