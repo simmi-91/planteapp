@@ -80,21 +80,4 @@ export async function setWakeSchedule(tx: Tx, userId: string, plantId: string, d
   return { from, to };
 }
 
-const WAKE_KEYWORDS = ['vekk', 'våkn'];
-
-/**
- * Forslag til vekk-opp-dato fra AI-planens årsplan (som v1): den 1. i måneden der en oppføring
- * nevner å vekke planten, neste gang den måneden kommer. Brukeren bekrefter eller endrer datoen.
- */
-export function suggestWakeUp(aiPlan: unknown, today: string) {
-  const plan = (aiPlan as { annualPlan?: { month?: unknown; action?: unknown }[] } | null)?.annualPlan;
-  if (!Array.isArray(plan)) return null;
-  const entry = plan.find(
-    (e) => typeof e.action === 'string' && typeof e.month === 'number' && WAKE_KEYWORDS.some((k) => (e.action as string).toLowerCase().includes(k)),
-  );
-  if (!entry) return null;
-  const month = String(entry.month).padStart(2, '0');
-  const year = Number(today.slice(0, 4));
-  const date = `${year}-${month}-01`;
-  return date > today ? date : `${year + 1}-${month}-01`;
-}
+export { suggestWakeUp } from './wakeSuggestion';

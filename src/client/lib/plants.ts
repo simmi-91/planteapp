@@ -176,6 +176,21 @@ export const usePlantStatus = (plantId: string) =>
     api<{ eventId: string }>(`/plants/${plantId}/${action}`, json('POST', body)),
   );
 
+export type WakeSuggestion = { date: string; reason: string; signs: string | null; source: 'årsplan' | 'ai' | 'regel' };
+
+/** Forslag til vekk-opp-dato (årsplan, AI eller standard). Kan ta noen sekunder når AI svarer. */
+export const useWakeSuggestion = (plantId: string) =>
+  useQuery({
+    queryKey: ['plants', plantId, 'wake-suggestion'],
+    queryFn: () => api<WakeSuggestion>(`/plants/${encodeURIComponent(plantId)}/wake-suggestion`),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+/** Endrer vekk-opp-datoen for en plante i dvale */
+export const useWakeDate = (plantId: string) =>
+  useEventMutation((wakeUpOn: string | null) => api<{ wakeUpOn: string | null }>(`/plants/${plantId}/wake-date`, json('PATCH', { wakeUpOn })));
+
 // --- Datoer ---
 
 const dayMonth = new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'long' });

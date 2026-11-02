@@ -4,10 +4,13 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
-import { events, plants } from '../db/schema';
+import { events, locations, plants, userSettings, zones } from '../db/schema';
+import { climateSummary } from '../lib/climateSummary';
 import { userToday } from '../lib/due';
+import { geminiEnabled, geminiJson } from '../lib/gemini';
 import { applyPlantChanges, setWakeSchedule, wakePlant, type Changes, type Plant, type Tx } from '../lib/lifecycle';
 import { dateSchema, jsonBody, UUID_RE } from '../lib/validate';
+import { cacheReply, cachedReply, resolveWakeSuggestion, wakePrompt, wakeSchema } from '../lib/wakeSuggestion';
 
 // Arkiv og dvale: POST /plants/:id/archive | unarchive | dormancy | wake.
 // Hver endring logges som milepæl med før/etter, så sletting av milepælen kan sette planten tilbake.
@@ -17,6 +20,7 @@ const baseSchema = z.object({
   note: z.string().trim().max(5000).nullable().optional(),
 });
 const archiveSchema = baseSchema.strict();
+const wakeDateSchema = z.object({ wakeUpOn: dateSchema.nullable() }).strict();
 const dormancySchema = baseSchema.extend({ wakeUpOn: dateSchema.nullable() }).strict();
 
 async function ownPlant(userId: string, id: string) {
@@ -65,6 +69,63 @@ export const plantStatusRoutes = new Hono<AuthEnv>()
     if (!plant) return c.json({ error: 'Fant ikke planten' }, 404);
     await db.update(plants).set({ onVacation: parsed.data.on }).where(and(eq(plants.id, plant.id), eq(plants.userId, userId)));
     return c.json({ onVacation: parsed.data.on });
+  })
+  // Forslag til vekk-opp-dato: årsplanen, så AI, så fast regel. Feiler aldri på grunn av AI.
+  .get('/wake-suggestion', async (c) => {
+    const userId = c.get('user').id;
+    const plant = await ownPlant(userId, c.req.param('id') ?? '');
+    if (!plant) return c.json({ error: 'Fant ikke planten' }, 404);
+    const today = await userToday(userId);
+    const [place] = plant.zoneId
+      ? await db
+          .select({ zoneName: zones.name, locationId: locations.id, locationName: locations.name, isOutdoor: locations.isOutdoor })
+          .from(zones)
+          .innerJoin(locations, eq(locations.id, zones.locationId))
+          .where(and(eq(zones.id, plant.zoneId), eq(zones.userId, userId)))
+      : [];
+    const outdoor = place?.isOutdoor ?? plant.inGround;
+    const info = {
+      name: plant.name,
+      commonName: plant.commonName,
+      latinName: plant.latinName,
+      lifespan: plant.lifespan,
+      status: plant.status,
+      notes: plant.notes,
+      outdoor,
+      zoneName: place?.zoneName ?? null,
+      locationName: place?.locationName ?? null,
+    };
+    const askAi = geminiEnabled()
+      ? async () => {
+          const cached = cachedReply(plant.id);
+          if (cached) return cached;
+          const [s] = await db.select({ city: userSettings.city }).from(userSettings).where(eq(userSettings.userId, userId));
+          const [climate, year] = place
+            ? await Promise.all([climateSummary(userId, place.locationId, 30, today), climateSummary(userId, place.locationId, 365, today)])
+            : [null, null];
+          const prompt = wakePrompt({ plant: info, city: s?.city ?? null, today, climate, coldest: year?.tempMin ?? null });
+          const reply = await geminiJson(userId, [{ role: 'user', parts: [{ text: prompt }] }], wakeSchema);
+          cacheReply(plant.id, reply);
+          return reply;
+        }
+      : null;
+    return c.json(await resolveWakeSuggestion({ aiPlan: plant.aiPlan, plant: info, today, askAi }));
+  })
+  // Endrer vekk-opp-datoen for en plante i dvale (og fristen på vekk-opp-planen). Ingen milepæl.
+  .patch('/wake-date', async (c) => {
+    const parsed = wakeDateSchema.safeParse(await jsonBody(c.req));
+    if (!parsed.success) return c.json({ error: parsed.error.issues }, 400);
+    const userId = c.get('user').id;
+    const plant = await ownPlant(userId, c.req.param('id') ?? '');
+    if (!plant) return c.json({ error: 'Fant ikke planten' }, 404);
+    if (plant.archivedAt || plant.status !== 'dvale') return c.json({ error: 'Planten er ikke i dvale' }, 400);
+    const { wakeUpOn } = parsed.data;
+    if (wakeUpOn && wakeUpOn <= (await userToday(userId))) return c.json({ error: 'Vekk-opp-datoen må være frem i tid' }, 400);
+    await db.transaction(async (tx) => {
+      await applyPlantChanges(tx, plant, { wakeUpOn });
+      await setWakeSchedule(tx, userId, plant.id, wakeUpOn);
+    });
+    return c.json({ wakeUpOn });
   })
   .post('/archive', async (c) => {
     const r = await prepare(c, archiveSchema);
