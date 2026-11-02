@@ -211,6 +211,118 @@ test('syncUser: kaster feilen når alle steder feiler', { skip: !hasDb }, async 
   assert.deepEqual(await rowCounts(), before);
 });
 
+
+const TODAY = '2026-11-02';
+const day = (n: number) => {
+  const d = new Date(`${TODAY}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+};
+
+test('climateSummary, climateSummaries og measuredHumidity mot syntetiske rader', { skip: !hasDb }, async () => {
+  const { db, climateDaily, locations, users, climateSummary, climateSummaries, measuredHumidity } = M();
+  const before = await rowCounts();
+  const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, 'elin91sim@gmail.com'));
+  assert.ok(user, 'testbruker finnes');
+  const inside = randomUUID();
+  const balcony = randomUUID();
+  const sparse = randomUUID();
+  const empty = randomUUID();
+  try {
+    await db.insert(locations).values([
+      { id: inside, userId: user.id, name: 'TEST sammendrag inne' },
+      { id: balcony, userId: user.id, name: 'TEST sammendrag balkong', isOutdoor: true },
+      { id: sparse, userId: user.id, name: 'TEST sammendrag få dager' },
+      { id: empty, userId: user.id, name: 'TEST sammendrag uten data' },
+    ]);
+    const rows = [];
+    for (let n = 0; n < 30; n++) {
+      const t = 22 + (n % 4); // 22..25
+      rows.push({ id: randomUUID(), userId: user.id, locationId: inside, date: day(n), tempMin: String(t - 0.5), tempMax: String(t + 0.5), tempAvg: String(t), humidityMin: 33, humidityMax: 43, humidityAvg: 38 });
+      rows.push({ id: randomUUID(), userId: user.id, locationId: balcony, date: day(n), tempMin: '0.0', tempMax: '9.0', tempAvg: '4.0', humidityMin: 80, humidityMax: 93, humidityAvg: 86 });
+    }
+    // Bare 5 dager med fuktighet siste 14: for lite til å bruke målingene
+    for (let n = 0; n < 5; n++) rows.push({ id: randomUUID(), userId: user.id, locationId: sparse, date: day(n), tempMin: '20.0', tempMax: '22.0', tempAvg: '21.0', humidityMin: 30, humidityMax: 40, humidityAvg: 35 });
+    await db.insert(climateDaily).values(rows);
+
+    const s = (await climateSummary(user.id, inside, 30, TODAY))!;
+    assert.equal(s.days, 30);
+    assert.equal(s.tempMin, 21.5);
+    assert.equal(s.tempMax, 25.5);
+    assert.equal(s.tempAvg, 23.4); // 703 / 30
+    assert.deepEqual([s.humidityMin, s.humidityMax, s.humidityAvg], [33, 43, 38]);
+    assert.equal((await climateSummary(user.id, inside, 7, TODAY))!.days, 7);
+    assert.equal(await climateSummary(user.id, empty, 30, TODAY), null);
+    assert.equal(await climateSummary(randomUUID(), inside, 30, TODAY), null, 'bare brukerens egne steder');
+    assert.equal(await climateSummary(user.id, inside, 30, '2025-01-01'), null, 'ingen rader i vinduet');
+
+    const many = await climateSummaries(user.id, [inside, balcony, empty], 30, TODAY);
+    assert.deepEqual([...many.keys()].sort(), [balcony, inside].sort());
+    assert.deepEqual([many.get(balcony)!.tempMin, many.get(balcony)!.tempMax, many.get(balcony)!.humidityAvg], [0, 9, 86]);
+
+    const hum = await measuredHumidity(user.id, TODAY, [inside, balcony, sparse, empty]);
+    assert.equal(hum.get(inside), 38);
+    assert.equal(hum.get(balcony), 86);
+    assert.equal(hum.has(sparse), false, 'færre enn 7 dager gir ingen måling');
+    assert.equal(hum.has(empty), false);
+    const all = await measuredHumidity(user.id, TODAY);
+    assert.equal(all.get(inside), 38);
+  } finally {
+    for (const id of [inside, balcony, sparse, empty]) await db.delete(locations).where(eq(locations.id, id)); // climate_daily slettes med cascade
+  }
+  assert.deepEqual(await rowCounts(), before);
+});
+
+test('scheduleDue: dusjing følger målt fuktighet', { skip: !hasDb }, async () => {
+  const { scheduleDue, needsMisting, DRY_HUMIDITY } = await import('./due');
+  assert.equal(DRY_HUMIDITY, 45);
+  const base = { isOutdoor: false, humidity: null, potOnVacation: null } as const;
+  assert.equal(needsMisting({ ...base, measuredHumidity: 38 }, 6), true); // sommer, men tørt
+  assert.equal(needsMisting({ ...base, measuredHumidity: 55 }, 12), false); // fyringssesong, men fuktig
+  assert.equal(needsMisting({ ...base }, 12), true);
+  assert.equal(needsMisting({ ...base }, 6), false);
+
+  const s = { id: 's', userId: 'u', plantId: 'p', taskType: 'dusjing', customLabel: '', intervalDays: 3, seasonalIntervals: null, dueOn: null, learnedFactor: '1.00', snoozedUntil: null, enabled: true } as never;
+  const p = { id: 'p', archivedAt: null, status: 'aktiv', onVacation: false, createdAt: new Date('2026-10-01T10:00:00Z') } as never;
+  assert.equal(scheduleDue(s, p, { ...base, measuredHumidity: 38 }, '2026-10-30', [], TODAY).due, '2026-11-02');
+  assert.equal(scheduleDue(s, p, { ...base, measuredHumidity: 55 }, '2026-10-30', [], TODAY).skip, 'ikke-nå');
+});
+
+test('dueTasks: dusjing vises med tørr måling og forsvinner med fuktig', { skip: !hasDb }, async () => {
+  const { db, climateDaily, locations, zones, plants, schedules, users } = M();
+  const { dueTasks } = await import('./due');
+  const before = await rowCounts();
+  const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, 'elin91sim@gmail.com'));
+  const loc = randomUUID();
+  const zone = randomUUID();
+  const plant = randomUUID();
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
+  const dayOf = (n: number) => {
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - n);
+    return d.toISOString().slice(0, 10);
+  };
+  const setHumidity = async (h: number) => {
+    await db.delete(climateDaily).where(eq(climateDaily.locationId, loc));
+    await db.insert(climateDaily).values(Array.from({ length: 14 }, (_, n) => ({ id: randomUUID(), userId: user.id, locationId: loc, date: dayOf(n), humidityAvg: h })));
+  };
+  try {
+    await db.insert(locations).values({ id: loc, userId: user.id, name: 'TEST dusjing sted' });
+    await db.insert(zones).values({ id: zone, userId: user.id, locationId: loc, name: 'TEST dusjing sone' });
+    await db.insert(plants).values({ id: plant, userId: user.id, name: 'TEST dusjeplante', zoneId: zone, createdAt: new Date('2020-01-01T10:00:00Z') });
+    await db.insert(schedules).values({ id: randomUUID(), userId: user.id, plantId: plant, taskType: 'dusjing', intervalDays: 3 });
+    const has = async () => (await dueTasks(user.id, today, today)).some((t) => t.plantId === plant && t.taskType === 'dusjing');
+    await setHumidity(38);
+    assert.equal(await has(), true);
+    await setHumidity(55);
+    assert.equal(await has(), false);
+  } finally {
+    await db.delete(plants).where(eq(plants.id, plant)); // planer slettes med cascade
+    await db.delete(locations).where(eq(locations.id, loc)); // soner og klimarader slettes med cascade
+  }
+  assert.deepEqual(await rowCounts(), before);
+});
+
 after(() => {
   // Databasepoolen holder prosessen i live
   setTimeout(() => process.exit(0), 50).unref();

@@ -8,10 +8,12 @@ import { netatmoGet, NetatmoError } from './netatmo';
 import { localNow } from './notify';
 
 export * from './climateCore';
+export * from './climateSummary';
 
 // Daglige klimaverdier fra Netatmo (getmeasure, scale 1day), lagret i climate_daily.
 //
-// ANTAKELSER (må verifiseres mot ekte data når brukeren har koblet til):
+// ANTAKELSER (1 og 2 bekreftet mot ekte data 2026-11-02: Soverom 1. nov stemte med Netatmo-appen,
+// og snittet lå mellom min og maks for alle dager):
 //  1. Tidsstempelet til en dag (nøkkelen i body) er starten på dagen i stasjonens tidssone.
 //     Vi gjør det om til dato i brukerens tidssone (userSettings.timezone), som antas å være samme sone.
 //  2. `temperature` og `humidity` ved scale=1day er døgnsnittet.

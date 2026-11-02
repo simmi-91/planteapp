@@ -167,3 +167,10 @@ test('buildChatContents: bilder og data først, diagnosen som AI-svar, så samta
 test('plainText fjerner markdown', () => {
   assert.equal(plainText('## Råd\n**Vann** mindre.\n* Sjekk røttene'), 'Råd\nVann mindre.\n- Sjekk røttene');
 });
+
+test('buildPlantContext: målt klima for stedet, utelatt uten målinger', () => {
+  const climate = { days: 30, tempAvg: 23.6, tempMin: 22.5, tempMax: 25.5, humidityAvg: 38, humidityMin: 33, humidityMax: 43 };
+  assert.match(buildPlantContext(ctx({ climate })), /- Målt siste 30 dager \(Netatmo\): 22,5–25,5 °C, snitt 23,6 °C; fuktighet 33–43 %, snitt 38 %/);
+  assert.ok(!buildPlantContext(ctx()).includes('Målt siste'));
+  assert.ok(!buildPlantContext(ctx({ climate: null })).includes('Målt siste'));
+});

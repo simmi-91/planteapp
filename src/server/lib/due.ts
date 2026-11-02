@@ -1,9 +1,10 @@
 import { and, eq, gte, isNull, max } from 'drizzle-orm';
 import { db } from '../db/client';
 import { events, locations, photos, plants, pots, schedules, tempAdjustments, userSettings, zones, type TaskType } from '../db/schema';
-import { intervalFor, ONE_OFF, type Seasonal } from './plan';
+import { measuredHumidity } from './climateSummary';
+import { intervalFor, mistingDecision, ONE_OFF, type Seasonal } from './plan';
 
-export { explainSchedule, ONE_OFF, type PlanExplanation } from './plan';
+export { DRY_HUMIDITY, explainSchedule, ONE_OFF, type PlanExplanation } from './plan';
 
 // Se docs/design-hendelser-og-logg.md: det finnes ingen oppgaverader.
 // Neste frist = siste stell av typen + intervall (sesong × læring × midlertidig justering),
@@ -54,21 +55,21 @@ export async function userToday(userId: string) {
   return todayIn(s?.timezone ?? 'Europe/Oslo');
 }
 
-// Inneluften er tørr i fyringssesongen. Ute gir regn og dugg nok fukt.
-const HEATING_MONTHS = [10, 11, 12, 1, 2, 3, 4];
-
-/** Dusjing bare inne, og bare når luften er tørr: sonens luftfuktighet, ellers fyringssesongen */
-function needsMisting(isOutdoor: boolean | null, humidity: 'lav' | 'normal' | 'høy' | null, month: number) {
-  if (isOutdoor) return false;
-  if (humidity === 'høy') return false;
-  if (humidity === 'lav') return true;
-  return HEATING_MONTHS.includes(month);
+/** Dusjing bare inne, og bare når luften er tørr (se mistingDecision i plan.ts) */
+export function needsMisting(place: PlaceInfo, month: number) {
+  return mistingDecision(place, month).misting;
 }
 
 type Schedule = typeof schedules.$inferSelect;
 type Plant = typeof plants.$inferSelect;
 type Adjustment = typeof tempAdjustments.$inferSelect;
-type PlaceInfo = { isOutdoor: boolean | null; humidity: 'lav' | 'normal' | 'høy' | null; potOnVacation: boolean | null };
+/** `measuredHumidity`: målt snitt siste 14 dager (%), utelatt/null uten nok målinger */
+export type PlaceInfo = {
+  isOutdoor: boolean | null;
+  humidity: 'lav' | 'normal' | 'høy' | null;
+  potOnVacation: boolean | null;
+  measuredHumidity?: number | null;
+};
 
 /** Hvorfor en plan ikke gir frist nå */
 export type DueSkip = 'avslått' | 'arkivert' | 'dvale' | 'ikke-dvale' | 'ferie' | 'ikke-nå' | 'pause' | 'ingen-dato';
@@ -105,7 +106,7 @@ export function scheduleDue(
   if (p.status === 'dvale' && s.taskType !== 'vekk-opp') return result(null, 'dvale');
   if (p.status !== 'dvale' && s.taskType === 'vekk-opp') return result(null, 'ikke-dvale');
   if (s.taskType === 'vanning' && (p.onVacation || place.potOnVacation)) return result(null, 'ferie');
-  if (s.taskType === 'dusjing' && !needsMisting(place.isOutdoor, place.humidity, month)) return result(null, 'ikke-nå');
+  if (s.taskType === 'dusjing' && !needsMisting(place, month)) return result(null, 'ikke-nå');
 
   let due: string | null;
   if (oneOff) {
@@ -140,7 +141,7 @@ export const activeAdjustments = (userId: string, today: string, plantId?: strin
 
 /** Alle oppgaver med frist til og med `until`, sortert etter frist */
 export async function dueTasks(userId: string, today: string, until: string): Promise<DueTask[]> {
-  const [rows, lastDone, adjustments, [settings]] = await Promise.all([
+  const [rows, lastDone, adjustments, [settings], humidityMap] = await Promise.all([
     db
       .select({
         schedule: schedules,
@@ -162,6 +163,7 @@ export async function dueTasks(userId: string, today: string, until: string): Pr
     lastDoneMap(userId),
     activeAdjustments(userId, today),
     db.select({ awayFrom: userSettings.awayFrom, awayUntil: userSettings.awayUntil }).from(userSettings).where(eq(userSettings.userId, userId)),
+    measuredHumidity(userId, today),
   ]);
 
   // Hjemmet er borte: det som forfaller til og med hjemkomstdagen skjules (og vises som forfalt etterpå)
@@ -170,7 +172,7 @@ export async function dueTasks(userId: string, today: string, until: string): Pr
   const tasks: DueTask[] = [];
   for (const { schedule: s, plant: p, ...r } of rows) {
     const done = lastDone.get(`${p.id}:${s.taskType}`) ?? null;
-    const { due } = scheduleDue(s, p, r, done, adjustments, today);
+    const { due } = scheduleDue(s, p, { ...r, measuredHumidity: r.locationId ? humidityMap.get(r.locationId) : null }, done, adjustments, today);
     if (!due || due > until) continue;
     if (away && due <= away.until && AWAY_TYPES.includes(s.taskType)) continue;
 

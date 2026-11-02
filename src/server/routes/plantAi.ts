@@ -6,6 +6,8 @@ import { db } from '../db/client';
 import { events, fertilizers, locations, plants, pots, userSettings, zones } from '../db/schema';
 import { aiPlanSchema, buildPrompt, cleanPlan, PLAN_TASKS, planDiff, SYSTEM_PROMPT, type PromptInput } from '../lib/aiPlan';
 import { applyAiPlan, currentPlan, currentRows } from '../lib/aiPlanStore';
+import type { ClimateSummary } from '../lib/climateCore';
+import { climateSummary } from '../lib/climateSummary';
 import { activeAdjustments, addDays, userToday } from '../lib/due';
 import { geminiJson, GeminiError } from '../lib/gemini';
 import { idSchema, jsonBody, UUID_RE } from '../lib/validate';
@@ -34,16 +36,18 @@ async function placeAndPot(userId: string, zoneId: string | null, potId: string 
     : [];
   const [pot] = potId ? await db.select().from(pots).where(and(eq(pots.id, potId), eq(pots.userId, userId))) : [];
   const shared = pot ? (await db.select({ n: count() }).from(plants).where(and(eq(plants.potId, pot.id), eq(plants.userId, userId))))[0].n : 0;
-  return { zone: zoneRow?.zone as Zone | undefined, location: zoneRow?.location as Location | undefined, pot: pot as Pot | undefined, shared };
+  const climate = zoneRow ? await climateSummary(userId, zoneRow.location.id, 30) : null;
+  return { zone: zoneRow?.zone as Zone | undefined, location: zoneRow?.location as Location | undefined, pot: pot as Pot | undefined, shared, climate };
 }
 
-function placeInput(zone?: Zone, location?: Location): PromptInput['place'] {
+function placeInput(zone?: Zone, location?: Location, climate?: ClimateSummary | null): PromptInput['place'] {
   if (!zone && !location) return null;
   return {
     locationName: location?.name,
     isOutdoor: location?.isOutdoor,
     tempSummerAvg: location?.tempSummerAvg,
     tempWinterAvg: location?.tempWinterAvg,
+    climate,
     zoneName: zone?.name,
     zoneDescription: zone?.description,
     lightLevel: zone?.lightLevel,
@@ -176,7 +180,7 @@ export const plantAiRoutes = new Hono<AuthEnv>()
       const proposal = await ask(userId, {
         ...base,
         plant: { name: f.name, commonName: f.commonName, latinName: f.latinName, lifespan: f.lifespan, status: 'aktiv', notes: f.notes, soil: f.soil },
-        place: placeInput(place.zone, place.location),
+        place: placeInput(place.zone, place.location, place.climate),
         pot: place.pot
           ? { inGround: false, name: place.pot.name, material: place.pot.material, diameterCm: place.pot.diameterCm, sizeLiters: place.pot.sizeLiters, hasDrainage: place.pot.hasDrainage, sharedWith: place.shared }
           : { inGround: f.inGround, material: f.potMaterial, diameterCm: f.potDiameterCm, hasDrainage: f.hasDrainage },
@@ -212,7 +216,7 @@ export const plantAiRoutes = new Hono<AuthEnv>()
       const proposal = await ask(userId, {
         ...base,
         plant: { name: plant.name, commonName: plant.commonName, latinName: plant.latinName, lifespan: plant.lifespan, status: plant.status, notes: plant.notes, soil: plant.soil },
-        place: placeInput(place.zone, place.location),
+        place: placeInput(place.zone, place.location, place.climate),
         pot: place.pot
           ? { inGround: false, name: place.pot.name, material: place.pot.material, diameterCm: place.pot.diameterCm, sizeLiters: place.pot.sizeLiters, hasDrainage: place.pot.hasDrainage, sharedWith: Math.max(0, place.shared - 1) }
           : { inGround: plant.inGround, material: plant.potMaterial, diameterCm: plant.potDiameterCm, hasDrainage: plant.hasDrainage },

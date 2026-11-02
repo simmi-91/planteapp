@@ -2,7 +2,8 @@ import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
-import { plants, schedules } from '../db/schema';
+import { locations, plants, schedules, zones } from '../db/schema';
+import { measuredHumidity } from '../lib/climateSummary';
 import { resetLearning } from '../lib/care';
 import { activeAdjustments, explainSchedule, userToday } from '../lib/due';
 import { UUID_RE } from '../lib/validate';
@@ -15,12 +16,16 @@ export const plantPlanRoutes = new Hono<AuthEnv>()
     if (!UUID_RE.test(id)) return c.json({ error: 'Ugyldig id' }, 400);
     const userId = c.get('user').id;
     const [plant] = await db
-      .select({ id: plants.id })
+      .select({ id: plants.id, isOutdoor: locations.isOutdoor, humidity: zones.humidity, locationId: locations.id })
       .from(plants)
+      .leftJoin(zones, eq(zones.id, plants.zoneId))
+      .leftJoin(locations, eq(locations.id, zones.locationId))
       .where(and(eq(plants.id, id), eq(plants.userId, userId)));
     if (!plant) return c.json({ error: 'Fant ikke planten' }, 404);
 
     const today = await userToday(userId);
+    const humidityMap = plant.locationId ? await measuredHumidity(userId, today, [plant.locationId]) : new Map<string, number>();
+    const place = { isOutdoor: plant.isOutdoor, humidity: plant.humidity, measuredHumidity: plant.locationId ? (humidityMap.get(plant.locationId) ?? null) : null };
     const [rows, adjustments] = await Promise.all([
       db
         .select()
@@ -29,7 +34,7 @@ export const plantPlanRoutes = new Hono<AuthEnv>()
       activeAdjustments(userId, today, id),
     ]);
     const plan = rows.flatMap((s) => {
-      const explanation = explainSchedule(s, adjustments, today);
+      const explanation = explainSchedule(s, adjustments, today, place);
       return explanation
         ? [{ scheduleId: s.id, taskType: s.taskType, customLabel: s.customLabel, enabled: s.enabled, explanation }]
         : [];

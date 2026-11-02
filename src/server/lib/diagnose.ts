@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { climateLine, type ClimateSummary } from './climateCore';
 import type { GeminiContent } from './gemini';
 
 // Diagnose med chat: svarformat, prompt og validering av samtalen.
@@ -73,6 +74,8 @@ export type DiagnoseContext = {
     hasDrainage: boolean | null;
   };
   location: { name: string; isOutdoor: boolean; tempSummerAvg: string | null; tempWinterAvg: string | null } | null;
+  /** Målt klima siste 30 dager for stedet (Netatmo), utelatt uten målinger */
+  climate?: ClimateSummary | null;
   zone: {
     name: string;
     description: string | null;
@@ -133,6 +136,8 @@ export function buildPlantContext(ctx: DiagnoseContext) {
   if (l) {
     const temp = join([l.tempSummerAvg && `~${Number(l.tempSummerAvg)} °C sommer`, l.tempWinterAvg && `~${Number(l.tempWinterAvg)} °C vinter`]);
     lines.push(`- Sted: ${l.name} (${l.isOutdoor ? 'ute' : 'inne'})${temp ? `, ${temp}` : ''}`);
+    const measured = climateLine(ctx.climate);
+    if (measured) lines.push(`- ${measured}`);
   } else {
     lines.push('- Sted: ikke registrert');
   }

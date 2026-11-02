@@ -14,6 +14,35 @@ export function intervalFor(base: number, seasonal: Seasonal, month: number, fac
   return Math.max(1, Math.round(days * factor));
 }
 
+/** Under dette (% relativ luftfuktighet, målt snitt) regnes inneluften som tørr og planter dusjes */
+export const DRY_HUMIDITY = 45;
+
+export type MistingBasis = 'ute' | 'sone' | 'målt' | 'kalender';
+export type MistingDecision = { misting: boolean; basis: MistingBasis; reason: string };
+export type MistingPlace = { isOutdoor: boolean | null; humidity: 'lav' | 'normal' | 'høy' | null; measuredHumidity?: number | null };
+
+// Inneluften er tørr i fyringssesongen. Ute gir regn og dugg nok fukt.
+const HEATING_MONTHS = [10, 11, 12, 1, 2, 3, 4];
+
+/**
+ * Skal dusjing vises nå? Rekkefølge: ute → aldri; sonens luftfuktighet satt for hånd gjelder;
+ * ellers målt snitt (under DRY_HUMIDITY → dusjing); uten målinger → fyringssesongen (oktober–april).
+ */
+export function mistingDecision(place: MistingPlace, month: number): MistingDecision {
+  if (place.isOutdoor) return { misting: false, basis: 'ute', reason: 'Ute: regn og dugg gir nok fukt' };
+  if (place.humidity === 'høy') return { misting: false, basis: 'sone', reason: 'Sonen har høy luftfuktighet, ingen dusjing' };
+  if (place.humidity === 'lav') return { misting: true, basis: 'sone', reason: 'Sonen har lav luftfuktighet' };
+  const h = place.measuredHumidity;
+  if (h != null) {
+    return h < DRY_HUMIDITY
+      ? { misting: true, basis: 'målt', reason: `Luften er tørr: ${h} % siste 14 dager` }
+      : { misting: false, basis: 'målt', reason: `Fuktig nok (${h} %), ingen dusjing nå` };
+  }
+  return HEATING_MONTHS.includes(month)
+    ? { misting: true, basis: 'kalender', reason: 'Fyringssesong (ingen målinger)' }
+    : { misting: false, basis: 'kalender', reason: 'Utenfor fyringssesongen (ingen målinger), ingen dusjing nå' };
+}
+
 export type Season = 'vinter' | 'vår' | 'sommer' | 'høst';
 const SEASON_OF_MONTH: Season[] = ['vinter', 'vinter', 'vår', 'vår', 'vår', 'sommer', 'sommer', 'sommer', 'høst', 'høst', 'høst', 'vinter'];
 
@@ -42,10 +71,12 @@ export type PlanExplanation = {
   paused: boolean;
   /** Intervallet som brukes nå; samme tall som scheduleDue gir. Null ved pause. */
   resultDays: number | null;
+  /** Bare for dusjing: hvorfor den vises eller ikke nå */
+  misting?: MistingDecision;
 };
 
 /** Hvordan intervallet for en gjentakende plan er regnet ut. Null for engangsoppgaver. */
-export function explainSchedule(s: Schedule, adjustments: Adjustment[], today: string): PlanExplanation | null {
+export function explainSchedule(s: Schedule, adjustments: Adjustment[], today: string, place?: MistingPlace): PlanExplanation | null {
   if (ONE_OFF.includes(s.taskType) || !s.intervalDays) return null;
   const month = Number(today.slice(5, 7));
   const block = (s.seasonalIntervals as Seasonal)?.find((x) => x.months.includes(month));
@@ -61,6 +92,7 @@ export function explainSchedule(s: Schedule, adjustments: Adjustment[], today: s
     adjustments: temp.map((a) => ({ reason: a.reason, factor: Number(a.factor), percent: percent(Number(a.factor)), endsOn: a.endsOn })),
     paused,
     resultDays: paused ? null : intervalFor(s.intervalDays, s.seasonalIntervals as Seasonal, month, factor || 1),
+    ...(s.taskType === 'dusjing' && place ? { misting: mistingDecision(place, month) } : {}),
   };
 }
 

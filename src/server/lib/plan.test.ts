@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { schedules, tempAdjustments } from '../db/schema';
-import { explainSchedule, seasonOf } from './plan';
+import { DRY_HUMIDITY, explainSchedule, mistingDecision, seasonOf } from './plan';
 
 type Schedule = typeof schedules.$inferSelect;
 type Adjustment = typeof tempAdjustments.$inferSelect;
@@ -74,4 +74,38 @@ test('årstiden følger flest måneder', () => {
   // Mars–oktober: like mange vår- og sommermåneder. I juli vinner sommer; i oktober (høst har færre) den første.
   assert.equal(seasonOf([3, 4, 5, 6, 7, 8, 9, 10], 7), 'sommer');
   assert.equal(seasonOf([3, 4, 5, 6, 7, 8, 9, 10], 10), 'vår');
+});
+
+test('dusjing: ute → aldri, selv med lav sone og tørr måling', () => {
+  const d = mistingDecision({ isOutdoor: true, humidity: 'lav', measuredHumidity: 20 }, 12);
+  assert.deepEqual([d.misting, d.basis], [false, 'ute']);
+});
+
+test('dusjing: sonens luftfuktighet satt for hånd går foran målingen', () => {
+  assert.deepEqual(mistingDecision({ isOutdoor: false, humidity: 'høy', measuredHumidity: 20 }, 12), { misting: false, basis: 'sone', reason: 'Sonen har høy luftfuktighet, ingen dusjing' });
+  assert.deepEqual(mistingDecision({ isOutdoor: false, humidity: 'lav', measuredHumidity: 70 }, 6), { misting: true, basis: 'sone', reason: 'Sonen har lav luftfuktighet' });
+  // «normal» er satt for hånd, men avgjør ikke: målingen bestemmer
+  assert.equal(mistingDecision({ isOutdoor: false, humidity: 'normal', measuredHumidity: 30 }, 6).misting, true);
+});
+
+test('dusjing: målt snitt under grensen gir dusjing, ellers ikke (uavhengig av måned)', () => {
+  assert.equal(DRY_HUMIDITY, 45);
+  assert.deepEqual(mistingDecision({ isOutdoor: false, humidity: null, measuredHumidity: 38 }, 7), { misting: true, basis: 'målt', reason: 'Luften er tørr: 38 % siste 14 dager' });
+  assert.equal(mistingDecision({ isOutdoor: false, humidity: null, measuredHumidity: 44 }, 7).misting, true);
+  assert.deepEqual(mistingDecision({ isOutdoor: false, humidity: null, measuredHumidity: 45 }, 1), { misting: false, basis: 'målt', reason: 'Fuktig nok (45 %), ingen dusjing nå' });
+  assert.equal(mistingDecision({ isOutdoor: false, humidity: null, measuredHumidity: 52 }, 12).misting, false);
+});
+
+test('dusjing: uten målinger følger kalenderen (oktober–april)', () => {
+  for (const m of [10, 11, 12, 1, 2, 3, 4]) assert.deepEqual(mistingDecision({ isOutdoor: false, humidity: null }, m), { misting: true, basis: 'kalender', reason: 'Fyringssesong (ingen målinger)' });
+  for (const m of [5, 6, 7, 8, 9]) assert.equal(mistingDecision({ isOutdoor: false, humidity: null, measuredHumidity: null }, m).misting, false);
+});
+
+test('explainSchedule: dusjing forklarer grunnen, andre typer har ingen misting', () => {
+  const s = schedule({ taskType: 'dusjing', intervalDays: 3 });
+  const e = explainSchedule(s, [], '2026-10-29', { isOutdoor: false, humidity: null, measuredHumidity: 38 })!;
+  assert.equal(e.misting?.reason, 'Luften er tørr: 38 % siste 14 dager');
+  assert.equal(explainSchedule(s, [], '2026-10-29', { isOutdoor: false, humidity: null })!.misting?.reason, 'Fyringssesong (ingen målinger)');
+  assert.equal(explainSchedule(s, [], '2026-10-29')!.misting, undefined);
+  assert.equal(explainSchedule(schedule(), [], '2026-10-29', { isOutdoor: false, humidity: null })!.misting, undefined);
 });

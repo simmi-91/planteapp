@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { events, fertilizers, locations, photos, plants, pots, tempAdjustments, zones } from '../db/schema';
+import { measuredHumidity } from '../lib/climateSummary';
 import { plantSchedules, userToday } from '../lib/due';
 import { planRestorable } from '../lib/aiPlanStore';
 import { restorableFields, suggestWakeUp } from '../lib/lifecycle';
@@ -88,7 +89,13 @@ export const plantRoutes = new Hono<AuthEnv>()
     const { plant, zone, location, pot } = row;
 
     const today = await userToday(userId);
-    const place = { isOutdoor: location?.isOutdoor ?? null, humidity: zone?.humidity ?? null, potOnVacation: pot?.onVacation ?? null };
+    const humidityMap = location ? await measuredHumidity(userId, today, [location.id]) : new Map<string, number>();
+    const place = {
+      isOutdoor: location?.isOutdoor ?? null,
+      humidity: zone?.humidity ?? null,
+      potOnVacation: pot?.onVacation ?? null,
+      measuredHumidity: location ? (humidityMap.get(location.id) ?? null) : null,
+    };
     const [schedules, log, gallery, adjustments] = await Promise.all([
       plantSchedules(userId, plant, place, today),
       db

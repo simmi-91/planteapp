@@ -12,6 +12,8 @@ export type PlanExplanation = {
   adjustments: { reason: string; factor: number; percent: number; endsOn: string }[];
   paused: boolean;
   resultDays: number | null;
+  /** Bare for dusjing: hvorfor den vises eller ikke nå */
+  misting?: { misting: boolean; basis: 'ute' | 'sone' | 'målt' | 'kalender'; reason: string };
 };
 
 export type PlanItem = { scheduleId: string; taskType: TaskType; customLabel: string; enabled: boolean; explanation: PlanExplanation };
@@ -57,6 +59,7 @@ export function describePlan(e: PlanExplanation) {
     return `På pause${reason ? `: ${reason}` : ''}`;
   }
   const head = every(e.resultDays ?? e.baseDays);
+  if (e.misting) parts.unshift(e.misting.reason.charAt(0).toLowerCase() + e.misting.reason.slice(1));
   const text = parts.length ? `${head}: ${parts.join(', ')}` : head;
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

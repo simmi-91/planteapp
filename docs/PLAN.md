@@ -27,7 +27,7 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 16 | Netatmo-tilkobling: OAuth, lim inn token, kryptering, fornyelse, moduler, kobling sted ↔ modul | 5 | – | worker-10 (Opus) | ✅ |
 | 17 | Netatmo-innstillinger: tydelig steg-for-steg, koble til, status, velg modul per sted | 5 | API-avtalen | worker-11 (Sonnet) | ✅ |
 | 18 | Daglige klimadata: henting hver natt, 12 måneders historikk, sesongsnitt på stedet | 5 | API-avtalen | worker-12 (Sonnet) | ✅ |
-| 19a | Målt luftfuktighet styrer dusjing, og målte tall til AI-plan, plassering og diagnose | 6 | 16, 18 | worker-13 (Sonnet) | 🔄 |
+| 19a | Målt luftfuktighet styrer dusjing, og målte tall til AI-plan, plassering og diagnose | 6 | 16, 18 | worker-13 (Sonnet) | ✅ |
 | 19b | Klimakort per sted og på plantesiden, og frostvarsel målt på balkongen | 6 | 16, 18 | worker-14 (Sonnet) | ✅ |
 | 20 | Temperaturfaktor ved store avvik (valgfritt, avklares med brukeren) | 6 | 18 | – | ⏸ |
 
@@ -175,3 +175,4 @@ Koordinatoren har lagt inn grunnlaget på `main`: tabellene `netatmo_accounts` o
 - 2026-11-02: Data sjekket (ett år, snitt mellom min og maks). Runde 6 startet: worker-13 (Sonnet) #19a, worker-14 (Sonnet) #19b. Grense for tørr luft satt til 45 % fordi inneluften er 33–43 %.
 - 2026-11-02: Døgnskillet bekreftet mot Netatmo-appen (Soverom 1. nov: 21,3 / 22,2 °C). Begge antakelsene i #18 stemmer.
 - 2026-11-02: #19b ferdig.
+- 2026-11-02: #19a ferdig. Runde 6 er ferdig. #20 (temperaturfaktor) venter på brukeren.

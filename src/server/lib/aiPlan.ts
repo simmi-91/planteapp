@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { climateLine, type ClimateSummary } from './climateCore';
 import type { Seasonal } from './plan';
 
 // AI-pleieplan (#12): prompt, zod-skjema for svaret og forskjellen mot nåværende plan.
@@ -232,6 +233,8 @@ export type PromptInput = {
     isOutdoor?: boolean | null;
     tempSummerAvg?: string | null;
     tempWinterAvg?: string | null;
+    /** Målt klima siste 30 dager for stedet (Netatmo) */
+    climate?: ClimateSummary | null;
     zoneName?: string | null;
     zoneDescription?: string | null;
     lightLevel?: string | null;
@@ -322,6 +325,7 @@ export function buildPrompt(i: PromptInput) {
           line('Ute eller inne', pl.isOutdoor === null || pl.isOutdoor === undefined ? null : pl.isOutdoor ? 'ute' : 'inne'),
           line('Temperatur sommer (snitt °C)', pl.tempSummerAvg),
           line('Temperatur vinter (snitt °C)', pl.tempWinterAvg),
+          climateLine(pl.climate),
           line('Sone', pl.zoneName),
           line('Om sonen', pl.zoneDescription),
           line('Lys', pl.lightLevel),

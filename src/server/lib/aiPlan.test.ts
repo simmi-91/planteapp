@@ -148,6 +148,21 @@ test('prompten tar med forholdene og gjødselregisteret', () => {
     previous: null,
     trigger: null,
   });
+  assert.ok(!prompt.includes('Målt siste'), 'uten målinger utelates linjen');
+  const withClimate = buildPrompt({
+    today: '2026-10-29',
+    city: 'Oslo',
+    plant: { name: 'Flamingo' },
+    place: { locationName: 'Stue', climate: { days: 30, tempAvg: 23.6, tempMin: 22.5, tempMax: 25.5, humidityAvg: 38, humidityMin: 33, humidityMax: 43 } },
+    pot: { inGround: false },
+    schedules: [],
+    adjustments: [],
+    log: null,
+    fertilizers: [],
+    previous: null,
+    trigger: null,
+  });
+  assert.match(withClimate, /Målt siste 30 dager \(Netatmo\): 22,5–25,5 °C, snitt 23,6 °C; fuktighet 33–43 %, snitt 38 %/);
   for (const s of ['Anthurium andraeanum', 'Materiale: terrakotta', 'Luftfuktighet: lav', 'læringsfaktor ×0.9', 'vanning: 6 ganger, hoppet over 1', 'Flytende plantegjødsel [flytende, hovednæring', 'høst', 'By: Oslo']) {
     assert.ok(prompt.includes(s), s);
   }

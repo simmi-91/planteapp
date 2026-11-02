@@ -5,6 +5,14 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-11-02
 
+### #19a Målt luftfuktighet styrer dusjing, og målte tall til AI (worker-13, Sonnet) ✅ – runde 6 ferdig
+- **Dusjing** (`mistingDecision` i `lib/plan.ts`, `DRY_HUMIDITY = 45`): ute → aldri; sone satt til «høy»/«lav» for hånd gjelder; ellers målt snitt siste 14 dager (minst 7 dager med data) — under 45 % gir dusjing; uten målinger: kalenderen oktober–april. Sone med «normal» lar målingen bestemme.
+- **«Hvorfor disse intervallene?»** forklarer dusjingen: «Luften er tørr: 38 % siste 14 dager», «Fuktig nok (52 %), ingen dusjing nå», «Fyringssesong (ingen målinger)».
+- **AI-plan, «Hvor kan den stå?» og diagnose** får linjen «Målt siste 30 dager (Netatmo): 22,5–25,5 °C, snitt 23,6 °C; fuktighet 33–43 %, snitt 38 %» (utelates uten målinger).
+- **Filer**: `lib/climateSummary.ts` (snitt per sted, én spørring for alle steder), endringer i `due.ts`, `plan.ts`, prompt-filene og rutene som henter data.
+- **Testet**: alle grener av dusjingsregelen, forklaringstekstene, prompt-linjene, DB-tester med syntetiske data, og live mot API (38 % → dusjing, 55 % → ingen). 109 tester grønne. Koordinator sjekket forklaringen i nettleseren og markerte antakelsene i `climate.ts` som bekreftet.
+
+
 ### #19b Klimakort og frost målt på balkongen (worker-14, Sonnet) ✅
 - **Klimakort** (`components/ClimateCard.tsx`, skalering i `src/shared/climateChart.ts`): siste 30 dager som min–maks-bånd med snittlinje og stiplet fuktighet, og «Akkurat nå» fra modulen. Sammenleggbart under hvert sted på Steder-siden, én linje på plantesiden («Klima i Stue: 22–26 °C, snitt 23,7 · fuktighet 38 %»).
 - **Frost målt i natt**: `NetatmoModule` har `minTempToday`/`maxTempToday` fra `dashboard_data`. `GET /weather/measured` (buffer 10 min, tom liste uten tilkobling) gir ute-steder med modul. Værkortet viser «Balkongen: 4,6 °C nå, laveste i natt −1,2 °C (målt)» og rødt varsel ved 0 °C eller lavere. Morgenvarselet får linjen «Balkongen målte −2 °C i natt».

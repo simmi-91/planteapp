@@ -78,3 +78,18 @@ test('prompt: planten, sonene, nåværende sone, by og måned', () => {
   assert.match(p, /S2: Balkong › Sone b, ute, får regn/);
   assert.match(p, /Bergen.*oktober/s);
 });
+
+test('prompt: målt klima per sted, utelatt når det mangler', () => {
+  const p = placementPrompt({
+    plant: { name: 'Monstera', commonName: null, latinName: null, lifespan: null, status: 'aktiv', inGround: false, potDiameterCm: null },
+    zones: [
+      zone('a', { climate: { days: 30, tempAvg: 23.6, tempMin: 22.5, tempMax: 25.5, humidityAvg: 38, humidityMin: 33, humidityMax: 43 } }),
+      zone('b', { locationName: 'Balkong', climate: null }),
+    ],
+    currentZoneId: null,
+    city: null,
+    today: '2026-10-29',
+  });
+  assert.match(p, /S1: Stua › Sone a, inne, målt siste 30 dager \(Netatmo\): 22,5–25,5 °C, snitt 23,6 °C; fuktighet 33–43 %, snitt 38 %/);
+  assert.doesNotMatch(p.split('\n').find((l) => l.startsWith('- S2')) ?? '', /Målt|målt/);
+});

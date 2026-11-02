@@ -22,6 +22,7 @@ import {
   type DiagnoseContext,
   type DiagnosisNote,
 } from '../lib/diagnose';
+import { climateSummary } from '../lib/climateSummary';
 import { addDays, userToday } from '../lib/due';
 import { GeminiError, geminiJson, geminiText, imagePart } from '../lib/gemini';
 import { deleteVariants, imageSize, writeVariants } from '../lib/images';
@@ -114,8 +115,10 @@ async function loadContext(userId: string, plant: typeof plants.$inferSelect): P
       .limit(5),
   ]);
   const { zone, location, pot } = place ?? { zone: null, location: null, pot: null };
+  const climate = location ? await climateSummary(userId, location.id, 30, today) : null;
   return {
     today,
+    climate,
     city: settings?.city ?? null,
     plant,
     location,

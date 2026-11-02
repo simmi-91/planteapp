@@ -1,5 +1,6 @@
 // «Hvor kan den stå?»: prompt og skjema for Gemini. Ren modul (ingen db/env), testes i placement.test.ts.
 import { z } from 'zod';
+import { climateLine, type ClimateSummary } from './climateCore';
 
 const MONTHS = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
 export const FITS = ['god', 'ok', 'dårlig'] as const;
@@ -43,6 +44,8 @@ export type PlacementZone = {
   isOutdoor: boolean;
   tempSummerAvg: string | null;
   tempWinterAvg: string | null;
+  /** Målt klima siste 30 dager for stedet (Netatmo), utelatt uten målinger */
+  climate?: ClimateSummary | null;
   lightLevel: string | null;
   windowDirection: string | null;
   distanceToWindowCm: number | null;
@@ -65,6 +68,7 @@ function zoneLine(z: PlacementZone, i: number, currentId: string | null) {
     z.isOutdoor ? 'ute' : 'inne',
     z.tempSummerAvg && `snittemp sommer ${z.tempSummerAvg} °C`,
     z.tempWinterAvg && `vinter ${z.tempWinterAvg} °C`,
+    climateLine(z.climate)?.replace(/^Målt/, 'målt'),
     z.lightLevel && `lys: ${z.lightLevel}`,
     z.windowDirection && `vindu mot ${z.windowDirection}`,
     z.distanceToWindowCm != null && `${z.distanceToWindowCm} cm fra vinduet`,

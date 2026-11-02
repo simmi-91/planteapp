@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { locations, plants, userSettings, zones } from '../db/schema';
+import { climateSummaries } from '../lib/climateSummary';
 import { userToday } from '../lib/due';
 import { GeminiError, geminiJson } from '../lib/gemini';
 import { placementPrompt, placementSchema, rankZones } from '../lib/placement';
@@ -23,6 +24,7 @@ export const placementRoutes = new Hono<AuthEnv>().post('/:id/placement', async 
       name: zones.name,
       description: zones.description,
       locationName: locations.name,
+      locationId: locations.id,
       isOutdoor: locations.isOutdoor,
       tempSummerAvg: locations.tempSummerAvg,
       tempWinterAvg: locations.tempWinterAvg,
@@ -44,8 +46,10 @@ export const placementRoutes = new Hono<AuthEnv>().post('/:id/placement', async 
     .orderBy(asc(locations.sortOrder), asc(zones.sortOrder));
   if (list.length === 0) return c.json({ error: 'Du har ingen soner ennå. Legg dem til under Innstillinger → Steder.' }, 400);
 
+  const climates = await climateSummaries(userId, [...new Set(list.map((z) => z.locationId))], 30);
+  const withClimate = list.map((z) => ({ ...z, climate: climates.get(z.locationId) ?? null }));
   const [s] = await db.select({ city: userSettings.city }).from(userSettings).where(eq(userSettings.userId, userId));
-  const prompt = placementPrompt({ plant, zones: list, currentZoneId: plant.zoneId, city: s?.city ?? null, today: await userToday(userId) });
+  const prompt = placementPrompt({ plant, zones: withClimate, currentZoneId: plant.zoneId, city: s?.city ?? null, today: await userToday(userId) });
   try {
     const reply = await geminiJson(userId, [{ role: 'user', parts: [{ text: prompt }] }], placementSchema);
     const ranked = rankZones(reply, list);

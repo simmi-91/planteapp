@@ -101,3 +101,23 @@ export function seasonAverages(rows: { date: string; tempAvg: number | null }[])
   return { summer: avg(acc.summer), winter: avg(acc.winter) };
 }
 
+export type ClimateSummary = {
+  /** Antall dager med måling i vinduet */
+  days: number;
+  tempAvg: number | null;
+  tempMin: number | null;
+  tempMax: number | null;
+  humidityAvg: number | null;
+  humidityMin: number | null;
+  humidityMax: number | null;
+};
+
+/** «Målt siste 30 dager (Netatmo): 22,5–25,5 °C, snitt 23,6 °C; fuktighet 33–43 %, snitt 38 %», eller null uten målinger */
+export function climateLine(c: ClimateSummary | null | undefined, days = 30) {
+  if (!c) return null;
+  const f = (n: number) => String(Number(n.toFixed(1))).replace('.', ',');
+  const parts: string[] = [];
+  if (c.tempAvg != null && c.tempMin != null && c.tempMax != null) parts.push(`${f(c.tempMin)}–${f(c.tempMax)} °C, snitt ${f(c.tempAvg)} °C`);
+  if (c.humidityAvg != null && c.humidityMin != null && c.humidityMax != null) parts.push(`fuktighet ${c.humidityMin}–${c.humidityMax} %, snitt ${c.humidityAvg} %`);
+  return parts.length ? `Målt siste ${days} dager (Netatmo): ${parts.join('; ')}` : null;
+}
