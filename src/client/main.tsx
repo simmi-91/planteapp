@@ -11,6 +11,7 @@ import { PlantsPage } from './pages/Plants';
 import { SettingsPage } from './pages/Settings';
 import { FertilizersPage } from './pages/settings/Fertilizers';
 import { LocationsPage } from './pages/settings/Locations';
+import { NetatmoPage } from './pages/settings/Netatmo';
 import { PotsPage } from './pages/settings/Pots';
 import { TodayPage } from './pages/Today';
 import './styles.css';
@@ -36,6 +37,7 @@ const router = createBrowserRouter([
       { path: 'innstillinger/steder', Component: LocationsPage },
       { path: 'innstillinger/potter', Component: PotsPage },
       { path: 'innstillinger/gjodsel', Component: FertilizersPage },
+      { path: 'innstillinger/netatmo', Component: NetatmoPage },
     ],
   },
 ]);

@@ -43,6 +43,8 @@ export type Location = Omit<LocationInput, 'tempSummerAvg' | 'tempWinterAvg'> & 
   tempWinterAvg: string | null;
   sortOrder: number;
   zones: Zone[];
+  netatmoModuleId?: string | null;
+  netatmoDeviceId?: string | null;
 };
 
 export type PotInput = {

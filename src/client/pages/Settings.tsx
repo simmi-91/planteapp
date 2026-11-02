@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Droplets, FlaskConical, Hand, LogOut, MapPin, Package } from 'lucide-react';
+import { Check, ChevronRight, Droplets, FlaskConical, Hand, LogOut, MapPin, Package, Thermometer } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { HandedRow } from '../components';
@@ -12,6 +12,7 @@ const links = [
   { to: '/innstillinger/steder', label: 'Steder og soner', sub: 'Rom, balkong, lys og luftfuktighet', icon: MapPin },
   { to: '/innstillinger/potter', label: 'Potter', sub: 'Potter og kasser som planter deler', icon: Package },
   { to: '/innstillinger/gjodsel', label: 'Gjødsel', sub: 'Gjødseltyper og standardgjødsel', icon: FlaskConical },
+  { to: '/innstillinger/netatmo', label: 'Netatmo', sub: 'Mål temperatur og fuktighet per sted', icon: Thermometer },
 ];
 
 export function SettingsPage() {

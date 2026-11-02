@@ -1,7 +1,23 @@
 # Arbeidslogg
 
-Hva som er gjort, av hvem og hvorfor. Nyeste øverst. Koordinatoren fører loggen når en leveranse er gjennomgått og ført inn på `v2`.
+Hva som er gjort, av hvem og hvorfor. Nyeste øverst. Koordinatoren fører loggen når en leveranse er gjennomgått og ført inn (på `main` fra 2026-11-02, før det på `v2`).
 Oppgavene og status står i `docs/PLAN.md`.
+
+## 2026-11-02
+
+### #17 Netatmo-innstillinger (worker-11, Sonnet) ✅
+- **Side** `/innstillinger/netatmo` med lenke fra Innstillinger. Tre tilstander:
+  - **Ikke satt opp:** fire nummererte steg, Redirect URI og `openssl rand -base64 32` med kopier-knapp, og hvilke av de tre variablene som mangler (aldri verdier). Forklarer at `NETATMO_ENC_KEY` er brukerens egen nøkkel, ikke fra Netatmo.
+  - **Klar:** «Koble til Netatmo», og sammenleggbart «Alternativ: lim inn token» (Refresh Token fra Token generator, scope `read_station`).
+  - **Tilkoblet:** status, «Hent data nå», «Koble fra»; modulene med temperatur, fuktighet, alder og batteri; og velger av modul per sted med forslag etter navn og advarsel når et ute-sted har innemodul.
+- `?tilkobling=ok|feil&melding=` vises og fjernes fra URL-en. Norske feiltekster for 400/401/409/502/503.
+- **Testet** mot mockede svar i Playwright (360px, lys/mørk, høyre/venstre). Ekte test gjenstår til #16 og #18 er inne.
+
+
+### Runde 5: Netatmo startet (koordinator)
+- Grunnlag committet på `main` (`f44de13`): migrering `0008_netatmo` (tabellene `netatmo_accounts` med krypterte tokens og `climate_daily`, og modul-ID på steder), env `NETATMO_CLIENT_ID/SECRET/ENC_KEY`, og fast grensesnitt i `lib/netatmo.ts`. API-avtalen står i `docs/PLAN.md`.
+- worker-10 (**Opus**) #16 tilkobling: OAuth, token-innliming, kryptering og fornyelse. worker-11 (**Sonnet**) #17 innstillingsside med tydelig steg-for-steg. worker-12 (**Sonnet**) #18 daglige klimadata.
+- Opus på tilkoblingen fordi den har sikkerhet (tokens, kryptering, OAuth-state) og fornyelse med rotasjon; Sonnet på UI og datainnhenting som følger en fast avtale.
 
 ## 2026-10-29
 
