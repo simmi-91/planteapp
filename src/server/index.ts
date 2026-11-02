@@ -27,6 +27,7 @@ import { plantRoutes } from './routes/plants';
 import { potRoutes } from './routes/pots';
 import { pushRoutes } from './routes/push';
 import { settingsRoutes } from './routes/settings';
+import { dormancySuggestionRoutes } from './routes/dormancySuggestions';
 import { taskRoutes } from './routes/tasks';
 import { weatherRoutes } from './routes/weather';
 
@@ -38,6 +39,8 @@ const api = new Hono()
   .route('/settings', settingsRoutes)
   .use('/tasks/*', requireAuth)
   .route('/tasks', taskRoutes)
+  .use('/dormancy-suggestions/*', requireAuth)
+  .route('/dormancy-suggestions', dormancySuggestionRoutes)
   .use('/events/*', requireAuth)
   .route('/events', eventRoutes)
   .use('/fertilizers/*', requireAuth)

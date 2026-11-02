@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { HandedRow, Toast, type ToastData } from '../components';
 import { DoneSheet, taskLabel } from '../components/DoneSheet';
+import { DormancySuggestions } from '../components/DormancySuggestions';
 import { GatherSuggestion } from '../components/GatherSuggestion';
 import { HeatBanner } from '../components/HeatBanner';
 import { NetatmoStaleNotice } from '../components/NetatmoStaleNotice';
@@ -260,6 +261,7 @@ export function TodayPage() {
 
       <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="space-y-4">
         {tasks.data && <HeatBanner heat={tasks.data.heat} />}
+        {tasks.data && <DormancySuggestions suggestions={tasks.data.dormancySuggestions} today={today} showToast={showToast} />}
         {tasks.data && <VacationBanner data={tasks.data} />}
         <NetatmoStaleNotice />
         {tasks.data && <GatherSuggestion tasks={all} today={today} onGather={gather} />}

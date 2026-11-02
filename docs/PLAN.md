@@ -31,6 +31,8 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 19b | Klimakort per sted og på plantesiden, og frostvarsel målt på balkongen | 6 | 16, 18 | worker-14 (Sonnet) | ✅ |
 | 20 | Hetebølge: varsel og kortere vanningsintervall når et sted er klart varmere enn normalt | 6 | 18 | koordinator | ✅ |
 | 21 | Melding på I dag når Netatmo-målingene er mer enn 2 døgn gamle | 6 | 16 | koordinator | ✅ |
+| 22 | Vekk-opp-dato med forslag (årsplan → AI → regel), også for planter som allerede er i dvale | 7 | – | worker-15 (Sonnet) | ✅ |
+| 23 | Forslag om dvale, arkivering og vekking for planter ute etter målt klima | 7 | API-avtalen | worker-16 (Sonnet) | ✅ |
 
 ## Oppgavene i detalj
 
@@ -119,6 +121,41 @@ Koordinatoren har lagt inn grunnlaget på `main`: tabellene `netatmo_accounts` o
 - Funksjonene tar API-funksjonen som parameter, så de kan testes med lagrede svar.
 
 
+### Runde 6: målte data i appen
+Ekte data (2026-11-02): ett år for alle fire stedene, snitt alltid mellom min og maks. Inne 33–43 % fuktighet og 22–25 °C nå; sommermaks inne 30–34 °C; balkongen −13 til 36 °C.
+
+### 19a. Målt luftfuktighet og AI (server)
+- `climateSummary` / `measuredHumidity` i `lib/climateSummary.ts`.
+- **Dusjing**: ute → aldri; sone «høy»/«lav» satt for hånd gjelder; ellers målt snitt siste 14 dager (minst 7 dager): under `DRY_HUMIDITY = 45` % → dusjing; uten målinger: kalenderen (oktober–april). Forklart i «Hvorfor disse intervallene?».
+- **AI**: aiPlan, placement og diagnose får målt temperatur og fuktighet siste 30 dager.
+
+### 19b. Klima i appen
+- Klimakort (30 dager) per sted og på plantesiden. Frost målt på balkongen (`minTempToday`) i værkortet og morgenvarselet.
+
+### 20. Hetebølge
+- Snitt av 3 siste hele dager mot medianen av 60 dager før (stedets eget normalnivå). +3 °C → vanningsintervall ×0,8, +5 °C → ×0,65. Ikke under 25 °C inne / 20 °C ute. Varsel på I dag, i morgenvarselet og i forklaringen.
+
+### 21. Gamle Netatmo-målinger
+- Melding på I dag når tilkoblet og siste henting er eldre enn 2 døgn.
+
+### Runde 7: dvale (`#22`, `#23`)
+Brukeren vet ikke hva en vekk-opp-dato bør være, så datoen er alltid et **forslag med begrunnelse** som bekreftes. Ingenting settes automatisk. Testcaser: Påskelilje (løk i potte ute, importert i dvale uten dato) og Klatrevillvin (staude ute).
+
+**API-avtale:**
+- `GET /api/plants/:id/wake-suggestion` → `{ date: 'YYYY-MM-DD', reason: string, signs: string | null, source: 'årsplan' | 'ai' | 'regel' }` (#22)
+- `PATCH /api/plants/:id/wake-date` `{ wakeUpOn: string | null }` → `{ ok: true }`, bare for planter i dvale; oppdaterer vekk-opp-planen (#22)
+- `GET /api/tasks` får `dormancySuggestions: [{ plantId, plantName, locationId, locationName, kind: 'dvale' | 'arkiver' | 'vekk', reason }]` (#23)
+- `POST /api/dormancy-suggestions/dismiss` `{ plantId, kind, days? }` → `{ until }` («Ikke ennå», standard 7 dager) (#23)
+
+### 22. Vekk-opp-dato med forslag
+- Forslag: (1) v1-årsplanen, (2) Gemini (art, levetid, notater, ute/inne, sted, by, dato, målt klima) → dato, begrunnelse og tegn å se etter, (3) regel (ute 1. april, løk ute 1. mars, inne 1. mars). Fram i tid, høyst 14 måneder. Bufres per plante i et døgn.
+- «Endre vekk-opp-dato» for planter i dvale; forslaget med begrunnelse også i «Sett i dvale».
+
+### 23. Forslag om dvale og vekking ute
+- `lib/dormancyCore.ts`: høst (september–desember) snitt 7 siste hele dager under `AUTUMN_TEMP = 5` °C eller målt frost → staude ute: dvale, ettårig ute: arkiver. Vår (februar–juni): planter i dvale ute og snitt over `SPRING_TEMP = 8` °C → vekk. Bare steder med målinger.
+- Ett samlekort på I dag med knapper og «Ikke ennå» (lagret i `planteapp_suggestion_dismissals`), linje i morgenvarselet.
+
+### Felles for runde 4
 - All AI går gjennom `src/server/lib/gemini.ts` (`geminiJson` med zod-skjema, `geminiText`, `imagePart`). Modell fra `GEMINI_MODEL` (standard `gemini-3.1-flash-lite`). Grense: 60 kall per bruker per time. v1-promptene kan gjenbrukes: `git show 32d50fe:src/lib/gemini/prompts.ts`.
 - Runde 4: worker-8 eier `schema.ts` hvis noe trengs.
 
@@ -144,7 +181,7 @@ Koordinatoren har lagt inn grunnlaget på `main`: tabellene `netatmo_accounts` o
 - Les `CLAUDE.md`. **Ikke commit, ikke push.** Endringene blir liggende i worktreen. Koordinatoren fører dem inn.
 - Jobb bare i din egen worktree. Rør ikke andres filer. Felles filer (`src/server/index.ts`, `src/client/main.tsx`, `src/client/Layout.tsx`, `src/client/lib/api.ts`) får bare små tillegg for å koble inn ditt.
 - **Skjema:** Bare én arbeider per runde kan endre `schema.ts`. I runde 1 og 2 var det worker-3, i runde 3 er det worker-5. Kjør `pnpm db:generate` i din worktree og si fra i rapporten. Koordinatoren nummererer migreringen på nytt hvis det trengs.
-- **Oppsett i worktree:** `pnpm install`, kopier `.env` fra hovedmappen og sett egne porter (worker-1: `PORT=8041`, web 5174; worker-2: 8042/5175; worker-3: 8043/5176; worker-4: 8044/5177; worker-5: 8045/5178; worker-6: 8046/5179; worker-7: 8047/5180; worker-8: 8048/5181; worker-9: 8049/5182; worker-10: 8050/5183; worker-11: 8051/5184; worker-12: 8052/5185; worker-13: 8053/5186; worker-14: 8054/5187) og `IMAGE_DIR=/home/elin/_server_/planteapp2/img`. Start egen dev-server (`pnpm dev:api` og `pnpm exec vite --port <web>`), og stopp den når du er ferdig. Den lokale MySQL-databasen deles.
+- **Oppsett i worktree:** `pnpm install`, kopier `.env` fra hovedmappen og sett egne porter (worker-1: `PORT=8041`, web 5174; worker-2: 8042/5175; worker-3: 8043/5176; worker-4: 8044/5177; worker-5: 8045/5178; worker-6: 8046/5179; worker-7: 8047/5180; worker-8: 8048/5181; worker-9: 8049/5182; worker-10: 8050/5183; worker-11: 8051/5184; worker-12: 8052/5185; worker-13: 8053/5186; worker-14: 8054/5187; worker-15: 8055/5188; worker-16: 8056/5189) og `IMAGE_DIR=/home/elin/_server_/planteapp2/img`. Start egen dev-server (`pnpm dev:api` og `pnpm exec vite --port <web>`), og stopp den når du er ferdig. Den lokale MySQL-databasen deles.
 - **Innlogging i tester:** lag en session i `planteapp_sessions` (`id = sha256(token)` hex, bruker `elin91sim@gmail.com`), send cookien `planteapp_session=<token>`, og slett den etterpå. Data du endrer under testing skal settes tilbake (sjekk antall rader før og etter).
 - Skriv kode som ligner den som finnes. All tekst i appen er norsk bokmål. Venstre-/høyrehånd: knapper på tommelsiden, tekst alltid venstrestilt (`HandedRow`).
 - Ferdig betyr: `pnpm typecheck` og `pnpm build` er grønne, og funksjonen er testet mot API-et (og i nettleser hvis mulig, Playwright finnes i `~/.npm/_npx/e41f203b7505f1fb/node_modules/playwright`).
@@ -178,3 +215,5 @@ Koordinatoren har lagt inn grunnlaget på `main`: tabellene `netatmo_accounts` o
 - 2026-11-02: #19b ferdig.
 - 2026-11-02: #19a ferdig. Runde 6 er ferdig. #20 (temperaturfaktor) venter på brukeren.
 - 2026-11-02: #20 hetebølge og #21 melding om gamle målinger ferdig (koordinator).
+- 2026-11-02 13:13: Runde 7 (dvale) startet: worker-15 (Sonnet) #22, worker-16 (Sonnet) #23. Ukommitterte endringer (håndvalg bare på I dag, «Vann nå») gitt arbeiderne som grunnlags-patch.
+- 2026-11-02: #22 og #23 ferdig og testet sammen. Koordinator rettet kildenavn i #22 til avtalen (`årsplan`/`ai`/`regel`) og reparerte planen (avsnittene for runde 4, 6 og 7 hadde falt ut).

@@ -5,6 +5,8 @@ import { db } from '../db/client';
 import { pushSubscriptions, userSettings } from '../db/schema';
 import { env } from '../env';
 import { heatPlaces } from './climateSummary';
+import { dormancySuggestions } from './dormancy';
+import { dormancyLines } from './dormancyCore';
 import { awayNow, dueTasks } from './due';
 import { heatLine } from './heatCore';
 import { measuredFrostFor } from './measured';
@@ -77,7 +79,8 @@ export async function pushTick(now = new Date()) {
       const frost = await frostFor(u.userId).catch(() => null); // været er et tillegg, aldri en grunn til å miste varselet
       const measured = await measuredFrostFor(u.userId); // Netatmo er også et tillegg
       const heat = await heatPlaces(u.userId, today).catch(() => []); // hetebølge fra Netatmo, også et tillegg
-      const frostText = [frost && frostLine(frost, frost.plantCount, frost.timezone), measured, heatLine(heat)].filter(Boolean).join('\n') || null;
+      const dormancy = await dormancySuggestions(u.userId, today).then(dormancyLines).catch(() => []); // forslag om dvale, også et tillegg
+      const frostText = [frost && frostLine(frost, frost.plantCount, frost.timezone), measured, heatLine(heat), ...dormancy].filter(Boolean).join('\n') || null;
       const payload = dailySummary(await dueTasks(u.userId, today, today), frostText);
       if (payload) await sendToUser(u.userId, payload);
     } catch (err) {

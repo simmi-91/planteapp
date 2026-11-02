@@ -5,6 +5,7 @@ import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { fertilizers, schedules } from '../db/schema';
 import { heatPlaces } from '../lib/climateSummary';
+import { dormancySuggestions } from '../lib/dormancy';
 import { bulkCare, completeSchedules, learnFromAnswer, ownSchedules, snoozeSchedules } from '../lib/care';
 import { addDays, dueTasks, userToday } from '../lib/due';
 import { factorText, LEARN_MAX, LEARN_MIN } from '../lib/learning';
@@ -71,8 +72,12 @@ export const taskRoutes = new Hono<AuthEnv>()
     const userId = c.get('user').id;
     const today = await userToday(userId);
     const tasks = await dueTasks(userId, today, addDays(today, days.data));
-    const [vacation, heat] = await Promise.all([vacationInfo(userId, today), heatPlaces(userId, today)]);
-    return c.json({ today, tasks, ...vacation, heat });
+    const [vacation, heat, suggestions] = await Promise.all([
+      vacationInfo(userId, today),
+      heatPlaces(userId, today),
+      dormancySuggestions(userId, today).catch(() => []), // forslag er et tillegg, aldri en grunn til å miste oppgavene
+    ]);
+    return c.json({ today, tasks, ...vacation, heat, dormancySuggestions: suggestions });
   })
   .post('/done', async (c) => {
     const parsed = doneSchema.safeParse(await jsonBody(c.req));

@@ -319,6 +319,19 @@ export const climateDaily = mysqlTable(
   (t) => [uniqueIndex('climate_daily_location_date_uq').on(t.locationId, t.date)],
 );
 
+// «Ikke ennå» på forslag om dvale, arkivering og oppvåkning: skjult til datoen `until`
+export const suggestionDismissals = mysqlTable(
+  'suggestion_dismissals',
+  {
+    id: id(),
+    userId: userId(),
+    plantId: varchar('plant_id', { length: 36 }).notNull().references(() => plants.id, { onDelete: 'cascade' }),
+    kind: mysqlEnum('kind', ['dvale', 'arkiver', 'vekk']).notNull(),
+    until: date('until', { mode: 'string' }).notNull(),
+  },
+  (t) => [uniqueIndex('suggestion_dismissals_plant_kind_uq').on(t.plantId, t.kind)],
+);
+
 // ── Push ────────────────────────────────────────────────────────────
 
 export const pushSubscriptions = mysqlTable('push_subscriptions', {

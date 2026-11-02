@@ -5,6 +5,24 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-11-02
 
+### #22 Vekk-opp-dato med forslag (worker-15, Sonnet) ✅
+- `GET /plants/:id/wake-suggestion` (`lib/wakeSuggestion.ts`): årsplan → Gemini (art, levetid, notater, sted, by, målt klima og laveste temperatur siste år) → regel (ute 1. april, løk ute 1. mars, inne 1. mars). Fram i tid, høyst 14 måneder, bufret et døgn. AI-feil gir regel, aldri feil til brukeren.
+- `PATCH /plants/:id/wake-date` for planter i dvale (oppdaterer vekk-opp-planen). «Endre vekk-opp-dato» og forslagsboks med kilde, begrunnelse og «Se etter» i begge arkene.
+- **Testet**: regel, datovalidering, zod, kilderekkefølge; ekte Gemini for Påskelilje (15. mars 2027 fra AI; 1. februar fra årsplanen når den finnes). Påskelilje satt tilbake.
+- **Koordinator**: kildenavnene rettet til avtalen (`årsplan`/`ai`/`regel`).
+
+### #23 Forslag om dvale, arkivering og vekking ute (worker-16, Sonnet) ✅
+- `lib/dormancyCore.ts` (høst: snitt under 5 °C siste 7 dager eller frost; vår: over 8 °C), `lib/dormancy.ts`, `POST /dormancy-suggestions/dismiss`, `dormancySuggestions` i `GET /tasks`, linje i morgenvarselet.
+- Ny tabell `planteapp_suggestion_dismissals` (migrering `0009_dvaleforslag`, ren tilføyelse).
+- Ett samlekort på I dag («Forslag for planter ute»), høyst 3 rader før «Vis alle», knapper Dvale / Arkiver / Vekk opp og «Ikke ennå».
+- **Testet**: enhetstester for høst/vår/frost/lite data/levetid/vekk-opp-dato; koordinator testet samlet med syntetisk kald uke på Balkong (Klatrevillvin og Pipeløk → dvale, ettårige → arkiver) og at påskeliljens forslag kommer fra årsplanen. Testdata slettet.
+
+
+### Runde 7: dvale startet 13:13 (koordinator)
+- #22 vekk-opp-dato med forslag (worker-15, **Sonnet**) og #23 forslag om dvale/arkivering/vekking ute (worker-16, **Sonnet**). Begge regelstyrte mot fast API-avtale i `docs/PLAN.md`, så Opus trengs ikke.
+- Ukommitterte endringer i hovedmappen (håndvalg bare på I dag, «Vann nå») gitt arbeiderne som grunnlags-patch, så de bygger på riktig kode.
+
+
 ### #20 Hetebølge og #21 melding om gamle Netatmo-målinger (koordinator) ✅
 - **Hetebølge** (`lib/heatCore.ts`, `heatStatus`/`heatPlaces` i `lib/climateSummary.ts`): snittet av de 3 siste hele dagene sammenlignes med medianen av de 60 dagene før (stedets eget normalnivå, så jevnt varme rom ikke telles dobbelt med læringen). +3 °C = «varmere enn vanlig» (intervall ×0,8), +5 °C = «hetebølge» (×0,65). Ikke hete under 25 °C inne / 20 °C ute. Gjelder bare vanning, og slutter av seg selv når det kjøles ned.
 - **Varsel**: kort øverst på I dag per sted («Hetebølge i Kontor: 30 °C i snitt siste 3 dager, normalt 24 °C. Vanningsintervallet er 35 % kortere for 5 planter …»), linje i morgenvarselet, og i «Hvorfor disse intervallene?».

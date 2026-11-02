@@ -42,7 +42,11 @@ export type TasksResponse = {
   vacationPlants: number;
   /** Steder med hetebølge eller varmere enn vanlig nå (målt med Netatmo), med antall planter som vannes der */
   heat?: HeatPlace[];
+  /** Forslag om dvale, arkivering og oppvåkning for planter ute (målt klima). Aldri automatisk. */
+  dormancySuggestions?: DormancySuggestion[];
 };
+export type DormancyKind = 'dvale' | 'arkiver' | 'vekk';
+export type DormancySuggestion = { plantId: string; plantName: string; locationId: string; locationName: string; kind: DormancyKind; reason: string };
 export type HeatPlace = { locationId: string; name: string; level: 'varmt' | 'hetebølge'; recent: number; normal: number; delta: number; factor: number; plants: number };
 export type Fertilizer = { id: string; name: string; type: string };
 export type Outcome = 'utført' | 'hoppet-over';
