@@ -1,4 +1,4 @@
-import { Check, LoaderCircle, ScanSearch, ScanText, TriangleAlert } from 'lucide-react';
+import { Camera, Check, ImagePlus, LoaderCircle, ScanSearch, ScanText, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { BottomSheet } from '../components';
 import { useHandedness } from '../lib/hooks';
@@ -31,19 +31,29 @@ export function IdentifyButtons({ onApply }: { onApply: (fill: IdentifyFill) => 
     setJob(null);
   };
 
-  const btn = 'flex min-h-12 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-3 py-1 text-sm leading-tight font-semibold';
-  // Uten capture: mobilen lar brukeren velge kamera eller galleri. «Gjenkjenn» nærmest tommelen.
+  // «Ta bilde» ligger nærmest tommelen
+  const dir = left ? '' : 'flex-row-reverse';
   return (
     <>
-      <div className={`flex gap-2 ${left ? '' : 'flex-row-reverse'}`}>
-        <label className={btn}>
-          <ScanSearch size={18} aria-hidden className="shrink-0" /> Gjenkjenn fra bilde
-          <input type="file" accept="image/*" onChange={pick('plant')} className="sr-only" />
-        </label>
-        <label className={btn}>
-          <ScanText size={18} aria-hidden className="shrink-0" /> Les frøpose
-          <input type="file" accept="image/*" onChange={pick('seed-packet')} className="sr-only" />
-        </label>
+      <div className="space-y-3">
+        <div className="space-y-1.5">
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            <ScanSearch size={16} aria-hidden /> Gjenkjenn plante fra bilde
+          </p>
+          <div className={`flex gap-2 ${dir}`}>
+            <PhotoButton camera onFile={pick('plant')} />
+            <PhotoButton onFile={pick('plant')} />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            <ScanText size={16} aria-hidden /> Les frøpose
+          </p>
+          <div className={`flex gap-2 ${dir}`}>
+            <PhotoButton camera onFile={pick('seed-packet')} />
+            <PhotoButton onFile={pick('seed-packet')} />
+          </div>
+        </div>
       </div>
       {job && (
         <IdentifySheet
@@ -64,7 +74,24 @@ export function IdentifyButtons({ onApply }: { onApply: (fill: IdentifyFill) => 
   );
 }
 
+/** «Ta bilde» (kamera) eller «Velg bilde» (galleri) */
+function PhotoButton({ camera, primary, onFile }: { camera?: boolean; primary?: boolean; onFile: (e: ChangeEvent<HTMLInputElement>) => void }) {
+  const Icon = camera ? Camera : ImagePlus;
+  const color = primary ? 'bg-primary text-on-primary' : 'bg-accent';
+  return (
+    <label className={`flex min-h-12 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold ${color}`}>
+      <Icon size={18} aria-hidden className="shrink-0" /> {camera ? 'Ta bilde' : 'Velg bilde'}
+      <input type="file" accept="image/*" {...(camera && { capture: 'environment' as const })} onChange={onFile} className="sr-only" />
+    </label>
+  );
+}
+
 function IdentifySheet({ job, onClose, onRetry, onApply }: { job: Job; onClose: () => void; onRetry: (file: File) => void; onApply: (fill: IdentifyFill) => void }) {
+  const retryWith = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) onRetry(file);
+  };
   const left = useHandedness() === 'left';
   const [state, setState] = useState<State>({ status: 'loading' });
   const [choice, setChoice] = useState(0);
@@ -118,21 +145,11 @@ function IdentifySheet({ job, onClose, onRetry, onApply }: { job: Job; onClose: 
             {state.message}
           </p>
           <div className={row}>
-            <button type="button" onClick={onClose} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
+            <button type="button" onClick={onClose} className="min-h-12 shrink-0 rounded-full bg-muted px-4 font-medium">
               Lukk
             </button>
-            <label className="flex min-h-12 flex-[2] cursor-pointer items-center justify-center rounded-full bg-primary font-semibold text-on-primary">
-              Prøv et annet bilde
-              <input
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) onRetry(file);
-                }}
-              />
-            </label>
+            <PhotoButton camera primary onFile={retryWith} />
+            <PhotoButton primary onFile={retryWith} />
           </div>
         </>
       )}

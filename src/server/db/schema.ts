@@ -113,6 +113,26 @@ export const zones = mysqlTable('zones', {
   sortOrder: int('sort_order').notNull().default(0),
 });
 
+// Lysmålinger med kamera: én rad per måling, så sonens lysverdi kan bygges på flere målinger over tid og vær
+export const lightReadings = mysqlTable(
+  'light_readings',
+  {
+    id: id(),
+    userId: userId(),
+    zoneId: varchar('zone_id', { length: 36 }).notNull().references(() => zones.id, { onDelete: 'cascade' }),
+    measuredAt: datetime('measured_at').notNull(),
+    lux: int('lux').notNull(),
+    lightLevel: mysqlEnum('light_level', LIGHT_LEVELS).notNull(),
+    // exposure = lukkertid og ISO låst (bedre); luma = bare bildets lysstyrke (grovt)
+    method: mysqlEnum('method', ['exposure', 'luma']).notNull(),
+    // Været da målingen ble gjort (met.no), hvis posisjon er satt
+    cloudCover: int('cloud_cover'),
+    weatherSymbol: varchar('weather_symbol', { length: 40 }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('light_readings_zone_idx').on(t.zoneId, t.measuredAt)],
+);
+
 export const pots = mysqlTable('pots', {
   id: id(),
   userId: userId(),

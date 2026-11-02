@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { db } from '../db/client';
 import { locations, plants, userSettings, zones } from '../db/schema';
 import { dueTasks } from './due';
-import { computeForecast, type MetResponse } from './forecast';
+import { computeForecast, conditionsAt, type MetResponse } from './forecast';
 
 // Vær fra met.no Locationforecast 2.0 (compact). Ingen nøkkel, men met.no krever identifiserbar User-Agent
 // og at vi bufrer (respekter `Expires`). Data skal krediteres «MET Norway».
@@ -130,4 +130,15 @@ export async function reversePlace(lat: number, lon: number): Promise<string | n
   };
   const a = r.address ?? {};
   return a.city ?? a.town ?? a.village ?? a.suburb ?? a.municipality ?? (r.display_name ? shortName(r.display_name) : null);
+}
+
+/** Været akkurat nå på brukerens posisjon, eller null hvis posisjon mangler eller met.no ikke svarer */
+export async function conditionsNow(userId: string) {
+  const [s] = await db.select({ lat: userSettings.latitude, lon: userSettings.longitude }).from(userSettings).where(eq(userSettings.userId, userId));
+  if (s?.lat == null || s?.lon == null) return null;
+  try {
+    return conditionsAt(await fetchMet(Number(s.lat), Number(s.lon)));
+  } catch {
+    return null;
+  }
 }

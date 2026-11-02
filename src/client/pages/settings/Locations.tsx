@@ -1,7 +1,11 @@
 import { Home, Plus, Sun, TreePine } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { HandedRow } from '../../components';
-import { LightMeter } from '../../components/LightMeter';
+import { lightCategory, typicalLux } from '../../../shared/light';
+import { addReading, lightReadingsKey, useLightReadings, type NewReading } from '../../lib/lightReadings';
+import { LightLog } from '../../components/LightLog';
+import { LightMeter, type LightReading } from '../../components/LightMeter';
 import {
   decimal,
   HUMIDITY,
@@ -264,6 +268,10 @@ function ZoneSheet({ locationId, item, onClose }: { locationId: string; item?: Z
   });
   const [error, setError] = useState<string | null>(null);
   const [meter, setMeter] = useState(false);
+  const qc = useQueryClient();
+  const readings = useLightReadings(item?.id);
+  // Målinger gjort i en ny sone lagres når sonen er opprettet
+  const [pending, setPending] = useState<NewReading[]>([]);
   const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
 
   function submit() {
@@ -281,8 +289,25 @@ function ZoneSheet({ locationId, item, onClose }: { locationId: string; item?: Z
     };
     save.mutate(
       item ? { method: 'PATCH', path: `/zones/${item.id}`, body } : { method: 'POST', path: `/locations/${locationId}/zones`, body },
-      { onSuccess: onClose, onError: () => setError('Klarte ikke å lagre. Sjekk tallene og prøv igjen.') },
+      {
+        onSuccess: (data) => {
+          const id = (data as { id?: string } | undefined)?.id;
+          if (!item && id && pending.length) void Promise.all(pending.map((r) => addReading(id, r))).catch(() => {}).finally(onClose);
+          else onClose();
+        },
+        onError: () => setError('Klarte ikke å lagre. Sjekk tallene og prøv igjen.'),
+      },
     );
+  }
+
+  /** Logger målingen og setter Lys og lux til typisk verdi for sesongen (medianen av målingene) */
+  function saveReading(r: LightReading) {
+    setMeter(false);
+    const entry: NewReading = { lux: r.lux, lightLevel: r.lightLevel, method: r.method, measuredAt: new Date().toISOString() };
+    const typical = typicalLux([...(readings.data ?? []), ...pending, entry], r.field) ?? { lux: r.lux };
+    setF((p) => ({ ...p, lightLevel: lightCategory(typical.lux), [r.field]: String(typical.lux) }));
+    if (item) addReading(item.id, entry).then(() => qc.invalidateQueries({ queryKey: lightReadingsKey(item.id) }));
+    else setPending((list) => [...list, entry]);
   }
 
   function remove() {
@@ -326,10 +351,7 @@ function ZoneSheet({ locationId, item, onClose }: { locationId: string; item?: Z
         (meter ? (
           <LightMeter
             onClose={() => setMeter(false)}
-            onUse={(r) => {
-              setF((p) => ({ ...p, lightLevel: r.lightLevel, [r.field]: String(r.lux) }));
-              setMeter(false);
-            }}
+            onUse={saveReading}
           />
         ) : undefined)
       }
@@ -351,6 +373,7 @@ function ZoneSheet({ locationId, item, onClose }: { locationId: string; item?: Z
       >
         <span className="text-xs text-subtle">Eller mål med kameraet</span>
       </HandedRow>
+      <LightLog zoneId={item?.id} pending={pending.length} />
       <div className="grid grid-cols-2 gap-3">
         <SelectField label="Vindusretning" value={f.windowDirection} options={WINDOW_DIRECTIONS} onChange={set('windowDirection')} />
         <NumberField label="Avstand til vindu" value={f.distanceToWindowCm} onChange={set('distanceToWindowCm')} unit="cm" />
