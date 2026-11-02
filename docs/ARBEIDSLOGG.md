@@ -5,6 +5,14 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-11-02
 
+### #20 Hetebølge og #21 melding om gamle Netatmo-målinger (koordinator) ✅
+- **Hetebølge** (`lib/heatCore.ts`, `heatStatus`/`heatPlaces` i `lib/climateSummary.ts`): snittet av de 3 siste hele dagene sammenlignes med medianen av de 60 dagene før (stedets eget normalnivå, så jevnt varme rom ikke telles dobbelt med læringen). +3 °C = «varmere enn vanlig» (intervall ×0,8), +5 °C = «hetebølge» (×0,65). Ikke hete under 25 °C inne / 20 °C ute. Gjelder bare vanning, og slutter av seg selv når det kjøles ned.
+- **Varsel**: kort øverst på I dag per sted («Hetebølge i Kontor: 30 °C i snitt siste 3 dager, normalt 24 °C. Vanningsintervallet er 35 % kortere for 5 planter …»), linje i morgenvarselet, og i «Hvorfor disse intervallene?».
+- **Gamle målinger**: melding på I dag når Netatmo er tilkoblet og siste vellykkede henting er mer enn 2 døgn gammel (eller aldri), med siste feil og lenke til Netatmo-siden. Forbigående feil vises ikke.
+- **API**: `GET /tasks` har `heat: [{ locationId, name, level, recent, normal, delta, factor, plants }]`.
+- **Testet**: 4 nye tester (terskler, minimum, ufullstendig dag, push-tekst), 113 totalt. Lokalt med syntetisk hetebølge i Kontor (30 mot 24 °C): varsel, kortere intervall (vinter 10 → 7 dager), forklaring og melding om gamle målinger i lys og mørk. Testdata slettet.
+
+
 ### #19a Målt luftfuktighet styrer dusjing, og målte tall til AI (worker-13, Sonnet) ✅ – runde 6 ferdig
 - **Dusjing** (`mistingDecision` i `lib/plan.ts`, `DRY_HUMIDITY = 45`): ute → aldri; sone satt til «høy»/«lav» for hånd gjelder; ellers målt snitt siste 14 dager (minst 7 dager med data) — under 45 % gir dusjing; uten målinger: kalenderen oktober–april. Sone med «normal» lar målingen bestemme.
 - **«Hvorfor disse intervallene?»** forklarer dusjingen: «Luften er tørr: 38 % siste 14 dager», «Fuktig nok (52 %), ingen dusjing nå», «Fyringssesong (ingen målinger)».

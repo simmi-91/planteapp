@@ -29,7 +29,8 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 18 | Daglige klimadata: henting hver natt, 12 måneders historikk, sesongsnitt på stedet | 5 | API-avtalen | worker-12 (Sonnet) | ✅ |
 | 19a | Målt luftfuktighet styrer dusjing, og målte tall til AI-plan, plassering og diagnose | 6 | 16, 18 | worker-13 (Sonnet) | ✅ |
 | 19b | Klimakort per sted og på plantesiden, og frostvarsel målt på balkongen | 6 | 16, 18 | worker-14 (Sonnet) | ✅ |
-| 20 | Temperaturfaktor ved store avvik (valgfritt, avklares med brukeren) | 6 | 18 | – | ⏸ |
+| 20 | Hetebølge: varsel og kortere vanningsintervall når et sted er klart varmere enn normalt | 6 | 18 | koordinator | ✅ |
+| 21 | Melding på I dag når Netatmo-målingene er mer enn 2 døgn gamle | 6 | 16 | koordinator | ✅ |
 
 ## Oppgavene i detalj
 
@@ -176,3 +177,4 @@ Koordinatoren har lagt inn grunnlaget på `main`: tabellene `netatmo_accounts` o
 - 2026-11-02: Døgnskillet bekreftet mot Netatmo-appen (Soverom 1. nov: 21,3 / 22,2 °C). Begge antakelsene i #18 stemmer.
 - 2026-11-02: #19b ferdig.
 - 2026-11-02: #19a ferdig. Runde 6 er ferdig. #20 (temperaturfaktor) venter på brukeren.
+- 2026-11-02: #20 hetebølge og #21 melding om gamle målinger ferdig (koordinator).

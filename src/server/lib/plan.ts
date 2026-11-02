@@ -1,4 +1,5 @@
 import type { schedules, tempAdjustments, TaskType } from '../db/schema';
+import type { HeatInfo } from './heatCore';
 
 // Ren intervallmatematikk for pleieplanen (uten database), brukt av due.ts. Testes i plan.test.ts.
 
@@ -20,6 +21,8 @@ export const DRY_HUMIDITY = 45;
 export type MistingBasis = 'ute' | 'sone' | 'målt' | 'kalender';
 export type MistingDecision = { misting: boolean; basis: MistingBasis; reason: string };
 export type MistingPlace = { isOutdoor: boolean | null; humidity: 'lav' | 'normal' | 'høy' | null; measuredHumidity?: number | null };
+/** Stedet planen forklares for: fukt (dusjing) og hete (vanning) */
+export type ExplainPlace = MistingPlace & { heat?: HeatInfo | null };
 
 // Inneluften er tørr i fyringssesongen. Ute gir regn og dugg nok fukt.
 const HEATING_MONTHS = [10, 11, 12, 1, 2, 3, 4];
@@ -73,16 +76,19 @@ export type PlanExplanation = {
   resultDays: number | null;
   /** Bare for dusjing: hvorfor den vises eller ikke nå */
   misting?: MistingDecision;
+  /** Bare for vanning: hetebølge eller varmere enn vanlig på stedet nå */
+  heat?: { level: HeatInfo['level']; recent: number; normal: number; delta: number; percent: number };
 };
 
 /** Hvordan intervallet for en gjentakende plan er regnet ut. Null for engangsoppgaver. */
-export function explainSchedule(s: Schedule, adjustments: Adjustment[], today: string, place?: MistingPlace): PlanExplanation | null {
+export function explainSchedule(s: Schedule, adjustments: Adjustment[], today: string, place?: ExplainPlace): PlanExplanation | null {
   if (ONE_OFF.includes(s.taskType) || !s.intervalDays) return null;
   const month = Number(today.slice(5, 7));
   const block = (s.seasonalIntervals as Seasonal)?.find((x) => x.months.includes(month));
   const temp = adjustments.filter((a) => a.plantId === s.plantId && a.taskType === s.taskType);
   const learned = Number(s.learnedFactor);
-  const factor = temp.reduce((f, a) => f * Number(a.factor), learned);
+  const heat = s.taskType === 'vanning' ? (place?.heat ?? null) : null;
+  const factor = temp.reduce((f, a) => f * Number(a.factor), learned) * (heat?.factor ?? 1);
   const paused = temp.some((a) => Number(a.factor) === 0);
   return {
     baseDays: s.intervalDays,
@@ -93,6 +99,7 @@ export function explainSchedule(s: Schedule, adjustments: Adjustment[], today: s
     paused,
     resultDays: paused ? null : intervalFor(s.intervalDays, s.seasonalIntervals as Seasonal, month, factor || 1),
     ...(s.taskType === 'dusjing' && place ? { misting: mistingDecision(place, month) } : {}),
+    ...(heat ? { heat: { level: heat.level, recent: heat.recent, normal: heat.normal, delta: heat.delta, percent: percent(heat.factor) } } : {}),
   };
 }
 

@@ -40,7 +40,10 @@ export type TasksResponse = {
   /** Satt de første dagene etter hjemkomst */
   welcomeBack: { until: string; count: number } | null;
   vacationPlants: number;
+  /** Steder med hetebølge eller varmere enn vanlig nå (målt med Netatmo), med antall planter som vannes der */
+  heat?: HeatPlace[];
 };
+export type HeatPlace = { locationId: string; name: string; level: 'varmt' | 'hetebølge'; recent: number; normal: number; delta: number; factor: number; plants: number };
 export type Fertilizer = { id: string; name: string; type: string };
 export type Outcome = 'utført' | 'hoppet-over';
 export type DoneItem = { scheduleId: string; occurredOn?: string; note?: string; fertilizerId?: string | null };

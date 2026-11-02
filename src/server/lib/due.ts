@@ -1,7 +1,8 @@
 import { and, eq, gte, isNull, max } from 'drizzle-orm';
 import { db } from '../db/client';
 import { events, locations, photos, plants, pots, schedules, tempAdjustments, userSettings, zones, type TaskType } from '../db/schema';
-import { measuredHumidity } from './climateSummary';
+import { heatStatus, measuredHumidity } from './climateSummary';
+import type { HeatInfo } from './heatCore';
 import { intervalFor, mistingDecision, ONE_OFF, type Seasonal } from './plan';
 
 export { DRY_HUMIDITY, explainSchedule, ONE_OFF, type PlanExplanation } from './plan';
@@ -69,6 +70,8 @@ export type PlaceInfo = {
   humidity: 'lav' | 'normal' | 'høy' | null;
   potOnVacation: boolean | null;
   measuredHumidity?: number | null;
+  /** Hetebølge eller varmere enn vanlig på stedet nå (bare vanning påvirkes) */
+  heat?: HeatInfo | null;
 };
 
 /** Hvorfor en plan ikke gir frist nå */
@@ -96,7 +99,8 @@ export function scheduleDue(
   const seasonalNow = (s.seasonalIntervals as Seasonal)?.find((x) => x.months.includes(month))?.intervalDays ?? null;
   const oneOff = ONE_OFF.includes(s.taskType) || !s.intervalDays;
   const temp = adjustments.filter((a) => a.plantId === p.id && a.taskType === s.taskType);
-  const factor = temp.reduce((f, a) => f * Number(a.factor), Number(s.learnedFactor));
+  const heat = s.taskType === 'vanning' ? (place.heat?.factor ?? 1) : 1;
+  const factor = temp.reduce((f, a) => f * Number(a.factor), Number(s.learnedFactor)) * heat;
   const intervalNow = oneOff ? null : intervalFor(s.intervalDays!, s.seasonalIntervals as Seasonal, month, factor || 1);
   const result = (due: string | null, skip: DueSkip | null): ScheduleDue => ({ due, skip, intervalNow, seasonalNow });
 
@@ -141,7 +145,7 @@ export const activeAdjustments = (userId: string, today: string, plantId?: strin
 
 /** Alle oppgaver med frist til og med `until`, sortert etter frist */
 export async function dueTasks(userId: string, today: string, until: string): Promise<DueTask[]> {
-  const [rows, lastDone, adjustments, [settings], humidityMap] = await Promise.all([
+  const [rows, lastDone, adjustments, [settings], humidityMap, heatMap] = await Promise.all([
     db
       .select({
         schedule: schedules,
@@ -164,6 +168,7 @@ export async function dueTasks(userId: string, today: string, until: string): Pr
     activeAdjustments(userId, today),
     db.select({ awayFrom: userSettings.awayFrom, awayUntil: userSettings.awayUntil }).from(userSettings).where(eq(userSettings.userId, userId)),
     measuredHumidity(userId, today),
+    heatStatus(userId, today),
   ]);
 
   // Hjemmet er borte: det som forfaller til og med hjemkomstdagen skjules (og vises som forfalt etterpå)
@@ -172,7 +177,8 @@ export async function dueTasks(userId: string, today: string, until: string): Pr
   const tasks: DueTask[] = [];
   for (const { schedule: s, plant: p, ...r } of rows) {
     const done = lastDone.get(`${p.id}:${s.taskType}`) ?? null;
-    const { due } = scheduleDue(s, p, { ...r, measuredHumidity: r.locationId ? humidityMap.get(r.locationId) : null }, done, adjustments, today);
+    const place = { ...r, measuredHumidity: r.locationId ? humidityMap.get(r.locationId) : null, heat: r.locationId ? heatMap.get(r.locationId) : null };
+    const { due } = scheduleDue(s, p, place, done, adjustments, today);
     if (!due || due > until) continue;
     if (away && due <= away.until && AWAY_TYPES.includes(s.taskType)) continue;
 

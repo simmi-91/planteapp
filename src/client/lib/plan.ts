@@ -14,6 +14,8 @@ export type PlanExplanation = {
   resultDays: number | null;
   /** Bare for dusjing: hvorfor den vises eller ikke nå */
   misting?: { misting: boolean; basis: 'ute' | 'sone' | 'målt' | 'kalender'; reason: string };
+  /** Bare for vanning: hetebølge eller varmere enn vanlig der planten står */
+  heat?: { level: 'varmt' | 'hetebølge'; recent: number; normal: number; delta: number; percent: number };
 };
 
 export type PlanItem = { scheduleId: string; taskType: TaskType; customLabel: string; enabled: boolean; explanation: PlanExplanation };
@@ -42,6 +44,7 @@ export const sendLearnAnswer = (vars: { scheduleId: string; eventId?: string; an
 
 const every = (days: number) => (days === 1 ? 'hver dag' : `hver ${days}. dag`);
 const signed = (p: number) => `${p > 0 ? '+' : '−'}${Math.abs(p)} %`;
+const deg = (n: number) => `${n.toLocaleString('nb-NO', { maximumFractionDigits: 1 })} °C`;
 
 /** «Hver 9. dag: vinter (hver 14.), læring −10 %, midlertidig: ompottet» */
 export function describePlan(e: PlanExplanation) {
@@ -50,6 +53,10 @@ export function describePlan(e: PlanExplanation) {
     parts.push(`${e.seasonal.season} (${e.seasonal.days === 1 ? 'hver dag' : `hver ${e.seasonal.days}.`})`);
   }
   if (e.learnedPercent) parts.push(`læring ${signed(e.learnedPercent)}`);
+  if (e.heat) {
+    const what = e.heat.level === 'hetebølge' ? 'hetebølge' : 'varmere enn vanlig';
+    parts.push(`${what} (${deg(e.heat.recent)} siste 3 dager, normalt ${deg(e.heat.normal)}, ${signed(e.heat.percent)})`);
+  }
   for (const a of e.adjustments) {
     if (a.factor === 0) continue;
     parts.push(`midlertidig: ${a.reason}${a.percent ? ` (${signed(a.percent)})` : ''}`);

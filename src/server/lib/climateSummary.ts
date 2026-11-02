@@ -1,7 +1,8 @@
-import { and, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, countDistinct, eq, gte, inArray, isNull, lte, ne } from 'drizzle-orm';
 import { db } from '../db/client';
-import { climateDaily, locations, userSettings } from '../db/schema';
+import { climateDaily, locations, plants, schedules, userSettings, zones } from '../db/schema';
 import type { ClimateSummary } from './climateCore';
+import { HEAT, heatLevel, type HeatInfo } from './heatCore';
 
 // Oppsummering av målte klimaverdier (climate_daily) over de siste dagene. Re-eksportert fra climate.ts.
 // Egen fil uten Netatmo-avhengigheter, så due.ts kan bruke den uten sirkelimport.
@@ -83,4 +84,43 @@ export async function measuredHumidity(userId: string, today: string, locationId
     if (h.length >= MEASURED_MIN_DAYS) out.set(id, Math.round(h.reduce((a, b) => a + b, 0) / h.length));
   }
   return out;
+}
+
+export type HeatPlace = HeatInfo & { locationId: string; name: string };
+
+/** Steder med hetebølge eller varmere enn vanlig nå (fra målte døgnsnitt), én spørring for alle steder */
+export async function heatStatus(userId: string, today: string): Promise<Map<string, HeatPlace>> {
+  const locs = await db.select({ id: locations.id, name: locations.name, isOutdoor: locations.isOutdoor }).from(locations).where(eq(locations.userId, userId));
+  const by = await rowsByLocation(userId, locs.map((l) => l.id), HEAT.recentDays + HEAT.normalDays + 1, today);
+  const out = new Map<string, HeatPlace>();
+  for (const l of locs) {
+    const days = (by.get(l.id) ?? []).map((r) => ({ date: r.date, tempAvg: r.tempAvg == null ? null : Number(r.tempAvg) }));
+    const heat = heatLevel(days, today, l.isOutdoor);
+    if (heat) out.set(l.id, { ...heat, locationId: l.id, name: l.name });
+  }
+  return out;
+}
+
+/** Hetebølge-steder med antall aktive planter som har vanning der (til I dag og morgenvarselet). Bare steder med planter. */
+export async function heatPlaces(userId: string, today: string) {
+  const heat = await heatStatus(userId, today);
+  if (!heat.size) return [];
+  const counts = await db
+    .select({ locationId: zones.locationId, plants: countDistinct(plants.id) })
+    .from(schedules)
+    .innerJoin(plants, eq(plants.id, schedules.plantId))
+    .innerJoin(zones, eq(zones.id, plants.zoneId))
+    .where(
+      and(
+        eq(schedules.userId, userId),
+        eq(schedules.taskType, 'vanning'),
+        eq(schedules.enabled, true),
+        isNull(plants.archivedAt),
+        ne(plants.status, 'dvale'),
+        inArray(zones.locationId, [...heat.keys()]),
+      ),
+    )
+    .groupBy(zones.locationId);
+  const byLoc = new Map(counts.map((c) => [c.locationId, Number(c.plants)]));
+  return [...heat.values()].map((h) => ({ ...h, plants: byLoc.get(h.locationId) ?? 0 })).filter((h) => h.plants > 0);
 }

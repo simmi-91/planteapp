@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { locations, plants, schedules, zones } from '../db/schema';
-import { measuredHumidity } from '../lib/climateSummary';
+import { heatStatus, measuredHumidity } from '../lib/climateSummary';
 import { resetLearning } from '../lib/care';
 import { activeAdjustments, explainSchedule, userToday } from '../lib/due';
 import { UUID_RE } from '../lib/validate';
@@ -24,8 +24,16 @@ export const plantPlanRoutes = new Hono<AuthEnv>()
     if (!plant) return c.json({ error: 'Fant ikke planten' }, 404);
 
     const today = await userToday(userId);
-    const humidityMap = plant.locationId ? await measuredHumidity(userId, today, [plant.locationId]) : new Map<string, number>();
-    const place = { isOutdoor: plant.isOutdoor, humidity: plant.humidity, measuredHumidity: plant.locationId ? (humidityMap.get(plant.locationId) ?? null) : null };
+    const [humidityMap, heatMap] = await Promise.all([
+      plant.locationId ? measuredHumidity(userId, today, [plant.locationId]) : new Map<string, number>(),
+      plant.locationId ? heatStatus(userId, today) : new Map(),
+    ]);
+    const place = {
+      isOutdoor: plant.isOutdoor,
+      humidity: plant.humidity,
+      measuredHumidity: plant.locationId ? (humidityMap.get(plant.locationId) ?? null) : null,
+      heat: plant.locationId ? (heatMap.get(plant.locationId) ?? null) : null,
+    };
     const [rows, adjustments] = await Promise.all([
       db
         .select()

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { AuthEnv } from '../auth/session';
 import { db } from '../db/client';
 import { fertilizers, schedules } from '../db/schema';
+import { heatPlaces } from '../lib/climateSummary';
 import { bulkCare, completeSchedules, learnFromAnswer, ownSchedules, snoozeSchedules } from '../lib/care';
 import { addDays, dueTasks, userToday } from '../lib/due';
 import { factorText, LEARN_MAX, LEARN_MIN } from '../lib/learning';
@@ -70,7 +71,8 @@ export const taskRoutes = new Hono<AuthEnv>()
     const userId = c.get('user').id;
     const today = await userToday(userId);
     const tasks = await dueTasks(userId, today, addDays(today, days.data));
-    return c.json({ today, tasks, ...(await vacationInfo(userId, today)) });
+    const [vacation, heat] = await Promise.all([vacationInfo(userId, today), heatPlaces(userId, today)]);
+    return c.json({ today, tasks, ...vacation, heat });
   })
   .post('/done', async (c) => {
     const parsed = doneSchema.safeParse(await jsonBody(c.req));
