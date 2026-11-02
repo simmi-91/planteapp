@@ -112,9 +112,9 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
           <img
             src={`/api/photos/${p.coverPhotoId}/512`}
             srcSet={`/api/photos/${p.coverPhotoId}/512 512w, /api/photos/${p.coverPhotoId}/1600 1600w`}
-            sizes="(min-width: 36rem) 34rem, calc(100vw - 2rem)"
+            sizes="(min-width: 64rem) 54rem, (min-width: 48rem) 46rem, calc(100vw - 2rem)"
             alt={p.name}
-            className="aspect-square w-full rounded-3xl bg-muted object-cover"
+            className="aspect-square w-full rounded-3xl bg-muted object-cover md:aspect-[3/2] lg:aspect-[2/1]"
           />
         </button>
       ) : (
@@ -447,7 +447,7 @@ function Gallery({ photos, today, onView }: { photos: PlantPhoto[]; today: strin
       {[...groups].map(([date, list]) => (
         <li key={date}>
           <p className="mb-1 text-sm text-subtle">{capitalize(formatDate(date, today))}</p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
             {list.map((ph) => (
               <button key={ph.id} onClick={() => onView(ph.id)} aria-label={`Vis bilde fra ${formatDate(date, today)}`}>
                 <img src={`/api/photos/${ph.id}/512`} alt="" loading="lazy" className="aspect-square w-full rounded-2xl bg-muted object-cover" />

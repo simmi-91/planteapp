@@ -60,7 +60,7 @@ export function RoomPick({ ids, selected, onChange }: { ids: string[]; selected:
 export function BulkBar({ count, onCancel, onNext }: { count: number; onCancel: () => void; onNext: () => void }) {
   return (
     <div className="fixed inset-x-0 z-20 bottom-[calc(4.75rem+env(safe-area-inset-bottom))]">
-      <div className="mx-auto max-w-xl px-4">
+      <div className="mx-auto max-w-xl md:max-w-3xl lg:max-w-4xl px-4">
         <div className="flex items-center gap-2 rounded-full bg-surface p-2 shadow-lg">
           <span className="min-w-0 flex-1 truncate px-3 text-sm">{count === 0 ? 'Velg planter' : `${count} ${count === 1 ? 'plante' : 'planter'} valgt`}</span>
           <button onClick={onCancel} className="min-h-11 shrink-0 rounded-full bg-muted px-4 text-sm font-medium">

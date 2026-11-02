@@ -72,7 +72,7 @@ export function LearnPrompt({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 z-20 bottom-[calc(8.25rem+env(safe-area-inset-bottom))]">
-      <div className="mx-auto max-w-xl px-4">
+      <div className="mx-auto max-w-xl md:max-w-3xl lg:max-w-4xl px-4">
         <div
           role="dialog"
           aria-label={q.text}

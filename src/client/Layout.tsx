@@ -15,7 +15,7 @@ export function Layout() {
   if (!me.data?.user) return <LoginPage />;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
+    <div className="mx-auto flex min-h-dvh max-w-xl md:max-w-3xl lg:max-w-4xl flex-col">
       <main className="flex-1 px-4 pt-6 pb-28">
         <Outlet />
       </main>
