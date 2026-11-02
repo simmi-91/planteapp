@@ -24,6 +24,11 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 13 | Diagnose med chat som kjenner plantens logg | 4 | 1 | worker-8 | ✅ |
 | 14 | Gjenkjenning av plante og frøpose | 4 | 4 | worker-9 | ✅ |
 | 15 | Lysmåler med kamera, og «Hvor kan den stå?» | 4 | 2 | worker-9 | ✅ |
+| 16 | Netatmo-tilkobling: OAuth, lim inn token, kryptering, fornyelse, moduler, kobling sted ↔ modul | 5 | – | worker-10 (Opus) | 🔄 |
+| 17 | Netatmo-innstillinger: tydelig steg-for-steg, koble til, status, velg modul per sted | 5 | API-avtalen | worker-11 (Sonnet) | 🔄 |
+| 18 | Daglige klimadata: henting hver natt, 12 måneders historikk, sesongsnitt på stedet | 5 | API-avtalen | worker-12 (Sonnet) | 🔄 |
+| 19 | Klima i appen: luftfuktighet styrer dusjing, målte tall til AI, frostvarsel fra balkongen, klimakort | 6 | 16, 18 | – | ⬜ |
+| 20 | Temperaturfaktor ved store avvik (valgfritt, avklares med brukeren) | 6 | 18 | – | ⏸ |
 
 ## Oppgavene i detalj
 
@@ -84,7 +89,34 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 - **Sveip** på oppgavelinjer: mot tommelsiden = fullfør, bort fra den = utsett (følger venstre/høyrehånd). Terskel og tilbakefjæring, ingen konflikt med vertikal scroll. Avkrysningsknappene blir værende.
 - **Masseregistrering**: «Velg flere» på I dag og i plantelista. Velg planter, så ett stell (vanning, gjødsling med gjødselvalg, dusjing, egen) og dato. Lagres som stell for hver plante som har planen. Planter uten plan får hendelsen uten å endre planen. Én toast med Angre.
 
-### Felles for runde 4
+### Runde 5: Netatmo (se også `docs/netatmo-plan.md`)
+Koordinatoren har lagt inn grunnlaget på `main`: tabellene `netatmo_accounts` og `climate_daily`, kolonnene `locations.netatmoModuleId/netatmoDeviceId` (migrering `0008_netatmo`), env `NETATMO_CLIENT_ID`, `NETATMO_CLIENT_SECRET`, `NETATMO_ENC_KEY`, og `src/server/lib/netatmo.ts` med fast grensesnitt (`netatmoGet`, `netatmoModules`, `netatmoConfig`, `netatmoRedirectUri`, `NetatmoError`, typen `NetatmoModule`). Ingen arbeider endrer skjemaet; trengs det, spør koordinatoren.
+
+**API-avtale (alle bak innlogging):**
+- `GET /api/netatmo/status` → `{ configured: { clientId, clientSecret, encKey }: boolean, redirectUri: string, connected: boolean, connectedAt: string|null, lastSyncAt: string|null, lastError: string|null }`
+- `GET /api/netatmo/connect` → 302 til Netatmo (åpnes som vanlig lenke i nettleseren)
+- `GET /api/netatmo/callback` → 302 til `/innstillinger/netatmo?tilkobling=ok` eller `?tilkobling=feil&melding=<tekst>`
+- `POST /api/netatmo/token` `{ refreshToken }` → `{ connected: true }` eller 400 `{ error }` (alternativ: token fra Netatmos token-generator)
+- `DELETE /api/netatmo` → kobler fra (sletter tokenene, beholder klimadata)
+- `GET /api/netatmo/modules` → `{ modules: NetatmoModule[] }` (409 når ikke tilkoblet)
+- `PATCH /api/locations/:id` tar også `netatmoModuleId` og `netatmoDeviceId` (begge `string|null`), og `GET /api/locations` returnerer dem
+- `POST /api/netatmo/sync` → `{ locations: number, days: number }` (henter nå, fra #18)
+- `GET /api/locations/:id/climate?days=30` → `{ days: [{ date, tempMin, tempMax, tempAvg, humidityMin, humidityMax, humidityAvg }] }` (fra #18)
+
+### 16. Netatmo-tilkobling (server)
+- Fyll inn `lib/netatmo.ts`: AES-256-GCM-kryptering av tokenene med `NETATMO_ENC_KEY`, fornyelse når tokenet utløper innen 5 minutter, ny refresh-token lagres med en gang, bare én fornyelse om gangen per bruker. Ved `invalid_grant` settes `lastError` og det kreves ny tilkobling.
+- OAuth (authorization code, scope `read_station`, `state` i kortlivet cookie), callback, «lim inn token», koble fra, status, moduler (getstationsdata), og `netatmoModuleId/netatmoDeviceId` på steder.
+- Rutene i `src/server/routes/netatmo.ts`. Tester med lagrede Netatmo-svar (ingen ekte kall i testene).
+
+### 17. Netatmo-innstillinger (klient)
+- Ny side `/innstillinger/netatmo` med lenke fra Innstillinger. Steg for steg, tydelig: 1) dev.netatmo.com → appen din, 2) Redirect URI (vis den ekte adressen fra status, med kopier-knapp), 3) Client ID, Client secret og en krypteringsnøkkel i `.env` på serveren (vis hvilke som mangler, aldri verdier), 4) «Koble til Netatmo». Alternativ: lim inn refresh-token fra token-generatoren (scope `read_station`).
+- Etter tilkobling: modulene med siste temperatur, fuktighet, batteri; velg modul per sted (foreslå etter navn); «Hent data nå»; «Koble fra».
+
+### 18. Daglige klimadata (server)
+- `src/server/lib/climate.ts` + `routes/climate.ts`: for hvert sted med modul, hent `getmeasure` (scale `1day`, `min_temp,max_temp,temperature,min_hum,max_hum,humidity`) via `netatmoGet`, og skriv `climate_daily` (upsert per sted og dato). Første gang 12 måneder bakover, deretter siste 3 dager hver natt (kl. 03:30 i brukerens tidssone, i samme tikker-mønster som push). Etter henting: oppdater `tempSummerAvg`/`tempWinterAvg` på stedet (mai–september / oktober–april).
+- Funksjonene tar API-funksjonen som parameter, så de kan testes med lagrede svar.
+
+
 - All AI går gjennom `src/server/lib/gemini.ts` (`geminiJson` med zod-skjema, `geminiText`, `imagePart`). Modell fra `GEMINI_MODEL` (standard `gemini-3.1-flash-lite`). Grense: 60 kall per bruker per time. v1-promptene kan gjenbrukes: `git show 32d50fe:src/lib/gemini/prompts.ts`.
 - Runde 4: worker-8 eier `schema.ts` hvis noe trengs.
 
@@ -110,7 +142,7 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 - Les `CLAUDE.md`. **Ikke commit, ikke push.** Endringene blir liggende i worktreen. Koordinatoren fører dem inn.
 - Jobb bare i din egen worktree. Rør ikke andres filer. Felles filer (`src/server/index.ts`, `src/client/main.tsx`, `src/client/Layout.tsx`, `src/client/lib/api.ts`) får bare små tillegg for å koble inn ditt.
 - **Skjema:** Bare én arbeider per runde kan endre `schema.ts`. I runde 1 og 2 var det worker-3, i runde 3 er det worker-5. Kjør `pnpm db:generate` i din worktree og si fra i rapporten. Koordinatoren nummererer migreringen på nytt hvis det trengs.
-- **Oppsett i worktree:** `pnpm install`, kopier `.env` fra hovedmappen og sett egne porter (worker-1: `PORT=8041`, web 5174; worker-2: 8042/5175; worker-3: 8043/5176; worker-4: 8044/5177; worker-5: 8045/5178; worker-6: 8046/5179; worker-7: 8047/5180; worker-8: 8048/5181; worker-9: 8049/5182) og `IMAGE_DIR=/home/elin/_server_/planteapp2/img`. Start egen dev-server (`pnpm dev:api` og `pnpm exec vite --port <web>`), og stopp den når du er ferdig. Den lokale MySQL-databasen deles.
+- **Oppsett i worktree:** `pnpm install`, kopier `.env` fra hovedmappen og sett egne porter (worker-1: `PORT=8041`, web 5174; worker-2: 8042/5175; worker-3: 8043/5176; worker-4: 8044/5177; worker-5: 8045/5178; worker-6: 8046/5179; worker-7: 8047/5180; worker-8: 8048/5181; worker-9: 8049/5182; worker-10: 8050/5183; worker-11: 8051/5184; worker-12: 8052/5185) og `IMAGE_DIR=/home/elin/_server_/planteapp2/img`. Start egen dev-server (`pnpm dev:api` og `pnpm exec vite --port <web>`), og stopp den når du er ferdig. Den lokale MySQL-databasen deles.
 - **Innlogging i tester:** lag en session i `planteapp_sessions` (`id = sha256(token)` hex, bruker `elin91sim@gmail.com`), send cookien `planteapp_session=<token>`, og slett den etterpå. Data du endrer under testing skal settes tilbake (sjekk antall rader før og etter).
 - Skriv kode som ligner den som finnes. All tekst i appen er norsk bokmål. Venstre-/høyrehånd: knapper på tommelsiden, tekst alltid venstrestilt (`HandedRow`).
 - Ferdig betyr: `pnpm typecheck` og `pnpm build` er grønne, og funksjonen er testet mot API-et (og i nettleser hvis mulig, Playwright finnes i `~/.npm/_npx/e41f203b7505f1fb/node_modules/playwright`).
@@ -135,3 +167,4 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 - 2026-10-29: #3 ferdig. worker-3 får #7. Runde 1 er ferdig.
 - 2026-10-29: #2 ferdig. worker-2 får #4.
 - 2026-10-29: #1 ferdig. worker-1 får #5 og deretter #6 (begge bygger på plantesiden, så de holdes hos samme arbeider).
+- 2026-11-02: Runde 5 (Netatmo) startet. Koordinator la inn tabeller, env og grensesnitt i `lib/netatmo.ts`. worker-10 (Opus) #16, worker-11 (Sonnet) #17, worker-12 (Sonnet) #18.

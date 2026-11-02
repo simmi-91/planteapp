@@ -89,6 +89,9 @@ export const locations = mysqlTable('locations', {
   isOutdoor: boolean('is_outdoor').notNull().default(false),
   tempSummerAvg: decimal('temp_summer_avg', { precision: 4, scale: 1 }),
   tempWinterAvg: decimal('temp_winter_avg', { precision: 4, scale: 1 }),
+  // Netatmo-modulen som måler stedet (MAC-adresser). device = hovedstasjonen modulen hører til.
+  netatmoModuleId: varchar('netatmo_module_id', { length: 20 }),
+  netatmoDeviceId: varchar('netatmo_device_id', { length: 20 }),
   sortOrder: int('sort_order').notNull().default(0),
   createdAt: createdAt(),
 });
@@ -279,6 +282,41 @@ export const photos = mysqlTable(
     createdAt: createdAt(),
   },
   (t) => [index('photos_plant_idx').on(t.plantId, t.takenOn)],
+);
+
+// ── Netatmo ─────────────────────────────────────────────────────────
+
+// Én tilkobling per bruker. Tokenene er kryptert med NETATMO_ENC_KEY og sendes aldri til nettleseren.
+// Netatmo gir ny refresh-token ved hver fornyelse, så den lagres med en gang.
+export const netatmoAccounts = mysqlTable('netatmo_accounts', {
+  userId: varchar('user_id', { length: 36 }).primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  accessTokenEnc: text('access_token_enc').notNull(),
+  refreshTokenEnc: text('refresh_token_enc').notNull(),
+  expiresAt: datetime('expires_at').notNull(),
+  scope: varchar('scope', { length: 255 }),
+  connectedAt: datetime('connected_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  lastSyncAt: datetime('last_sync_at'),
+  lastError: text('last_error'),
+});
+
+// Daglige klimaverdier per sted (fra Netatmo). Én rad per sted og dato.
+export const climateDaily = mysqlTable(
+  'climate_daily',
+  {
+    id: id(),
+    userId: userId(),
+    locationId: varchar('location_id', { length: 36 }).notNull().references(() => locations.id, { onDelete: 'cascade' }),
+    date: date('date', { mode: 'string' }).notNull(),
+    tempMin: decimal('temp_min', { precision: 4, scale: 1 }),
+    tempMax: decimal('temp_max', { precision: 4, scale: 1 }),
+    tempAvg: decimal('temp_avg', { precision: 4, scale: 1 }),
+    humidityMin: int('humidity_min'),
+    humidityMax: int('humidity_max'),
+    humidityAvg: int('humidity_avg'),
+    source: mysqlEnum('source', ['netatmo']).notNull().default('netatmo'),
+    updatedAt: datetime('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`).$onUpdate(() => new Date()),
+  },
+  (t) => [uniqueIndex('climate_daily_location_date_uq').on(t.locationId, t.date)],
 );
 
 // ── Push ────────────────────────────────────────────────────────────

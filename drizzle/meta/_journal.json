@@ -57,6 +57,13 @@
       "when": 1793367425678,
       "tag": "0007_lysmalinger",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1793608790497,
+      "tag": "0008_netatmo",
+      "breakpoints": true
     }
   ]
 }
