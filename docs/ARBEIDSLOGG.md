@@ -5,6 +5,15 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-11-02
 
+### #16 Netatmo-tilkobling (worker-10, Opus) ✅ – runde 5 ferdig
+- **`lib/netatmoCore.ts`** (uten db og env, testbar): AES-256-GCM-kryptering (`v1:iv:tag:chiffertekst`), fornyelse når tokenet utløper innen 5 min, ny refresh-token lagres med en gang, én fornyelse om gangen per bruker, ett nytt forsøk ved avvist token, `invalid_grant` → 401 og `lastError`. Authorize-URL, state-sjekk (tidskonstant) og flating av getstationsdata (NAMain, NAModule1 ute, NAModule4 inne).
+- **`lib/netatmo.ts`**: samme grensesnitt som før. `netatmoGet` returnerer hele JSON-svaret (`{ body, … }`). Tokens per bruker i `netatmo_accounts`.
+- **Ruter** (`routes/netatmo.ts`): status, connect (state i HttpOnly-cookie i 10 min), callback, lim inn token, koble fra, moduler. Mangler oppsett → 503 med variabelnavn. `locations` tar `netatmoModuleId/netatmoDeviceId` (MAC, små bokstaver).
+- **Testet**: 15 nye tester (kryptering, fornyelse med samtidige kall, invalid_grant, state, flating), curl av alle ruter med lokale nøkler. Koordinator samlet `/netatmo`-rutene under én innloggingssjekk og testet status, connect-redirect, 409 uten tilkobling og innstillingssiden mot ekte server. 90 tester grønne.
+- **Flere brukere**: Client ID/secret identifiserer appen; hver bruker kobler til sin egen Netatmo-konto og får egne tokens og data.
+- **Gjenstår**: ekte innlogging, «lim inn token» og moduler mot Netatmo (prod, siden Redirect URI er prod-adressen).
+
+
 ### #18 Daglige klimadata (worker-12, Sonnet) ✅
 - **Innhenting** (`lib/climate.ts`, rene funksjoner i `lib/climateCore.ts`): `getmeasure` med `scale=1day` per sted med modul. Første gang 365 dager bakover, deretter fra siste dato minus 2 dager. Upsert i `climate_daily` per sted og dato.
 - **Sesongsnitt**: `tempSummerAvg` (mai–september) og `tempWinterAvg` (oktober–april) på stedet oppdateres fra siste 365 dager når sesongen har minst 14 dager.

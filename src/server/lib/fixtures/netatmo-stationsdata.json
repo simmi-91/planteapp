@@ -1,0 +1,113 @@
+{
+  "body": {
+    "devices": [
+      {
+        "_id": "70:EE:50:00:00:01",
+        "date_setup": 1598000000,
+        "last_setup": 1598000000,
+        "type": "NAMain",
+        "last_status_store": 1793600350,
+        "module_name": "Stue",
+        "firmware": 204,
+        "wifi_status": 42,
+        "reachable": true,
+        "co2_calibrating": false,
+        "data_type": ["Temperature", "CO2", "Humidity", "Noise", "Pressure"],
+        "place": {
+          "altitude": 30,
+          "city": "Trondheim",
+          "country": "NO",
+          "timezone": "Europe/Oslo",
+          "location": [10.39, 63.43]
+        },
+        "station_name": "Hjemme (Stue)",
+        "home_id": "000000000000000000000001",
+        "home_name": "Hjemme",
+        "dashboard_data": {
+          "time_utc": 1793600340,
+          "Temperature": 23.4,
+          "CO2": 612,
+          "Humidity": 38,
+          "Noise": 37,
+          "Pressure": 1012.3,
+          "AbsolutePressure": 1008.7,
+          "min_temp": 22.1,
+          "max_temp": 24.0,
+          "date_max_temp": 1793580000,
+          "date_min_temp": 1793530000,
+          "temp_trend": "stable",
+          "pressure_trend": "down"
+        },
+        "modules": [
+          {
+            "_id": "02:00:00:00:00:02",
+            "type": "NAModule1",
+            "module_name": "Balkong",
+            "last_setup": 1598000100,
+            "data_type": ["Temperature", "Humidity"],
+            "battery_percent": 64,
+            "reachable": true,
+            "firmware": 53,
+            "last_message": 1793600330,
+            "last_seen": 1793600300,
+            "rf_status": 71,
+            "battery_vp": 5230,
+            "dashboard_data": {
+              "time_utc": 1793600300,
+              "Temperature": -1.2,
+              "Humidity": 91,
+              "min_temp": -2.5,
+              "max_temp": 4.1,
+              "date_max_temp": 1793570000,
+              "date_min_temp": 1793540000,
+              "temp_trend": "down"
+            }
+          },
+          {
+            "_id": "03:00:00:00:00:03",
+            "type": "NAModule4",
+            "module_name": "Kontor",
+            "last_setup": 1598000200,
+            "data_type": ["Temperature", "CO2", "Humidity"],
+            "battery_percent": 12,
+            "reachable": false,
+            "firmware": 53,
+            "last_message": 1793500000,
+            "last_seen": 1793500000,
+            "rf_status": 90,
+            "battery_vp": 4420
+          },
+          {
+            "_id": "05:00:00:00:00:05",
+            "type": "NAModule3",
+            "module_name": "Regnmåler",
+            "last_setup": 1598000300,
+            "data_type": ["Rain"],
+            "battery_percent": 80,
+            "reachable": true,
+            "firmware": 12,
+            "dashboard_data": { "time_utc": 1793600310, "Rain": 0, "sum_rain_1": 0, "sum_rain_24": 1.2 }
+          },
+          {
+            "_id": "03:00:00:00:00:04",
+            "type": "NAModule4",
+            "module_name": "Soverom",
+            "last_setup": 1598000400,
+            "data_type": ["Temperature", "CO2", "Humidity"],
+            "battery_percent": 77,
+            "reachable": true,
+            "firmware": 53,
+            "dashboard_data": { "time_utc": 1793600320, "Temperature": 21.6, "CO2": 840, "Humidity": 44, "min_temp": 20.9, "max_temp": 22.0, "temp_trend": "up" }
+          }
+        ]
+      }
+    ],
+    "user": {
+      "mail": "test@example.com",
+      "administrative": { "lang": "nb", "reg_locale": "nb-NO", "country": "NO", "unit": 0, "windunit": 0, "pressureunit": 0, "feel_like_algo": 0 }
+    }
+  },
+  "status": "ok",
+  "time_exec": 0.041,
+  "time_server": 1793600400
+}

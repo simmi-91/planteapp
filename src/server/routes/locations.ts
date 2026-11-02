@@ -10,6 +10,13 @@ import { idSchema, jsonBody } from '../lib/validate';
 const text = (max: number) => z.string().trim().max(max).nullable().transform((s) => s || null);
 // Desimalkolonner leses og skrives som streng i mysql2
 const temp = z.number().min(-60).max(60).nullable().transform((n) => (n == null ? null : n.toFixed(1)));
+const mac = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/, 'Må være en MAC-adresse (xx:xx:xx:xx:xx:xx)')
+  .nullable()
+  .optional();
 const nonNeg = (max: number) => z.number().int().min(0).max(max).nullable();
 
 const locationSchema = z.object({
@@ -18,6 +25,9 @@ const locationSchema = z.object({
   isOutdoor: z.boolean(),
   tempSummerAvg: temp,
   tempWinterAvg: temp,
+  // Netatmo: modulen som måler stedet og hovedstasjonen den hører til (MAC-adresser, små bokstaver)
+  netatmoModuleId: mac,
+  netatmoDeviceId: mac,
 });
 
 const zoneSchema = z.object({

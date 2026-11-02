@@ -16,6 +16,7 @@ import { eventRoutes } from './routes/events';
 import { fertilizerRoutes } from './routes/fertilizers';
 import { identifyRoutes } from './routes/identify';
 import { locationRoutes, zoneRoutes } from './routes/locations';
+import { netatmoRoutes } from './routes/netatmo';
 import { lightReadingRoutes } from './routes/lightReadings';
 import { photoRoutes } from './routes/photos';
 import { placementRoutes } from './routes/placement';
@@ -56,6 +57,7 @@ const api = new Hono()
   .route('/locations', locationRoutes)
   .route('/locations', locationClimateRoutes)
   .use('/netatmo/*', requireAuth)
+  .route('/netatmo', netatmoRoutes)
   .route('/netatmo', netatmoSyncRoutes)
   .use('/zones/*', requireAuth)
   .route('/zones', zoneRoutes)
