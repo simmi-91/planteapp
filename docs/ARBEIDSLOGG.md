@@ -5,6 +5,16 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-11-02
 
+### #18 Daglige klimadata (worker-12, Sonnet) ✅
+- **Innhenting** (`lib/climate.ts`, rene funksjoner i `lib/climateCore.ts`): `getmeasure` med `scale=1day` per sted med modul. Første gang 365 dager bakover, deretter fra siste dato minus 2 dager. Upsert i `climate_daily` per sted og dato.
+- **Sesongsnitt**: `tempSummerAvg` (mai–september) og `tempWinterAvg` (oktober–april) på stedet oppdateres fra siste 365 dager når sesongen har minst 14 dager.
+- **Tikker**: hvert 10. minutt, kjører én gang per døgn etter 03:30 i brukerens tidssone, høyst ett nytt forsøk i timen ved feil. Feil i ett sted stopper ikke de andre. `lastSyncAt`/`lastError` på kontoen.
+- **API**: `POST /netatmo/sync` → `{ locations, days }`, `GET /locations/:id/climate?days=30`.
+- **Antakelser** som verifiseres med ekte data: dagens tidsstempel er dagsstart i stasjonens tidssone; `temperature`/`humidity` ved `1day` er døgnsnitt.
+- **Testet**: 14 tester (parsing med hull, dato rundt midnatt og sommertid, valg av startdato, sesongsnitt, hovedstasjon uten `module_id`, `syncUser` mot lokal DB med falsk API og opprydding). Totalt 75 tester grønne.
+- **Koordinator**: sjekket at `parseMeasure` venter hele JSON-svaret (`{ body }`) og ga worker-10 beskjed om at `netatmoGet` må returnere det.
+
+
 ### #17 Netatmo-innstillinger (worker-11, Sonnet) ✅
 - **Side** `/innstillinger/netatmo` med lenke fra Innstillinger. Tre tilstander:
   - **Ikke satt opp:** fire nummererte steg, Redirect URI og `openssl rand -base64 32` med kopier-knapp, og hvilke av de tre variablene som mangler (aldri verdier). Forklarer at `NETATMO_ENC_KEY` er brukerens egen nøkkel, ikke fra Netatmo.

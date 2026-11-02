@@ -8,7 +8,9 @@ import { authRoutes } from './auth/routes';
 import { requireAuth } from './auth/session';
 import { runMigrations } from './db/client';
 import { env, isProd } from './env';
+import { startClimateTicker } from './lib/climate';
 import { startPushTicker } from './lib/push';
+import { locationClimateRoutes, netatmoSyncRoutes } from './routes/climate';
 import { diagnoseRoutes } from './routes/diagnose';
 import { eventRoutes } from './routes/events';
 import { fertilizerRoutes } from './routes/fertilizers';
@@ -52,6 +54,9 @@ const api = new Hono()
   .route('/identify', identifyRoutes)
   .use('/locations/*', requireAuth)
   .route('/locations', locationRoutes)
+  .route('/locations', locationClimateRoutes)
+  .use('/netatmo/*', requireAuth)
+  .route('/netatmo', netatmoSyncRoutes)
   .use('/zones/*', requireAuth)
   .route('/zones', zoneRoutes)
   .route('/zones', lightReadingRoutes)
@@ -96,5 +101,6 @@ serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`planteapp lytter på http://localhost:${info.port}`);
 });
 startPushTicker();
+startClimateTicker();
 
 export type ApiType = typeof api;

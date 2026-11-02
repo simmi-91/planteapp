@@ -26,7 +26,7 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 15 | Lysmåler med kamera, og «Hvor kan den stå?» | 4 | 2 | worker-9 | ✅ |
 | 16 | Netatmo-tilkobling: OAuth, lim inn token, kryptering, fornyelse, moduler, kobling sted ↔ modul | 5 | – | worker-10 (Opus) | 🔄 |
 | 17 | Netatmo-innstillinger: tydelig steg-for-steg, koble til, status, velg modul per sted | 5 | API-avtalen | worker-11 (Sonnet) | ✅ |
-| 18 | Daglige klimadata: henting hver natt, 12 måneders historikk, sesongsnitt på stedet | 5 | API-avtalen | worker-12 (Sonnet) | 🔄 |
+| 18 | Daglige klimadata: henting hver natt, 12 måneders historikk, sesongsnitt på stedet | 5 | API-avtalen | worker-12 (Sonnet) | ✅ |
 | 19 | Klima i appen: luftfuktighet styrer dusjing, målte tall til AI, frostvarsel fra balkongen, klimakort | 6 | 16, 18 | – | ⬜ |
 | 20 | Temperaturfaktor ved store avvik (valgfritt, avklares med brukeren) | 6 | 18 | – | ⏸ |
 
@@ -169,3 +169,4 @@ Koordinatoren har lagt inn grunnlaget på `main`: tabellene `netatmo_accounts` o
 - 2026-10-29: #1 ferdig. worker-1 får #5 og deretter #6 (begge bygger på plantesiden, så de holdes hos samme arbeider).
 - 2026-11-02: Runde 5 (Netatmo) startet. Koordinator la inn tabeller, env og grensesnitt i `lib/netatmo.ts`. worker-10 (Opus) #16, worker-11 (Sonnet) #17, worker-12 (Sonnet) #18.
 - 2026-11-02: #17 ferdig (mot mockede svar; ekte test når #16 og #18 er inne).
+- 2026-11-02: #18 ferdig (mot lagrede svar; antakelsene om dagstidsstempel og døgnsnitt verifiseres med ekte data). Bare #16 gjenstår i runde 5.
