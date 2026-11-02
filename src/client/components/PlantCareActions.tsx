@@ -35,7 +35,7 @@ export function PlantCareActions({ plantId, today }: { plantId: string; today: s
 
   return (
     <>
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="contents">
         <button
           onClick={water}
           disabled={busy}

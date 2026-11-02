@@ -48,7 +48,7 @@ export function StatusActions({ data }: { data: PlantDetail }) {
   const [open, setOpen] = useState<StatusAction | 'wakeDate' | null>(null);
   return (
     <>
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="contents">
         <Link
           to={`/planter/${data.plant.id}/rediger`}
           className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface pr-4 pl-3 text-sm font-medium"

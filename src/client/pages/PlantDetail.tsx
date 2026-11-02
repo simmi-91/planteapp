@@ -136,10 +136,13 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
         {archived && p.archiveNote && <p className="mt-2 text-sm whitespace-pre-line text-subtle">{p.archiveNote}</p>}
       </div>
 
-      {!archived && <PlantCareActions plantId={p.id} today={today} />}
-      <StatusActions data={data} />
-      {!archived && <VacationButton data={data} />}
-      {!archived && <PlacementButton data={data} />}
+      {/* Alle knappene for planten i én rad som brytes ved behov */}
+      <div className="flex flex-wrap justify-end gap-2">
+        {!archived && <PlantCareActions plantId={p.id} today={today} />}
+        <StatusActions data={data} />
+        {!archived && <VacationButton data={data} />}
+        {!archived && <PlacementButton data={data} />}
+      </div>
 
       <Card title="Om planten">
         <dl className="space-y-2 text-sm">

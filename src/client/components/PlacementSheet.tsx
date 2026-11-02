@@ -69,7 +69,7 @@ export function PlacementButton({ data }: { data: PlantDetail }) {
 
   return (
     <>
-      <div className="flex justify-end">
+      <div className="contents">
         <button onClick={openSheet} className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface pr-4 pl-3 text-sm font-medium">
           <MapPin size={18} aria-hidden />
           Hvor kan den stå?

@@ -7,7 +7,7 @@ export function VacationButton({ data }: { data: PlantDetail }) {
   const mutation = usePlantVacation(p.id);
   const on = mutation.isPending ? !!mutation.variables : p.onVacation;
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="contents">
       <button
         role="switch"
         aria-checked={on}
@@ -18,8 +18,8 @@ export function VacationButton({ data }: { data: PlantDetail }) {
         <Plane size={18} aria-hidden />
         Ferie / vanningssystem: {on ? 'på' : 'av'}
       </button>
-      {pot?.onVacation && !on && <p className="text-sm text-subtle">Potta «{pot.name}» er på ferie, så vanning er skjult uansett.</p>}
-      {mutation.isError && <p className="text-sm text-alert">Kunne ikke lagre. Prøv igjen.</p>}
+      {pot?.onVacation && !on && <p className="w-full text-right text-sm text-subtle">Potta «{pot.name}» er på ferie, så vanning er skjult uansett.</p>}
+      {mutation.isError && <p className="w-full text-right text-sm text-alert">Kunne ikke lagre. Prøv igjen.</p>}
     </div>
   );
 }
