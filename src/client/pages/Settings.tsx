@@ -1,9 +1,10 @@
-import { Check, ChevronRight, Droplets, FlaskConical, Hand, LogOut, MapPin, Package, Thermometer } from 'lucide-react';
+import { Check, ChevronRight, Droplets, FlaskConical, Hand, LogOut, MapPin, Package, SunMoon, Thermometer } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { HandedRow } from '../components';
 import { api } from '../lib/api';
 import { useMe, useSettings, useUpdateSettings } from '../lib/hooks';
+import { useTheme, type Theme } from '../lib/theme';
 import { AwaySettings } from '../components/AwaySettings';
 import { NotificationSettings } from './NotificationSettings';
 import { WeatherSettings } from './WeatherSettings';
@@ -15,12 +16,19 @@ const links = [
   { to: '/innstillinger/netatmo', label: 'Netatmo', sub: 'Mål temperatur og fuktighet per sted', icon: Thermometer },
 ];
 
+const THEMES: { value: Theme; label: string }[] = [
+  { value: 'system', label: 'Som enheten' },
+  { value: 'light', label: 'Lyst' },
+  { value: 'dark', label: 'Mørkt' },
+];
+
 export function SettingsPage() {
   const me = useMe().data?.user;
   const settings = useSettings();
   const update = useUpdateSettings();
   const qc = useQueryClient();
   const handedness = settings.data?.handedness ?? 'right';
+  const [theme, setTheme] = useTheme();
 
   async function logout() {
     await api('/auth/logout', { method: 'POST' });
@@ -65,6 +73,26 @@ export function SettingsPage() {
               <Droplets size={14} aria-hidden /> Vann
             </p>
           </HandedRow>
+        </div>
+      </div>
+
+      <div className="space-y-3 rounded-3xl bg-surface p-4">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <SunMoon size={18} aria-hidden /> Utseende
+        </h2>
+        <p className="text-sm text-subtle">Lyst eller mørkt tema. «Som enheten» følger innstillingen på mobilen eller PC-en. Valget gjelder bare denne enheten.</p>
+        <div className="flex rounded-full bg-muted p-1" role="radiogroup" aria-label="Utseende">
+          {THEMES.map(({ value, label }) => (
+            <button
+              key={value}
+              role="radio"
+              aria-checked={theme === value}
+              onClick={() => setTheme(value)}
+              className={`flex-1 rounded-full py-2 text-sm font-medium ${theme === value ? 'bg-primary text-on-primary' : ''}`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 

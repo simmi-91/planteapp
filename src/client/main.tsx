@@ -6,6 +6,7 @@ import { Layout } from './Layout';
 import { DiagnosePage } from './pages/Diagnose';
 import { PlantDetailPage } from './pages/PlantDetail';
 import { registerServiceWorker } from './lib/push';
+import { watchSystemTheme } from './lib/theme';
 import { PlantFormPage } from './pages/PlantForm';
 import { PlantsPage } from './pages/Plants';
 import { SettingsPage } from './pages/Settings';
@@ -21,6 +22,7 @@ const queryClient = new QueryClient({
 });
 
 registerServiceWorker(queryClient);
+watchSystemTheme();
 
 const router = createBrowserRouter([
   {

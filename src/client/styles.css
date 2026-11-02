@@ -13,18 +13,20 @@
   --color-alert: #8b1e2b;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #121a14;
-    --color-surface: #1c261e;
-    --color-muted: #263328;
-    --color-accent: #2f4a2f;
-    --color-primary: #c4dfa8;
-    --color-on-primary: #13261a;
-    --color-subtle: #93a38f;
-    --color-alert-bg: #4a1f24;
-    --color-alert: #f4b6bd;
-  }
+/* Mørkt tema: data-theme settes før siden tegnes (index.html) ut fra valget i Innstillinger, ellers systemet */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root[data-theme='dark'] {
+  --color-bg: #121a14;
+  --color-surface: #1c261e;
+  --color-muted: #263328;
+  --color-accent: #2f4a2f;
+  --color-primary: #c4dfa8;
+  --color-on-primary: #13261a;
+  --color-subtle: #93a38f;
+  --color-alert-bg: #4a1f24;
+  --color-alert: #f4b6bd;
+  color-scheme: dark;
 }
 
 html,
