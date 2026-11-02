@@ -27,7 +27,8 @@ Bakgrunn: `docs/OPPSUMMERING.md`, `docs/design-hendelser-og-logg.md` og `docs/pl
 | 16 | Netatmo-tilkobling: OAuth, lim inn token, kryptering, fornyelse, moduler, kobling sted ↔ modul | 5 | – | worker-10 (Opus) | ✅ |
 | 17 | Netatmo-innstillinger: tydelig steg-for-steg, koble til, status, velg modul per sted | 5 | API-avtalen | worker-11 (Sonnet) | ✅ |
 | 18 | Daglige klimadata: henting hver natt, 12 måneders historikk, sesongsnitt på stedet | 5 | API-avtalen | worker-12 (Sonnet) | ✅ |
-| 19 | Klima i appen: luftfuktighet styrer dusjing, målte tall til AI, frostvarsel fra balkongen, klimakort | 6 | 16, 18 | – | ⬜ |
+| 19a | Målt luftfuktighet styrer dusjing, og målte tall til AI-plan, plassering og diagnose | 6 | 16, 18 | worker-13 (Sonnet) | 🔄 |
+| 19b | Klimakort per sted og på plantesiden, og frostvarsel målt på balkongen | 6 | 16, 18 | worker-14 (Sonnet) | ✅ |
 | 20 | Temperaturfaktor ved store avvik (valgfritt, avklares med brukeren) | 6 | 18 | – | ⏸ |
 
 ## Oppgavene i detalj
@@ -142,7 +143,7 @@ Koordinatoren har lagt inn grunnlaget på `main`: tabellene `netatmo_accounts` o
 - Les `CLAUDE.md`. **Ikke commit, ikke push.** Endringene blir liggende i worktreen. Koordinatoren fører dem inn.
 - Jobb bare i din egen worktree. Rør ikke andres filer. Felles filer (`src/server/index.ts`, `src/client/main.tsx`, `src/client/Layout.tsx`, `src/client/lib/api.ts`) får bare små tillegg for å koble inn ditt.
 - **Skjema:** Bare én arbeider per runde kan endre `schema.ts`. I runde 1 og 2 var det worker-3, i runde 3 er det worker-5. Kjør `pnpm db:generate` i din worktree og si fra i rapporten. Koordinatoren nummererer migreringen på nytt hvis det trengs.
-- **Oppsett i worktree:** `pnpm install`, kopier `.env` fra hovedmappen og sett egne porter (worker-1: `PORT=8041`, web 5174; worker-2: 8042/5175; worker-3: 8043/5176; worker-4: 8044/5177; worker-5: 8045/5178; worker-6: 8046/5179; worker-7: 8047/5180; worker-8: 8048/5181; worker-9: 8049/5182; worker-10: 8050/5183; worker-11: 8051/5184; worker-12: 8052/5185) og `IMAGE_DIR=/home/elin/_server_/planteapp2/img`. Start egen dev-server (`pnpm dev:api` og `pnpm exec vite --port <web>`), og stopp den når du er ferdig. Den lokale MySQL-databasen deles.
+- **Oppsett i worktree:** `pnpm install`, kopier `.env` fra hovedmappen og sett egne porter (worker-1: `PORT=8041`, web 5174; worker-2: 8042/5175; worker-3: 8043/5176; worker-4: 8044/5177; worker-5: 8045/5178; worker-6: 8046/5179; worker-7: 8047/5180; worker-8: 8048/5181; worker-9: 8049/5182; worker-10: 8050/5183; worker-11: 8051/5184; worker-12: 8052/5185; worker-13: 8053/5186; worker-14: 8054/5187) og `IMAGE_DIR=/home/elin/_server_/planteapp2/img`. Start egen dev-server (`pnpm dev:api` og `pnpm exec vite --port <web>`), og stopp den når du er ferdig. Den lokale MySQL-databasen deles.
 - **Innlogging i tester:** lag en session i `planteapp_sessions` (`id = sha256(token)` hex, bruker `elin91sim@gmail.com`), send cookien `planteapp_session=<token>`, og slett den etterpå. Data du endrer under testing skal settes tilbake (sjekk antall rader før og etter).
 - Skriv kode som ligner den som finnes. All tekst i appen er norsk bokmål. Venstre-/høyrehånd: knapper på tommelsiden, tekst alltid venstrestilt (`HandedRow`).
 - Ferdig betyr: `pnpm typecheck` og `pnpm build` er grønne, og funksjonen er testet mot API-et (og i nettleser hvis mulig, Playwright finnes i `~/.npm/_npx/e41f203b7505f1fb/node_modules/playwright`).
@@ -171,3 +172,6 @@ Koordinatoren har lagt inn grunnlaget på `main`: tabellene `netatmo_accounts` o
 - 2026-11-02: #17 ferdig (mot mockede svar; ekte test når #16 og #18 er inne).
 - 2026-11-02: #18 ferdig (mot lagrede svar; antakelsene om dagstidsstempel og døgnsnitt verifiseres med ekte data). Bare #16 gjenstår i runde 5.
 - 2026-11-02: #16 ferdig. Runde 5 er ferdig; ekte tilkobling testes i prod. Runde 6 (#19) venter på ekte data.
+- 2026-11-02: Data sjekket (ett år, snitt mellom min og maks). Runde 6 startet: worker-13 (Sonnet) #19a, worker-14 (Sonnet) #19b. Grense for tørr luft satt til 45 % fordi inneluften er 33–43 %.
+- 2026-11-02: Døgnskillet bekreftet mot Netatmo-appen (Soverom 1. nov: 21,3 / 22,2 °C). Begge antakelsene i #18 stemmer.
+- 2026-11-02: #19b ferdig.

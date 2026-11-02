@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Droplets, MapPin, Snowflake } from 'lucide-reac
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { HandedRow } from '../components';
+import { temp1, useMeasured } from '../lib/climate';
 import { capitalize, daysBetween, relativeDay, undoEvents, useCompleteTasks } from '../lib/tasks';
 import { deg, symbolInfo, useWeather, type DayWeather } from '../lib/weather';
 
@@ -22,6 +23,7 @@ export function WeatherCard({ today, showToast }: { today: string; showToast: (m
   const weather = useWeather();
   const complete = useCompleteTasks();
   const qc = useQueryClient();
+  const measured = useMeasured().data ?? [];
   const [open, setOpen] = useState(readOpen);
 
   const toggle = () => {
@@ -68,8 +70,24 @@ export function WeatherCard({ today, showToast }: { today: string; showToast: (m
     );
   }
 
+  const measuredFrost = measured.filter((m) => m.minTempToday != null && m.minTempToday <= 0);
+
   return (
     <div className="space-y-2">
+      {measuredFrost.length > 0 && (
+        <div role="alert" className="flex items-start gap-3 rounded-3xl bg-alert-bg p-4 text-alert">
+          <Snowflake size={20} aria-hidden className="mt-0.5 shrink-0" />
+          <div className="font-medium">
+            <p>Frost målt i natt</p>
+            {measuredFrost.map((m) => (
+              <p key={m.locationId} className="text-sm font-normal">
+                {m.name} målte {temp1(m.minTempToday!)} °C. Ta med eller dekk til plantene som ikke tåler frost.
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
       {data.frost && (
         <div role="alert" className="flex items-start gap-3 rounded-3xl bg-alert-bg p-4 text-alert">
           <Snowflake size={20} aria-hidden className="mt-0.5 shrink-0" />
@@ -140,6 +158,16 @@ export function WeatherCard({ today, showToast }: { today: string; showToast: (m
                 <Day key={d.date} day={d} today={today} />
               ))}
             </ul>
+            {measured.length > 0 && (
+              <ul className="mt-3 space-y-1 text-sm">
+                {measured.map((m) => (
+                  <li key={m.locationId}>
+                    {m.name}: {m.temperature != null ? `${temp1(m.temperature)} °C nå` : 'ingen måling nå'}
+                    {m.minTempToday != null && `, laveste i natt ${temp1(m.minTempToday)} °C`} (målt)
+                  </li>
+                ))}
+              </ul>
+            )}
             <p className="mt-3 text-xs text-subtle">Værdata: MET Norway</p>
           </>
         )}

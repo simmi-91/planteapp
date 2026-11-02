@@ -308,12 +308,14 @@ export type NetatmoModule = {
   kind: 'inne' | 'ute';
   temperature: number | null;
   humidity: number | null;
+  minTempToday: number | null; // dashboard_data.min_temp (laveste siden midnatt)
+  maxTempToday: number | null;
   measuredAt: string | null; // ISO
   battery: number | null; // prosent, null for hovedstasjonen
   reachable: boolean;
 };
 
-type Dashboard = { time_utc?: number; Temperature?: number; Humidity?: number };
+type Dashboard = { time_utc?: number; Temperature?: number; Humidity?: number; min_temp?: number; max_temp?: number };
 type RawModule = {
   _id: string;
   type: string;
@@ -352,6 +354,8 @@ export function flattenStations(body: StationsDataBody): NetatmoModule[] {
         kind: t.kind,
         temperature: num(dash?.Temperature),
         humidity: num(dash?.Humidity),
+        minTempToday: num(dash?.min_temp),
+        maxTempToday: num(dash?.max_temp),
         measuredAt: time == null ? null : new Date(time * 1000).toISOString(),
         battery: isMain ? null : num(m.battery_percent),
         reachable: m.reachable !== false,

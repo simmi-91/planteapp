@@ -6,7 +6,9 @@ import { AiPlanButton } from '../components/AiPlanSheet';
 import { PhotoViewer } from '../components/PhotoViewer';
 import { PlantCareActions } from '../components/PlantCareActions';
 import { PlanExplanation } from '../components/PlanExplanation';
+import { ClimateCard } from '../components/ClimateCard';
 import { ApiError } from '../lib/api';
+import { useLocations } from '../lib/inventory';
 import { milestoneLabel, templateFor } from '../lib/milestones';
 import {
   formatDate,
@@ -147,6 +149,7 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
           {p.soil && <Info label="Jord">{p.soil}</Info>}
         </dl>
         {p.notes && <p className="mt-3 text-sm whitespace-pre-line">{p.notes}</p>}
+        {location && <PlantClimate location={location} />}
       </Card>
 
       <Card title="Pleieplan">
@@ -455,6 +458,12 @@ function Gallery({ photos, today, onView }: { photos: PlantPhoto[]; today: strin
       ))}
     </ol>
   );
+}
+
+/** Én linje med klimaet på stedet planten står (bare når det finnes data) */
+function PlantClimate({ location }: { location: { id: string; name: string } }) {
+  const full = useLocations().data?.find((l) => l.id === location.id);
+  return <ClimateCard location={{ ...location, netatmoModuleId: full?.netatmoModuleId }} variant="line" />;
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {

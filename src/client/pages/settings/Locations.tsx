@@ -1,3 +1,4 @@
+import { ClimateCard } from '../../components/ClimateCard';
 import { Home, Plus, Sun, TreePine } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -153,6 +154,7 @@ export function LocationsPage() {
             >
               <span />
             </HandedRow>
+            <ClimateCard location={loc} variant="chart" />
           </div>
         ))
       )}

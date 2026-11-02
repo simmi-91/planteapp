@@ -228,6 +228,8 @@ test('moduler: flater ut stasjon og moduler, bare typer med temperatur', () => {
     { t: 23.4, h: 38, b: null, r: true, at: new Date(1793600340 * 1000).toISOString() },
   );
   assert.deepEqual({ t: ute.temperature, h: ute.humidity, b: ute.battery }, { t: -1.2, h: 91, b: 64 });
+  assert.deepEqual([main.minTempToday, main.maxTempToday], [22.1, 24.0]);
+  assert.deepEqual([ute.minTempToday, ute.maxTempToday], [-2.5, 4.1]);
   // Utilgjengelig modul uten dashboard_data
   assert.deepEqual(
     { t: kontor.temperature, h: kontor.humidity, at: kontor.measuredAt, b: kontor.battery, r: kontor.reachable },

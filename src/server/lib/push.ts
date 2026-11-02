@@ -5,6 +5,7 @@ import { db } from '../db/client';
 import { pushSubscriptions, userSettings } from '../db/schema';
 import { env } from '../env';
 import { awayNow, dueTasks } from './due';
+import { measuredFrostFor } from './measured';
 import { dailySummary, shouldNotify, type PushPayload } from './notify';
 import { frostFor, frostLine } from './weather';
 
@@ -72,7 +73,9 @@ export async function pushTick(now = new Date()) {
         .where(and(eq(userSettings.userId, u.userId), or(isNull(userSettings.lastNotifiedOn), ne(userSettings.lastNotifiedOn, today))));
       if (res.affectedRows === 0) continue;
       const frost = await frostFor(u.userId).catch(() => null); // været er et tillegg, aldri en grunn til å miste varselet
-      const payload = dailySummary(await dueTasks(u.userId, today, today), frost && frostLine(frost, frost.plantCount, frost.timezone));
+      const measured = await measuredFrostFor(u.userId); // Netatmo er også et tillegg
+      const frostText = [frost && frostLine(frost, frost.plantCount, frost.timezone), measured].filter(Boolean).join('\n') || null;
+      const payload = dailySummary(await dueTasks(u.userId, today, today), frostText);
       if (payload) await sendToUser(u.userId, payload);
     } catch (err) {
       console.error(`push-tikk feilet for bruker ${u.userId}:`, err);

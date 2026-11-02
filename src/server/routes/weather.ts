@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AuthEnv } from '../auth/session';
 import { userToday } from '../lib/due';
+import { measuredPlaces } from '../lib/measured';
 import { computeForecast, fetchMet, frostFor, frostLine, rainSkippable, RAIN_LIMIT, reversePlace, searchPlaces, userPosition } from '../lib/weather';
 
 const coord = z.object({ lat: z.coerce.number().min(-90).max(90), lon: z.coerce.number().min(-180).max(180) });
@@ -27,6 +28,8 @@ export const weatherRoutes = new Hono<AuthEnv>()
       rain: { next24hMm: forecast.rain.next24hMm, skippable },
     });
   })
+  // Målt temperatur på ute-steder med Netatmo-modul. Tom liste uten tilkobling.
+  .get('/measured', async (c) => c.json({ places: await measuredPlaces(c.get('user').id) }))
   .get('/search', async (c) => {
     const q = (c.req.query('q') ?? '').trim();
     if (q.length < 2 || q.length > 100) return c.json({ error: 'Skriv minst to tegn' }, 400);

@@ -22,6 +22,8 @@ export type NetatmoModule = {
   kind: 'inne' | 'ute';
   temperature: number | null;
   humidity: number | null;
+  minTempToday: number | null;
+  maxTempToday: number | null;
   measuredAt: string | null;
   battery: number | null;
   reachable: boolean;

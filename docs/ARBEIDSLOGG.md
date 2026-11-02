@@ -5,6 +5,14 @@ Oppgavene og status står i `docs/PLAN.md`.
 
 ## 2026-11-02
 
+### #19b Klimakort og frost målt på balkongen (worker-14, Sonnet) ✅
+- **Klimakort** (`components/ClimateCard.tsx`, skalering i `src/shared/climateChart.ts`): siste 30 dager som min–maks-bånd med snittlinje og stiplet fuktighet, og «Akkurat nå» fra modulen. Sammenleggbart under hvert sted på Steder-siden, én linje på plantesiden («Klima i Stue: 22–26 °C, snitt 23,7 · fuktighet 38 %»).
+- **Frost målt i natt**: `NetatmoModule` har `minTempToday`/`maxTempToday` fra `dashboard_data`. `GET /weather/measured` (buffer 10 min, tom liste uten tilkobling) gir ute-steder med modul. Værkortet viser «Balkongen: 4,6 °C nå, laveste i natt −1,2 °C (målt)» og rødt varsel ved 0 °C eller lavere. Morgenvarselet får linjen «Balkongen målte −2 °C i natt».
+- **Testet**: tester for flating, målt-logikk, push-linje og grafskalering (98 totalt), Playwright 360px lys/mørk med syntetiske data og mockede svar. Data ryddet.
+- **Gjenstår**: ekte data i prod; `min_temp` i sanntidsdataene er ikke sett med ekte Netatmo-svar.
+- **Bekreftet 2026-11-02**: døgnskillet i #18 stemmer med Netatmo-appen (Soverom 1. nov 21,3 / 22,2 °C).
+
+
 ### #16 Netatmo-tilkobling (worker-10, Opus) ✅ – runde 5 ferdig
 - **`lib/netatmoCore.ts`** (uten db og env, testbar): AES-256-GCM-kryptering (`v1:iv:tag:chiffertekst`), fornyelse når tokenet utløper innen 5 min, ny refresh-token lagres med en gang, én fornyelse om gangen per bruker, ett nytt forsøk ved avvist token, `invalid_grant` → 401 og `lastError`. Authorize-URL, state-sjekk (tidskonstant) og flating av getstationsdata (NAMain, NAModule1 ute, NAModule4 inne).
 - **`lib/netatmo.ts`**: samme grensesnitt som før. `netatmoGet` returnerer hele JSON-svaret (`{ body, … }`). Tokens per bruker i `netatmo_accounts`.
