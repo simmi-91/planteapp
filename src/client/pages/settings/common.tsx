@@ -3,21 +3,19 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { BottomSheet } from '../../components';
 import { ApiError } from '../../lib/api';
-import { useHandedness } from '../../lib/hooks';
 import { errorBody } from '../../lib/inventory';
 
 export const field = 'mt-1 block w-full rounded-2xl bg-bg px-3 py-2.5 text-base';
 
-/** Tilbake til Innstillinger, tittel, og «+»-knapp under på tommelsiden (så tittelen ikke brytes) */
+/** Tilbake til Innstillinger, tittel, og «+»-knapp under til høyre (så tittelen ikke brytes) */
 export function SubPageHeader({ title, addLabel, onAdd }: { title: string; addLabel: string; onAdd: () => void }) {
-  const left = useHandedness() === 'left';
   return (
     <div className="space-y-2">
       <Link to="/innstillinger" className="-ml-1 inline-flex min-h-9 items-center gap-1 text-sm text-subtle">
         <ChevronLeft size={18} aria-hidden /> Innstillinger
       </Link>
       <h1 className="text-3xl font-bold">{title}</h1>
-      <div className={`flex ${left ? 'justify-start' : 'justify-end'}`}>
+      <div className="flex justify-end">
         <button
           onClick={onAdd}
           className="flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-on-primary"
@@ -54,7 +52,6 @@ export function LoadState({ query, empty }: { query: { isPending: boolean; isErr
 /** Opp/ned-knapper for rekkefølge */
 export function MoveButtons({ label, onMove, first, last }: { label: string; onMove: (dir: -1 | 1) => void; first: boolean; last: boolean }) {
   const btn = 'flex size-10 items-center justify-center rounded-full text-subtle disabled:opacity-25';
-  // Egen boks så HandedRow ikke speiler rekkefølgen: opp står alltid før ned
   return (
     <span className="flex">
       <button onClick={() => onMove(-1)} disabled={first} aria-label={`Flytt ${label} opp`} className={btn}>
@@ -143,11 +140,10 @@ export function SelectField<T extends string>({
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Av/på-bryter. Teksten venstrestilt, bryteren på tommelsiden. */
+/** Av/på-bryter. Teksten venstrestilt, bryteren til høyre. */
 export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
-  const left = useHandedness() === 'left';
   return (
-    <label className={`flex cursor-pointer items-center gap-3 py-1 ${left ? 'flex-row-reverse' : ''}`}>
+    <label className="flex cursor-pointer items-center gap-3 py-1">
       <span className="min-w-0 flex-1 text-sm font-medium">
         {label}
         {hint && <span className="block text-xs font-normal text-subtle">{hint}</span>}
@@ -190,7 +186,7 @@ export function TriState({ label, value, onChange }: { label: string; value: boo
 }
 
 /**
- * Bunnark med skjema. Innholdet ruller; knappene ligger fast nederst, Lagre på tommelsiden.
+ * Bunnark med skjema. Innholdet ruller; knappene ligger fast nederst, Lagre til høyre.
  * `confirm` erstatter skjemaet med en bekreftelse (f.eks. før sletting).
  */
 export function FormSheet({
@@ -212,7 +208,6 @@ export function FormSheet({
   confirm?: ReactNode;
   children: ReactNode;
 }) {
-  const left = useHandedness() === 'left';
   return (
     <BottomSheet title={title} onClose={onClose}>
       <h2 className="mb-3 text-lg font-semibold">{title}</h2>
@@ -229,7 +224,7 @@ export function FormSheet({
               {error}
             </p>
           )}
-          <div className={`mt-4 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+          <div className="mt-4 flex gap-2">
             {onDelete && (
               <button type="button" onClick={onDelete} disabled={saving} className="min-h-12 flex-1 rounded-full bg-alert-bg font-medium text-alert">
                 Slett
@@ -248,7 +243,7 @@ export function FormSheet({
   );
 }
 
-/** Bekreftelse i bunnarket: melding og to knapper, hovedvalget på tommelsiden */
+/** Bekreftelse i bunnarket: melding og to knapper, hovedvalget til høyre */
 export function Confirm({
   message,
   confirmLabel,
@@ -264,11 +259,10 @@ export function Confirm({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const left = useHandedness() === 'left';
   return (
     <div>
       <div className="space-y-2 text-sm">{message}</div>
-      <div className={`mt-5 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+      <div className="mt-5 flex gap-2">
         <button onClick={onCancel} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
           Tilbake
         </button>

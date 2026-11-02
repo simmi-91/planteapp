@@ -1,6 +1,5 @@
 import { Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useHandedness } from '../lib/hooks';
 import { frameStats, LIGHT_LEVELS, lightCategory, luxFromExposure, luxFromLuma, roundLux, scalePosition, seasonField, type LightLevel } from '../../shared/light';
 
 // Lysmåler i sonens skjema: bakkameraet måler lysstyrken i midten av bildet i ca. 2 sekunder.
@@ -36,7 +35,6 @@ function cameraError(err: unknown) {
 }
 
 export function LightMeter({ onUse, onClose }: { onUse: (r: LightReading) => void; onClose: () => void }) {
-  const left = useHandedness() === 'left';
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [state, setState] = useState<State>({ status: 'starting' });
@@ -114,7 +112,7 @@ export function LightMeter({ onUse, onClose }: { onUse: (r: LightReading) => voi
     setState({ status: 'result', result: { lux: roundLux(lux), level: lightCategory(lux), method: fromExposure ? 'exposure' : 'luma', clipped: avg('clipped') > 0.3 } });
   }
 
-  const row = `mt-4 flex gap-2 ${left ? 'flex-row-reverse' : ''}`;
+  const row = `mt-4 flex gap-2`;
   const field = seasonField(new Date().getMonth() + 1);
   const seasonText = field === 'luxSummer' ? 'Lux sommer' : 'Lux vinter';
 

@@ -3,20 +3,18 @@ import { Check, Leaf } from 'lucide-react';
 import { useState } from 'react';
 import { BottomSheet } from '../components';
 import { bulkCare, type BulkType } from '../lib/bulk';
-import { useHandedness } from '../lib/hooks';
 import { useFertilizers } from '../lib/tasks';
 
 export type PickPlant = { id: string; name: string; sub?: string | null; photoId: string | null };
 
 /** Plantrad i valgmodus: hele raden er en avkrysning */
 export function PlantPickRow({ plant, checked, onToggle }: { plant: PickPlant; checked: boolean; onToggle: () => void }) {
-  const left = useHandedness() === 'left';
   return (
     <button
       role="checkbox"
       aria-checked={checked}
       onClick={onToggle}
-      className={`flex min-h-14 w-full items-center gap-3 rounded-2xl p-2 text-left active:bg-muted ${left ? 'flex-row-reverse' : ''}`}
+      className="flex min-h-14 w-full items-center gap-3 rounded-2xl p-2 text-left active:bg-muted"
     >
       <span className="flex min-w-0 flex-1 items-center gap-3">
         {plant.photoId ? (
@@ -60,11 +58,10 @@ export function RoomPick({ ids, selected, onChange }: { ids: string[]; selected:
 
 /** Fast linje over bunnmenyen i valgmodus */
 export function BulkBar({ count, onCancel, onNext }: { count: number; onCancel: () => void; onNext: () => void }) {
-  const left = useHandedness() === 'left';
   return (
     <div className="fixed inset-x-0 z-20 bottom-[calc(4.75rem+env(safe-area-inset-bottom))]">
       <div className="mx-auto max-w-xl px-4">
-        <div className={`flex items-center gap-2 rounded-full bg-surface p-2 shadow-lg ${left ? 'flex-row-reverse' : ''}`}>
+        <div className="flex items-center gap-2 rounded-full bg-surface p-2 shadow-lg">
           <span className="min-w-0 flex-1 truncate px-3 text-sm">{count === 0 ? 'Velg planter' : `${count} ${count === 1 ? 'plante' : 'planter'} valgt`}</span>
           <button onClick={onCancel} className="min-h-11 shrink-0 rounded-full bg-muted px-4 text-sm font-medium">
             Avbryt
@@ -104,7 +101,6 @@ export function BulkSheet({
   onError: () => void;
 }) {
   const qc = useQueryClient();
-  const left = useHandedness() === 'left';
   const [type, setType] = useState<BulkType>('vanning');
   const [label, setLabel] = useState('');
   const [date, setDate] = useState(today);
@@ -177,7 +173,7 @@ export function BulkSheet({
           <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className={field} />
         </label>
       </div>
-      <div className={`mt-5 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+      <div className="mt-5 flex gap-2">
         <button onClick={onClose} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
           Avbryt
         </button>

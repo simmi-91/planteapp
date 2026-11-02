@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useHandedness } from '../lib/hooks';
 import { sendLearnAnswer, type LearnAnswer } from '../lib/plan';
 
 /** dry: etter vanning minst 2 dager før fristen. moist: etter utsett av vanning. */
@@ -42,7 +41,6 @@ export function LearnPrompt({
   /** Faktoren før svaret, så angre kan sette den tilbake */
   onLearned?: (scheduleId: string, previous: number) => void;
 }) {
-  const left = useHandedness() === 'left';
   const [thanks, setThanks] = useState<string | null>(null);
 
   useEffect(() => {
@@ -78,7 +76,7 @@ export function LearnPrompt({
         <div
           role="dialog"
           aria-label={q.text}
-          className={`pointer-events-auto flex items-center gap-3 rounded-3xl bg-surface p-3 shadow-lg ${left ? 'flex-row-reverse' : ''}`}
+          className="pointer-events-auto flex items-center gap-3 rounded-3xl bg-surface p-3 shadow-lg"
         >
           <div className="min-w-0 flex-1 pl-1 text-left">
             {thanks ? (
@@ -91,7 +89,7 @@ export function LearnPrompt({
             )}
           </div>
           {!thanks && (
-            <div className={`flex shrink-0 gap-1 ${left ? 'flex-row-reverse' : ''}`}>
+            <div className="flex shrink-0 gap-1">
               {q.options.map((o) => (
                 <button
                   key={o.label}

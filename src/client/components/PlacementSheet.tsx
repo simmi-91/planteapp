@@ -1,8 +1,7 @@
 import { LoaderCircle, MapPin } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { BottomSheet, HandedRow, Toast, type ToastData } from '../components';
+import { ActionRow, BottomSheet, Toast, type ToastData } from '../components';
 import { api } from '../lib/api';
-import { useHandedness } from '../lib/hooks';
 import { errorText } from '../lib/plantEdit';
 import { useCreateMilestone, useDeleteEvent, type PlantDetail } from '../lib/plants';
 
@@ -19,7 +18,6 @@ const FIT: Record<Fit, { label: string; className: string }> = {
 };
 
 export function PlacementButton({ data }: { data: PlantDetail }) {
-  const left = useHandedness() === 'left';
   const p = data.plant;
   const [open, setOpen] = useState(false);
   // Svaret beholdes mens siden er åpen, så arket ikke spør Gemini på nytt hver gang
@@ -71,7 +69,7 @@ export function PlacementButton({ data }: { data: PlantDetail }) {
 
   return (
     <>
-      <div className={`flex ${left ? 'justify-start' : 'justify-end'}`}>
+      <div className="flex justify-end">
         <button onClick={openSheet} className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface pr-4 pl-3 text-sm font-medium">
           <MapPin size={18} aria-hidden />
           Hvor kan den stå?
@@ -102,7 +100,7 @@ export function PlacementButton({ data }: { data: PlantDetail }) {
                   const current = z.zoneId === p.zoneId;
                   return (
                     <li key={z.zoneId} className={`rounded-2xl p-3 ${current ? 'bg-accent' : 'bg-bg'}`}>
-                      <HandedRow
+                      <ActionRow
                         actions={
                           current ? (
                             <span className="rounded-full bg-surface px-3 py-1 text-xs font-medium">Står her</span>
@@ -123,7 +121,7 @@ export function PlacementButton({ data }: { data: PlantDetail }) {
                         </p>
                         <p className="text-xs text-subtle">{z.locationName}</p>
                         <p className="mt-1 text-sm">{z.reason}</p>
-                      </HandedRow>
+                      </ActionRow>
                     </li>
                   );
                 })}
@@ -132,7 +130,7 @@ export function PlacementButton({ data }: { data: PlantDetail }) {
             </>
           )}
 
-          <div className={`mt-4 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+          <div className="mt-4 flex gap-2">
             <button onClick={() => setOpen(false)} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
               Lukk
             </button>

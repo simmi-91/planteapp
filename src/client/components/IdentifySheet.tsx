@@ -1,7 +1,6 @@
 import { Camera, Check, ImagePlus, LoaderCircle, ScanSearch, ScanText, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { BottomSheet } from '../components';
-import { useHandedness } from '../lib/hooks';
 import { identify, seedName, seedNotes, SOWING_LABELS, type Confidence, type IdentifyFill, type IdentifyKind, type Lifespan, type PlantId, type SeedPacket } from '../lib/identify';
 import { errorText } from '../lib/plantEdit';
 import { Toggle } from '../pages/settings/common';
@@ -18,7 +17,6 @@ type State = { status: 'loading' } | { status: 'error'; message: string } | { st
 
 /** De to knappene øverst i skjemaet. Arket åpnes når et bilde er valgt. */
 export function IdentifyButtons({ onApply }: { onApply: (fill: IdentifyFill) => void }) {
-  const left = useHandedness() === 'left';
   const [job, setJob] = useState<Job | null>(null);
 
   const pick = (kind: IdentifyKind) => (e: ChangeEvent<HTMLInputElement>) => {
@@ -31,8 +29,8 @@ export function IdentifyButtons({ onApply }: { onApply: (fill: IdentifyFill) => 
     setJob(null);
   };
 
-  // «Ta bilde» ligger nærmest tommelen
-  const dir = left ? '' : 'flex-row-reverse';
+  // «Ta bilde» ligger til høyre
+  const dir = 'flex-row-reverse';
   return (
     <>
       <div className="space-y-3">
@@ -92,7 +90,6 @@ function IdentifySheet({ job, onClose, onRetry, onApply }: { job: Job; onClose: 
     e.target.value = '';
     if (file) onRetry(file);
   };
-  const left = useHandedness() === 'left';
   const [state, setState] = useState<State>({ status: 'loading' });
   const [choice, setChoice] = useState(0);
   const [keepPhoto, setKeepPhoto] = useState(true);
@@ -122,7 +119,7 @@ function IdentifySheet({ job, onClose, onRetry, onApply }: { job: Job; onClose: 
     }
   }
 
-  const row = `mt-4 flex gap-2 ${left ? 'flex-row-reverse' : ''}`;
+  const row = `mt-4 flex gap-2`;
   const confidence = state.status === 'done' ? (state.plant ?? state.seed)!.confidence : null;
 
   return (
@@ -196,7 +193,6 @@ const meta = (latin: string | null, lifespan: Lifespan | null) => (
 );
 
 function PlantResult({ result, choice, onChoose }: { result: PlantId; choice: number; onChoose: (i: number) => void }) {
-  const left = useHandedness() === 'left';
   const options = [{ ...result, why: null as string | null }, ...result.alternatives];
   return (
     <div className="mt-4 space-y-3">
@@ -208,7 +204,7 @@ function PlantResult({ result, choice, onChoose }: { result: PlantId; choice: nu
             role="radio"
             aria-checked={choice === i}
             onClick={() => onChoose(i)}
-            className={`flex w-full items-start gap-3 rounded-2xl p-3 text-left ${choice === i ? 'bg-accent' : 'bg-bg'} ${left ? 'flex-row-reverse' : ''}`}
+            className={`flex w-full items-start gap-3 rounded-2xl p-3 text-left ${choice === i ? 'bg-accent' : 'bg-bg'}`}
           >
             <span className="min-w-0 flex-1">
               {i === 0 && <span className="block text-xs font-medium text-subtle">Forslag · {CONFIDENCE[result.confidence]}</span>}

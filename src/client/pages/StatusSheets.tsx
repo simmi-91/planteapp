@@ -2,7 +2,6 @@ import { Archive, ArchiveRestore, Moon, Pencil, Sunrise, type LucideIcon } from 
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { BottomSheet } from '../components';
-import { useHandedness } from '../lib/hooks';
 import { formatDate, usePlantStatus, type PlantDetail, type StatusAction } from '../lib/plants';
 
 // Arkiv og dvale på plantesiden. Hver handling blir en milepæl i loggen og kan settes tilbake ved å slette den.
@@ -44,13 +43,12 @@ const actions: Record<StatusAction, { label: string; icon: LucideIcon; title: st
 const available = ({ plant: p }: PlantDetail): StatusAction[] =>
   p.archivedAt ? ['unarchive'] : p.status === 'dvale' ? ['wake', 'archive'] : ['dormancy', 'archive'];
 
-/** Knappene for arkiv og dvale, på tommelsiden */
+/** Knappene for arkiv og dvale, til høyre */
 export function StatusActions({ data }: { data: PlantDetail }) {
-  const left = useHandedness() === 'left';
   const [open, setOpen] = useState<StatusAction | null>(null);
   return (
     <>
-      <div className={`flex flex-wrap gap-2 ${left ? 'justify-start' : 'justify-end'}`}>
+      <div className="flex flex-wrap justify-end gap-2">
         <Link
           to={`/planter/${data.plant.id}/rediger`}
           className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface pr-4 pl-3 text-sm font-medium"
@@ -84,7 +82,6 @@ const errorText = (e: unknown) => {
 
 function StatusSheet({ data, action, onClose }: { data: PlantDetail; action: StatusAction; onClose: () => void }) {
   const { plant: p, today, wakeSuggestion } = data;
-  const left = useHandedness() === 'left';
   const mutation = usePlantStatus(p.id);
   const a = actions[action];
   const [date, setDate] = useState(today);
@@ -145,7 +142,7 @@ function StatusSheet({ data, action, onClose }: { data: PlantDetail; action: Sta
           </label>
           {mutation.isError && <p className="text-sm text-alert">{errorText(mutation.error)}</p>}
         </div>
-        <div className={`mt-5 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+        <div className="mt-5 flex gap-2">
           <button type="button" onClick={onClose} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
             Avbryt
           </button>

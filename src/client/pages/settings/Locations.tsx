@@ -2,7 +2,7 @@ import { ClimateCard } from '../../components/ClimateCard';
 import { Home, Plus, Sun, TreePine } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { HandedRow } from '../../components';
+import { ActionRow } from '../../components';
 import { lightCategory, typicalLux } from '../../../shared/light';
 import { addReading, lightReadingsKey, useLightReadings, type NewReading } from '../../lib/lightReadings';
 import { LightLog } from '../../components/LightLog';
@@ -80,7 +80,7 @@ export function LocationsPage() {
       ) : (
         list.map((loc, i) => (
           <div key={loc.id} className="rounded-3xl bg-surface p-4">
-            <HandedRow
+            <ActionRow
               actions={
                 <MoveButtons
                   label={loc.name}
@@ -108,12 +108,12 @@ export function LocationsPage() {
                     .join(' · ')}
                 </p>
               </button>
-            </HandedRow>
+            </ActionRow>
 
             <ul className="mt-3 space-y-1 border-t border-muted pt-2">
               {loc.zones.map((z, j) => (
                 <li key={z.id}>
-                  <HandedRow
+                  <ActionRow
                     actions={
                       <MoveButtons
                         label={z.name}
@@ -137,12 +137,12 @@ export function LocationsPage() {
                       </p>
                       {zoneSummary(z) && <p className="truncate text-sm text-subtle">{zoneSummary(z)}</p>}
                     </button>
-                  </HandedRow>
+                  </ActionRow>
                 </li>
               ))}
               {loc.zones.length === 0 && <li className="py-1 text-sm text-subtle">Ingen soner ennå.</li>}
             </ul>
-            <HandedRow
+            <ActionRow
               actions={
                 <button
                   onClick={() => setSheet({ kind: 'zone', locationId: loc.id })}
@@ -153,7 +153,7 @@ export function LocationsPage() {
               }
             >
               <span />
-            </HandedRow>
+            </ActionRow>
             <ClimateCard location={loc} variant="chart" />
           </div>
         ))
@@ -366,7 +366,7 @@ function ZoneSheet({ locationId, item, onClose }: { locationId: string; item?: Z
         options={LIGHT_LEVELS.map((l) => ({ value: l, label: lightLabel[l] }))}
         onChange={set('lightLevel')}
       />
-      <HandedRow
+      <ActionRow
         actions={
           <button type="button" onClick={() => setMeter(true)} className="flex min-h-11 items-center gap-1.5 rounded-full bg-muted pr-4 pl-3 text-sm font-medium">
             <Sun size={18} aria-hidden /> Mål lys
@@ -374,7 +374,7 @@ function ZoneSheet({ locationId, item, onClose }: { locationId: string; item?: Z
         }
       >
         <span className="text-xs text-subtle">Eller mål med kameraet</span>
-      </HandedRow>
+      </ActionRow>
       <LightLog zoneId={item?.id} pending={pending.length} />
       <div className="grid grid-cols-2 gap-3">
         <SelectField label="Vindusretning" value={f.windowDirection} options={WINDOW_DIRECTIONS} onChange={set('windowDirection')} />

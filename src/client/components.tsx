@@ -1,9 +1,19 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useHandedness } from './lib/hooks';
 
+/** Tekst til venstre, knapper til høyre. Brukes overalt der håndvalget ikke gjelder. */
+export function ActionRow({ children, actions }: { children: ReactNode; actions: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1">{children}</div>
+      <div className="flex shrink-0 items-center gap-1">{actions}</div>
+    </div>
+  );
+}
+
 /**
- * Rad der `actions` havner på tommelsiden (høyre for høyrehendte, venstre for venstrehendte).
- * Brukes for oppgaverader så avkrysningen alltid er nær tommelen. Teksten er venstrestilt uansett.
+ * Som ActionRow, men knappene havner på tommelsiden etter håndvalget i Innstillinger.
+ * Bare for avkrysning og utsett på oppgavene på I dag (brukeren holder mobilen i den andre hånden når hun vanner).
  */
 export function HandedRow({ children, actions }: { children: ReactNode; actions: ReactNode }) {
   const left = useHandedness() === 'left';
@@ -17,9 +27,8 @@ export function HandedRow({ children, actions }: { children: ReactNode; actions:
 
 export type ToastData = { id: number; message: string; onUndo?: () => void };
 
-/** Melding nederst, rett over bunnmenyen. Forsvinner etter 6 sekunder. «Angre» ligger på tommelsiden. */
+/** Melding nederst, rett over bunnmenyen. Forsvinner etter 6 sekunder. «Angre» står til høyre. */
 export function Toast({ toast, onClose }: { toast: ToastData | null; onClose: () => void }) {
-  const left = useHandedness() === 'left';
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(onClose, 6000);
@@ -35,7 +44,7 @@ export function Toast({ toast, onClose }: { toast: ToastData | null; onClose: ()
       {toast && (
         <div className="mx-auto max-w-xl px-4">
           <div
-            className={`pointer-events-auto flex items-center gap-3 rounded-full bg-primary py-2 text-on-primary shadow-lg ${left ? 'flex-row-reverse pr-5 pl-2' : 'pr-2 pl-5'}`}
+            className={`pointer-events-auto flex items-center gap-3 rounded-full bg-primary py-2 text-on-primary shadow-lg pr-2 pl-5`}
           >
             <span className="min-w-0 flex-1 truncate text-sm">{toast.message}</span>
             {toast.onUndo && (

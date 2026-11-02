@@ -1,15 +1,13 @@
 import { Plane } from 'lucide-react';
-import { useHandedness } from '../lib/hooks';
 import { usePlantVacation, type PlantDetail } from '../lib/plants';
 
 /** «Ferie / vanningssystem» på plantesiden: ingen vanning på I dag mens den er på */
 export function VacationButton({ data }: { data: PlantDetail }) {
-  const left = useHandedness() === 'left';
   const { plant: p, pot } = data;
   const mutation = usePlantVacation(p.id);
   const on = mutation.isPending ? !!mutation.variables : p.onVacation;
   return (
-    <div className={`flex flex-col gap-1 ${left ? 'items-start' : 'items-end'}`}>
+    <div className="flex flex-col items-end gap-1">
       <button
         role="switch"
         aria-checked={on}

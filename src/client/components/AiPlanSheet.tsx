@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import { BottomSheet, HandedRow } from '../components';
+import { ActionRow, BottomSheet } from '../components';
 import { aiErrorText, draftAiPlan, generateAiPlan, monthName, useApplyAiPlan, type AiPlan, type DiffItem, type DraftInput, type PlanTask } from '../lib/aiPlan';
-import { useHandedness } from '../lib/hooks';
 import { formatDate } from '../lib/plants';
 import { capitalize } from '../lib/tasks';
 import { taskTypes } from '../lib/taskTypes';
@@ -16,7 +15,7 @@ export function AiPlanButton({ plantId, plantName, aiPlanAt, today }: { plantId:
   const [open, setOpen] = useState(false);
   return (
     <div className="mt-4 border-t border-muted pt-3">
-      <HandedRow
+      <ActionRow
         actions={
           <button onClick={() => setOpen(true)} className="flex min-h-11 items-center gap-1 rounded-full bg-muted pr-4 pl-3 text-sm font-medium">
             <Sparkles size={16} aria-hidden /> {aiPlanAt ? 'Lag ny plan' : 'Lag AI-plan'}
@@ -24,7 +23,7 @@ export function AiPlanButton({ plantId, plantName, aiPlanAt, today }: { plantId:
         }
       >
         <p className="text-sm text-subtle">{aiPlanAt ? `AI-plan fra ${formatDate(aiPlanAt, today)}` : 'Få intervaller tilpasset arten og der den står.'}</p>
-      </HandedRow>
+      </ActionRow>
       {open && <AiPlanSheet plantId={plantId} plantName={plantName} onClose={() => setOpen(false)} />}
     </div>
   );
@@ -32,7 +31,6 @@ export function AiPlanButton({ plantId, plantName, aiPlanAt, today }: { plantId:
 
 /** Forslag fra AI som forskjell mot nåværende plan. Ingenting lagres før «Bruk planen». `reason` er f.eks. id til milepælen som utløste det. */
 export function AiPlanSheet({ plantId, plantName, reason, onClose }: { plantId: string; plantName: string; reason?: string; onClose: () => void }) {
-  const left = useHandedness() === 'left';
   const query = useQuery({
     queryKey: ['ai-plan', plantId, reason ?? ''],
     queryFn: () => generateAiPlan(plantId, reason),
@@ -128,7 +126,7 @@ export function AiPlanSheet({ plantId, plantName, reason, onClose }: { plantId: 
         )
       )}
 
-      <div className={`mt-5 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+      <div className="mt-5 flex gap-2">
         <button type="button" onClick={onClose} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
           Avbryt
         </button>
@@ -147,10 +145,9 @@ export function AiPlanSheet({ plantId, plantName, reason, onClose }: { plantId: 
 
 function DiffRow({ item: d, checked, onToggle }: { item: DiffItem; checked: boolean; onToggle: () => void }) {
   const { label, icon: Icon } = taskTypes[d.part];
-  // Avkrysningen på tommelsiden; teksten venstrestilt
-  const left = useHandedness() === 'left';
+  // Avkrysningen til høyre; teksten venstrestilt
   return (
-    <label className={`flex cursor-pointer items-start gap-3 rounded-2xl bg-bg p-3 ${left ? 'flex-row-reverse' : ''} ${checked ? '' : 'opacity-60'}`}>
+    <label className={`flex cursor-pointer items-start gap-3 rounded-2xl bg-bg p-3 ${checked ? '' : 'opacity-60'}`}>
       <span className="min-w-0 flex-1">
         <span className="block">
           <Icon size={14} aria-hidden className="mr-1 inline align-[-2px]" />
@@ -185,7 +182,7 @@ export function AiDraftButton({ input, onPlan }: { input: () => DraftInput | str
   }
   return (
     <div className="space-y-2">
-      <HandedRow
+      <ActionRow
         actions={
           <button type="button" onClick={run} disabled={state.busy} className="flex min-h-11 items-center gap-1 rounded-full bg-muted pr-4 pl-3 text-sm font-medium disabled:opacity-60">
             <Sparkles size={16} aria-hidden className={state.busy ? 'animate-pulse' : ''} /> {state.busy ? 'Spør AI …' : 'Foreslå plan med AI'}
@@ -193,7 +190,7 @@ export function AiDraftButton({ input, onPlan }: { input: () => DraftInput | str
         }
       >
         <p className="text-sm text-subtle">Ut fra art, sone og potte.</p>
-      </HandedRow>
+      </ActionRow>
       {state.error && (
         <p role="alert" className="rounded-2xl bg-alert-bg px-3 py-2 text-sm text-alert">
           {state.error}

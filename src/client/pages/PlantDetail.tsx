@@ -1,7 +1,7 @@
 import { ArrowLeft, Flag, Leaf, Plus, Stethoscope } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { HandedRow } from '../components';
+import { ActionRow } from '../components';
 import { AiPlanButton } from '../components/AiPlanSheet';
 import { PhotoViewer } from '../components/PhotoViewer';
 import { PlantCareActions } from '../components/PlantCareActions';
@@ -186,7 +186,7 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
 
       <div className="rounded-3xl bg-surface p-4">
         <div className="mb-3">
-          <HandedRow
+          <ActionRow
             actions={
               !archived && (
                 <>
@@ -203,7 +203,7 @@ function Detail({ data, onView }: { data: PlantDetail; onView: (photoId: string)
             }
           >
             <h2 className="font-semibold">Logg</h2>
-          </HandedRow>
+          </ActionRow>
         </div>
         <Log events={data.events} today={today} onOpen={setEditing} />
       </div>

@@ -2,7 +2,6 @@ import { ArrowLeft } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { BottomSheet } from '../components';
 import { AiPlanSheet } from '../components/AiPlanSheet';
-import { useHandedness } from '../lib/hooks';
 import { CUSTOM, milestoneLabel, POT_MATERIALS, TEMPLATES, templateFor, type MilestoneTemplate } from '../lib/milestones';
 import {
   formatDate,
@@ -167,11 +166,10 @@ function ActionChips({ keys, selected, onToggle }: { keys: string[]; selected: s
   );
 }
 
-/** Avbryt og hovedknappen; hovedknappen på tommelsiden */
+/** Avbryt og hovedknappen; hovedknappen til høyre */
 function SheetButtons({ onCancel, cancelLabel = 'Avbryt', children }: { onCancel: () => void; cancelLabel?: string; children: ReactNode }) {
-  const left = useHandedness() === 'left';
   return (
-    <div className={`mt-5 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+    <div className="mt-5 flex gap-2">
       <button type="button" onClick={onCancel} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
         {cancelLabel}
       </button>

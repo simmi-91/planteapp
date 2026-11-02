@@ -21,7 +21,7 @@ export function useUpdateSettings() {
   });
 }
 
-/** Venstrehånd: handlingsknapper (avkrysning, utsett, +) på venstre side. */
+/** Hånden mobilen holdes i når man vanner. Gjelder bare avkrysning, utsett og sveip på oppgavene på I dag (HandedRow, Swipeable). */
 export function useHandedness() {
   return useSettings().data?.handedness ?? 'right';
 }

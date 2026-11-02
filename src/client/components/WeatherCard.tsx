@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, Droplets, MapPin, Snowflake } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { HandedRow } from '../components';
+import { ActionRow } from '../components';
 import { temp1, useMeasured } from '../lib/climate';
 import { capitalize, daysBetween, relativeDay, undoEvents, useCompleteTasks } from '../lib/tasks';
 import { deg, symbolInfo, useWeather, type DayWeather } from '../lib/weather';
@@ -97,7 +97,7 @@ export function WeatherCard({ today, showToast }: { today: string; showToast: (m
 
       {showRain && (
         <div className="rounded-3xl bg-surface p-4">
-          <HandedRow
+          <ActionRow
             actions={
               <button
                 onClick={skip}
@@ -115,7 +115,7 @@ export function WeatherCard({ today, showToast }: { today: string; showToast: (m
                 {skipPlants === 1 ? 'uteplante' : 'uteplanter'}?
               </span>
             </p>
-          </HandedRow>
+          </ActionRow>
         </div>
       )}
 

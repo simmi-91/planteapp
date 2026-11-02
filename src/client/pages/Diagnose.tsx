@@ -13,7 +13,6 @@ import {
   type DiagnosisResult,
   type Severity,
 } from '../lib/diagnose';
-import { useHandedness } from '../lib/hooks';
 import { errorText } from '../lib/plantEdit';
 import { usePlant } from '../lib/plants';
 
@@ -31,7 +30,6 @@ export function DiagnosePage() {
   const plant = usePlant(id);
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const left = useHandedness() === 'left';
 
   const [picked, setPicked] = useState<Picked[]>([]);
   const [description, setDescription] = useState('');
@@ -181,7 +179,7 @@ export function DiagnosePage() {
               </p>
               {saved.photos > 0 && <p>{saved.photos === 1 ? 'Bildet' : `De ${saved.photos} bildene`} ligger nå i plantens bildegalleri.</p>}
               {saved.expired && <p>Bildene var slettet fra serveren (eldre enn et døgn), så bare teksten ble lagret.</p>}
-              <div className={`flex ${left ? '' : 'justify-end'}`}>
+              <div className="flex justify-end">
                 <Link to={`/planter/${id}`} className="flex min-h-11 items-center rounded-full bg-primary px-5 font-semibold text-on-primary">
                   Til planten
                 </Link>
@@ -189,7 +187,7 @@ export function DiagnosePage() {
             </div>
           ) : (
             <div className="space-y-2">
-              <div className={`flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+              <div className="flex gap-2">
                 <button onClick={restart} disabled={saving} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
                   Ny analyse
                 </button>
@@ -208,9 +206,8 @@ export function DiagnosePage() {
   );
 }
 
-/** «Ta bilde» åpner kameraet på mobil, nærmest tommelen; «Velg bilde» åpner galleriet */
+/** «Ta bilde» åpner kameraet på mobil, til høyre; «Velg bilde» åpner galleriet */
 function PhotoButtons({ onFiles, disabled }: { onFiles: (files: File[]) => void; disabled: boolean }) {
-  const left = useHandedness() === 'left';
   const pick = (e: ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
     e.target.value = '';
@@ -218,7 +215,7 @@ function PhotoButtons({ onFiles, disabled }: { onFiles: (files: File[]) => void;
   };
   const btn = `flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-muted px-3 text-sm font-medium whitespace-nowrap ${disabled ? 'pointer-events-none opacity-60' : ''}`;
   return (
-    <div className={`flex gap-2 ${left ? '' : 'flex-row-reverse'}`}>
+    <div className="flex gap-2 flex-row-reverse">
       <label className={btn}>
         <Camera size={18} aria-hidden /> Ta bilde
         <input type="file" accept="image/*" capture="environment" onChange={pick} className="sr-only" />
@@ -289,7 +286,6 @@ type ChatProps = {
 
 /** Oppfølgingsspørsmål. Klienten holder samtalen og sender hele historikken hver gang. */
 function Chat({ plantId, followUp, messages, setMessages, locked }: ChatProps) {
-  const left = useHandedness() === 'left';
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -355,9 +351,9 @@ function Chat({ plantId, followUp, messages, setMessages, locked }: ChatProps) {
       {error && <ErrorBox>{error}</ErrorBox>}
       {full && <p className="text-sm text-subtle">Samtalen er full. Lagre i loggen, eller start en ny analyse.</p>}
       {!locked && !full && (
-        // Fast over bunnmenyen, Send på tommelsiden
+        // Fast over bunnmenyen, Send til høyre
         <form onSubmit={send} className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-4 bg-bg/95 px-4 py-2 backdrop-blur">
-          <div className={`flex items-end gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+          <div className="flex items-end gap-2">
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}

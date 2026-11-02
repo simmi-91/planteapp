@@ -2,7 +2,6 @@ import { AlertTriangle, BatteryLow, Check, ChevronLeft, CircleCheck, Copy, Link2
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { BottomSheet, Toast, type ToastData } from '../../components';
-import { useHandedness } from '../../lib/hooks';
 import { useLocations, type Location } from '../../lib/inventory';
 import {
   minutesAgo,
@@ -33,7 +32,6 @@ const dateTime = (iso: string | null) =>
 /** Kodeboks med «Kopier»-knapp. Teksten brytes så den ikke gir sidescroll på 360 px. */
 function CodeBox({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
-  const left = useHandedness() === 'left';
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
@@ -51,7 +49,7 @@ function CodeBox({ text, label }: { text: string; label: string }) {
   return (
     <div className="space-y-2 rounded-2xl bg-bg p-3">
       <code className="block text-left text-sm break-all">{text}</code>
-      <div className={`flex ${left ? 'justify-start' : 'justify-end'}`}>
+      <div className="flex justify-end">
         <button
           onClick={copy}
           aria-label={`Kopier ${label}`}
@@ -142,7 +140,6 @@ function TokenAlternative({ onDone }: { onDone: () => void }) {
   const [token, setToken] = useState('');
   const [error, setError] = useState<string | null>(null);
   const save = useNetatmoToken();
-  const left = useHandedness() === 'left';
   async function submit() {
     setError(null);
     try {
@@ -178,7 +175,7 @@ function TokenAlternative({ onDone }: { onDone: () => void }) {
           />
         </label>
         {error && <Notice tone="error">{error}</Notice>}
-        <div className={`flex ${left ? 'justify-start' : 'justify-end'}`}>
+        <div className="flex justify-end">
           <button
             onClick={submit}
             disabled={!token.trim() || save.isPending}
@@ -290,7 +287,6 @@ function LocationPicker({ location, modules, onSaved }: { location: Location; mo
 }
 
 function Connected({ status, say }: { status: NetatmoStatus; say: (m: string) => void }) {
-  const left = useHandedness() === 'left';
   const modulesQ = useNetatmoModules(true);
   const locationsQ = useLocations();
   const sync = useNetatmoSync();
@@ -342,7 +338,7 @@ function Connected({ status, say }: { status: NetatmoStatus; say: (m: string) =>
             </a>
           </>
         )}
-        <div className={`flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+        <div className="flex gap-2">
           <button onClick={() => setConfirmOff(true)} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
             Koble fra
           </button>

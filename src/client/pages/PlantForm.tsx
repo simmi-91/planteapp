@@ -6,7 +6,6 @@ import { AiDraftButton } from '../components/AiPlanSheet';
 import { IdentifyButtons } from '../components/IdentifySheet';
 import type { AiPlan } from '../lib/aiPlan';
 import { api } from '../lib/api';
-import { useHandedness } from '../lib/hooks';
 import type { IdentifyFill } from '../lib/identify';
 import { intOrNull, POT_MATERIALS, str, textOrNull, useLocations, usePots } from '../lib/inventory';
 import {
@@ -152,7 +151,6 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
 function PlantForm({ data }: { data?: PlantEditData }) {
   const navigate = useNavigate();
   const invalidate = useInvalidatePlant();
-  const left = useHandedness() === 'left';
   const locations = useLocations().data ?? [];
   const pots = usePots().data ?? [];
   const plantId = data?.plant.id;
@@ -505,9 +503,9 @@ function PlantForm({ data }: { data?: PlantEditData }) {
           {error}
         </p>
       )}
-      {/* Fast over bunnmenyen, Lagre på tommelsiden */}
+      {/* Fast over bunnmenyen, Lagre til høyre */}
       <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 -mx-4 bg-bg/95 px-4 py-2 backdrop-blur">
-        <div className={`flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+        <div className="flex gap-2">
           <Link to={plantId ? `/planter/${plantId}` : '/planter'} className="flex min-h-12 flex-1 items-center justify-center rounded-full bg-muted font-medium">
             Avbryt
           </Link>
@@ -535,12 +533,11 @@ function PhotoPicker({ onFiles, busy }: { onFiles: (files: File[]) => void; busy
     e.target.value = '';
     if (files.length) onFiles(files);
   };
-  const left = useHandedness() === 'left';
   const btn = `flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-muted px-3 text-sm font-medium whitespace-nowrap ${busy ? 'pointer-events-none opacity-60' : ''}`;
-  // «Ta bilde» (mest brukt) nærmest tommelen
+  // «Ta bilde» (mest brukt) til høyre
   return (
     <div className="space-y-1">
-      <div className={`flex gap-2 ${left ? '' : 'flex-row-reverse'}`}>
+      <div className="flex gap-2 flex-row-reverse">
         <label className={btn}>
           <Camera size={18} aria-hidden /> Ta bilde
           <input type="file" accept="image/*" capture="environment" onChange={pick} className="sr-only" />
@@ -558,7 +555,6 @@ function PhotoPicker({ onFiles, busy }: { onFiles: (files: File[]) => void; busy
 /** Redigering: bilder lastes opp, settes som forside og slettes med en gang (ikke ved Lagre) */
 function PhotoManager({ plantId, initial, cover: initialCover }: { plantId: string; initial: { id: string }[]; cover: string | null }) {
   const invalidate = useInvalidatePlant();
-  const left = useHandedness() === 'left';
   const [list, setList] = useState(initial.map((p) => p.id));
   const [cover, setCoverState] = useState(initialCover);
   const [busy, setBusy] = useState(false);
@@ -622,7 +618,7 @@ function PhotoManager({ plantId, initial, cover: initialCover }: { plantId: stri
           {confirmDelete ? (
             <>
               <p className="mt-4 text-sm">Slette bildet? Det kan ikke angres.</p>
-              <div className={`mt-3 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+              <div className="mt-3 flex gap-2">
                 <button type="button" onClick={() => setConfirmDelete(false)} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
                   Tilbake
                 </button>
@@ -644,7 +640,7 @@ function PhotoManager({ plantId, initial, cover: initialCover }: { plantId: stri
               </div>
             </>
           ) : (
-            <div className={`mt-4 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+            <div className="mt-4 flex gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}

@@ -1,5 +1,5 @@
 import { RotateCcw } from 'lucide-react';
-import { HandedRow } from '../components';
+import { ActionRow } from '../components';
 import { describePlan, usePlantPlan, useResetLearning } from '../lib/plan';
 import { taskTypes } from '../lib/taskTypes';
 
@@ -19,7 +19,7 @@ export function PlanExplanation({ plantId }: { plantId: string }) {
         const { label, icon: Icon } = taskTypes[taskType];
         return (
           <li key={scheduleId}>
-            <HandedRow
+            <ActionRow
               actions={
                 e.learnedFactor !== 1 && (
                   <button
@@ -36,7 +36,7 @@ export function PlanExplanation({ plantId }: { plantId: string }) {
                 <Icon size={14} aria-hidden /> {(taskType === 'egen' && customLabel) || label}
               </p>
               <p className="text-sm text-subtle">{describePlan(e)}</p>
-            </HandedRow>
+            </ActionRow>
           </li>
         );
       })}

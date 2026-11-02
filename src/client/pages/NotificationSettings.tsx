@@ -1,5 +1,5 @@
 import { Bell, Send } from 'lucide-react';
-import { HandedRow } from '../components';
+import { ActionRow } from '../components';
 import { useSettings, useUpdateSettings } from '../lib/hooks';
 import { pushSupported, useDisablePush, useEnablePush, usePushSubscription, useTestPush } from '../lib/push';
 
@@ -31,7 +31,7 @@ export function NotificationSettings() {
         <p className="text-sm">Denne nettleseren støtter ikke varsler. Installer appen og åpne den derfra.</p>
       ) : (
         <>
-          <HandedRow
+          <ActionRow
             actions={
               <button
                 role="switch"
@@ -49,9 +49,9 @@ export function NotificationSettings() {
           >
             <p className="font-medium">På denne enheten</p>
             <p className="text-sm text-subtle">{denied ? 'Blokkert i nettleseren' : subscribed ? 'På' : 'Av'}</p>
-          </HandedRow>
+          </ActionRow>
 
-          <HandedRow
+          <ActionRow
             actions={
               <input
                 type="time"
@@ -64,10 +64,10 @@ export function NotificationSettings() {
           >
             <p className="font-medium">Tidspunkt</p>
             <p className="text-sm text-subtle">Bare hvis noe skal gjøres</p>
-          </HandedRow>
+          </ActionRow>
 
           {subscribed && (
-            <HandedRow
+            <ActionRow
               actions={
                 <button
                   onClick={() => test.mutate()}
@@ -81,7 +81,7 @@ export function NotificationSettings() {
               <p className="text-sm text-subtle">
                 {test.isSuccess ? `Sendt til ${test.data.sent} ${test.data.sent === 1 ? 'enhet' : 'enheter'}` : 'Viser dagens varsel nå'}
               </p>
-            </HandedRow>
+            </ActionRow>
           )}
         </>
       )}

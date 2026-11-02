@@ -1,13 +1,12 @@
 import { Plane } from 'lucide-react';
 import { useState } from 'react';
-import { useHandedness, useSettings, useUpdateSettings } from '../lib/hooks';
+import { useSettings, useUpdateSettings } from '../lib/hooks';
 import { localToday, relativeDay } from '../lib/tasks';
 
 /** «Borte»: fra/til-dato for hele hjemmet. Ingen vanning, gjødsling eller dusjing på I dag, og ingen daglig varsel. */
 export function AwaySettings() {
   const settings = useSettings();
   const update = useUpdateSettings();
-  const left = useHandedness() === 'left';
   const today = localToday();
   const { awayFrom, awayUntil } = settings.data ?? { awayFrom: null, awayUntil: null };
   const [from, setFrom] = useState<string | null>(null);
@@ -44,7 +43,7 @@ export function AwaySettings() {
           <input type="date" value={u} min={f} onChange={(e) => setUntil(e.target.value)} className={field} />
         </label>
       </div>
-      <div className={`flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+      <div className="flex gap-2">
         {(awayFrom || awayUntil) && (
           <button
             onClick={() => {

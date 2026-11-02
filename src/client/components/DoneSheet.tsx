@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BottomSheet } from '../components';
-import { useSettings, useHandedness } from '../lib/hooks';
+import { useSettings } from '../lib/hooks';
 import { taskTypes } from '../lib/taskTypes';
 import { useFertilizers, type DoneItem, type DueTask, type Outcome } from '../lib/tasks';
 
@@ -26,7 +26,6 @@ export function DoneSheet({
   onClose: () => void;
   onSubmit: (items: DoneItem[], tasksDone: DueTask[], outcome: Outcome, wateredToo: boolean) => void;
 }) {
-  const left = useHandedness() === 'left';
   const isFertilizing = task.taskType === 'gjødsling';
   const fertilizers = useFertilizers(isFertilizing);
   const defaultFertilizerId = useSettings().data?.defaultFertilizerId ?? null;
@@ -103,7 +102,7 @@ export function DoneSheet({
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={`${field} resize-none`} />
         </label>
       </div>
-      <div className={`mt-5 flex gap-2 ${left ? 'flex-row-reverse' : ''}`}>
+      <div className="mt-5 flex gap-2">
         <button onClick={() => submit('hoppet-over')} className="min-h-12 flex-1 rounded-full bg-muted font-medium">
           Hopp over
         </button>

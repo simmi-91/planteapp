@@ -33,10 +33,13 @@ export function SettingsPage() {
 
       <div className="space-y-3 rounded-3xl bg-surface p-4">
         <h2 className="flex items-center gap-2 font-semibold">
-          <Hand size={18} aria-hidden /> Hånd
+          <Hand size={18} aria-hidden /> Hånd når du vanner
         </h2>
-        <p className="text-sm text-subtle">Avkrysning og knapper legges på samme side som tommelen.</p>
-        <div className="flex rounded-full bg-muted p-1" role="radiogroup" aria-label="Hånd">
+        <p className="text-sm text-subtle">
+          Hvilken hånd holder du mobilen i mens du vanner? Avkrysning og utsett på oppgavene på I dag legges nær tommelen, og sveip følger
+          samme side. Andre knapper i appen står alltid på samme sted.
+        </p>
+        <div className="flex rounded-full bg-muted p-1" role="radiogroup" aria-label="Hånd når du vanner">
           {(['left', 'right'] as const).map((h) => (
             <button
               key={h}
