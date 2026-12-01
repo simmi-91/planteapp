@@ -52,7 +52,6 @@ export const authRoutes = new Hono()
     const tokens = await google.validateAuthorizationCode(code, codeVerifier);
     const claims = decodeIdToken(tokens.idToken()) as { sub: string; email?: string; email_verified?: boolean; name?: string; picture?: string };
     if (!claims.email || !claims.email_verified) return c.text('Google-kontoen mangler verifisert e-post.', 403);
-    if (!env.ALLOWED_EMAILS.includes(claims.email.toLowerCase())) return c.text('Denne kontoen har ikke tilgang.', 403);
 
     const userId = await upsertUser({ email: claims.email, sub: claims.sub, name: claims.name, picture: claims.picture });
     await createSession(c, userId);

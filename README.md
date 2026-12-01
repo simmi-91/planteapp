@@ -52,7 +52,6 @@ Push til `main` bygger og deployer via GitHub Actions (`.github/workflows/deploy
    IMAGE_DIR=/var/www/planteapp/img
    GOOGLE_CLIENT_ID=...
    GOOGLE_CLIENT_SECRET=...
-   ALLOWED_EMAILS=<din e-post>
    VAPID_PUBLIC_KEY=...
    VAPID_PRIVATE_KEY=...
    VAPID_SUBJECT=mailto:<din e-post>
@@ -80,8 +79,8 @@ pnpm import:v1
 
 # På serveren, etter deploy
 cd /var/www/planteapp/app
-node --env-file=.env dist/server/import-v1.js /var/www/planteapp/data --dry-run
-node --env-file=.env dist/server/import-v1.js /var/www/planteapp/data
+node --env-file=.env dist/server/import-v1.js /var/www/planteapp/data --email=<e-post> --dry-run
+node --env-file=.env dist/server/import-v1.js /var/www/planteapp/data --email=<e-post>
 ```
 
-Brukeren velges automatisk når `ALLOWED_EMAILS` har én e-post, ellers med `--email=<e-post>`.
+Brukeren velges med `--email=<e-post>` (logg inn i appen én gang først).

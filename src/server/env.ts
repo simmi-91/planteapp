@@ -12,10 +12,6 @@ const schema = z.object({
   APP_URL: z.string().url().default('http://localhost:5173'),
   GOOGLE_CLIENT_ID: z.string().default(''),
   GOOGLE_CLIENT_SECRET: z.string().default(''),
-  ALLOWED_EMAILS: z
-    .string()
-    .default('')
-    .transform((s) => s.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)),
   GEMINI_API_KEY: z.string().default(''),
   // Netatmo Connect (dev.netatmo.com → appen din). ENC_KEY krypterer tokenene i databasen (openssl rand -base64 32).
   NETATMO_CLIENT_ID: z.string().default(''),

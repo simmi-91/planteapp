@@ -15,7 +15,6 @@ import { eq, getTableColumns, sql } from 'drizzle-orm';
 import type { MySqlTable } from 'drizzle-orm/mysql-core';
 import { db, runMigrations } from '../db/client';
 import { events, fertilizers, locations, photos, plants, pots, schedules, userSettings, users, zones, type TaskType } from '../db/schema';
-import { env } from '../env';
 import { imageDir as outImageDir, imageSize, writeVariants } from '../lib/images';
 
 // ── v1-typer (bare feltene vi bruker) ───────────────────────────────
@@ -149,8 +148,8 @@ async function main() {
 
   await runMigrations(path.resolve('drizzle'));
 
-  const email = (flag('email') || (env.ALLOWED_EMAILS.length === 1 ? env.ALLOWED_EMAILS[0] : '')).toLowerCase();
-  if (!email) throw new Error('Oppgi brukeren med --email=<e-post> (ALLOWED_EMAILS har ikke nøyaktig én e-post)');
+  const email = (flag('email') ?? '').toLowerCase();
+  if (!email) throw new Error('Oppgi brukeren med --email=<e-post>');
   const [user] = await db.select().from(users).where(eq(users.email, email));
   if (!user) throw new Error(`Fant ingen bruker med e-post ${email}. Logg inn i appen én gang først.`);
   const uid = user.id;
