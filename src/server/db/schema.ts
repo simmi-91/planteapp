@@ -222,6 +222,8 @@ export const schedules = mysqlTable(
     learnedFactor: decimal('learned_factor', { precision: 4, scale: 2 }).notNull().default('1.00'),
     snoozedUntil: date('snoozed_until', { mode: 'string' }),
     enabled: boolean('enabled').notNull().default(true),
+    // «Behold planen» på forslaget om å slå av: bare overhopp etter denne datoen teller
+    skipNoticeFrom: date('skip_notice_from', { mode: 'string' }),
   },
   (t) => [uniqueIndex('schedules_plant_type_uq').on(t.plantId, t.taskType, t.customLabel)],
 );
@@ -317,6 +319,18 @@ export const climateDaily = mysqlTable(
     updatedAt: datetime('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`).$onUpdate(() => new Date()),
   },
   (t) => [uniqueIndex('climate_daily_location_date_uq').on(t.locationId, t.date)],
+);
+
+// Meldt frost (met.no) per natt, så frostvarselet vet om det har vært kaldt også uten Netatmo
+export const frostForecasts = mysqlTable(
+  'frost_forecasts',
+  {
+    id: id(),
+    userId: userId(),
+    date: date('date', { mode: 'string' }).notNull(),
+    minTemp: int('min_temp').notNull(),
+  },
+  (t) => [uniqueIndex('frost_forecasts_user_date_uq').on(t.userId, t.date)],
 );
 
 // «Ikke ennå» på forslag om dvale, arkivering og oppvåkning: skjult til datoen `until`

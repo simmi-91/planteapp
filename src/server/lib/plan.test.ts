@@ -18,6 +18,7 @@ const schedule = (over: Partial<Schedule> = {}): Schedule => ({
   dueOn: null,
   learnedFactor: '1.00',
   snoozedUntil: null,
+  skipNoticeFrom: null,
   enabled: true,
   ...over,
 });

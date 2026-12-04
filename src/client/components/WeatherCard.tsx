@@ -23,7 +23,8 @@ export function WeatherCard({ today, showToast }: { today: string; showToast: (m
   const weather = useWeather();
   const complete = useCompleteTasks();
   const qc = useQueryClient();
-  const measured = useMeasured().data ?? [];
+  const measuredData = useMeasured().data;
+  const measured = measuredData?.places ?? [];
   const [open, setOpen] = useState(readOpen);
 
   const toggle = () => {
@@ -70,7 +71,8 @@ export function WeatherCard({ today, showToast }: { today: string; showToast: (m
     );
   }
 
-  const measuredFrost = measured.filter((m) => m.minTempToday != null && m.minTempToday <= 0);
+  const frostIds = measuredData?.frost?.locationIds ?? [];
+  const measuredFrost = measured.filter((m) => frostIds.includes(m.locationId) && m.minTempToday != null);
 
   return (
     <div className="space-y-2">
@@ -78,7 +80,7 @@ export function WeatherCard({ today, showToast }: { today: string; showToast: (m
         <div role="alert" className="flex items-start gap-3 rounded-3xl bg-alert-bg p-4 text-alert">
           <Snowflake size={20} aria-hidden className="mt-0.5 shrink-0" />
           <div className="font-medium">
-            <p>Frost målt i natt</p>
+            <p>{measuredData?.frost?.severe ? 'Streng frost målt i natt' : 'Frost målt i natt'}</p>
             {measuredFrost.map((m) => (
               <p key={m.locationId} className="text-sm font-normal">
                 {m.name} målte {temp1(m.minTempToday!)} °C. Ta med eller dekk til plantene som ikke tåler frost.

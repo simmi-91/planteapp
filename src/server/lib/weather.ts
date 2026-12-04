@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { db } from '../db/client';
 import { locations, plants, userSettings, zones } from '../db/schema';
 import { dueTasks } from './due';
-import { computeForecast, conditionsAt, type MetResponse } from './forecast';
+import { conditionsAt, type MetResponse } from './forecast';
 
 // Vær fra met.no Locationforecast 2.0 (compact). Ingen nøkkel, men met.no krever identifiserbar User-Agent
 // og at vi bufrer (respekter `Expires`). Data skal krediteres «MET Norway».
@@ -80,14 +80,6 @@ export async function userPosition(userId: string) {
   return { place: s.city, lat: Number(s.lat), lon: Number(s.lon), timezone: s.timezone };
 }
 
-/** Frost de neste 48 timene med antall uteplanter, eller null. Brukes av det daglige varselet. */
-export async function frostFor(userId: string, now = new Date()) {
-  const pos = await userPosition(userId);
-  if (!pos) return null;
-  const { frost } = computeForecast(await fetchMet(pos.lat, pos.lon), now, pos.timezone);
-  if (!frost) return null;
-  return { ...frost, plantCount: (await outdoorPlants(userId)).length, timezone: pos.timezone };
-}
 
 // ── Stedssøk (Nominatim, maks 1 forespørsel i sekundet) ─────────────
 

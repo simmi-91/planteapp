@@ -72,13 +72,19 @@ export function computeForecast(res: MetResponse, now: Date, tz: string, count =
 const WEEKDAYS = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
 const weekdayIn = (d: Date, tz: string) => WEEKDAYS[new Date(`${d.toLocaleDateString('sv-SE', { timeZone: tz })}T12:00:00Z`).getUTCDay()];
 
+/** Datoen frosten hører til (natt til …): kveld regnes til neste morgen */
+export function frostDate(at: string, tz: string) {
+  const d = new Date(at);
+  return (hourIn(at, tz) >= 18 ? new Date(d.getTime() + 12 * 3600_000) : d).toLocaleDateString('sv-SE', { timeZone: tz });
+}
+
 /** «Frost natt til fredag (−3 °C): 5 uteplanter». Kveld og natt regnes til neste morgen. */
-export function frostLine(frost: Frost, plantCount: number, tz: string) {
+export function frostLine(frost: Frost, plantCount: number, tz: string, severe = false) {
   const at = new Date(frost.at);
   const hour = hourIn(frost.at, tz);
   const when = hour < 10 ? `natt til ${weekdayIn(at, tz)}` : hour >= 18 ? `natt til ${weekdayIn(new Date(at.getTime() + 12 * 3600_000), tz)}` : weekdayIn(at, tz);
   const plants = plantCount ? `: ${plantCount} ${plantCount === 1 ? 'uteplante' : 'uteplanter'}` : '';
-  return `Frost ${when} (${String(frost.minTemp).replace('-', '−')} °C)${plants}`;
+  return `${severe ? 'Streng frost' : 'Frost'} ${when} (${String(frost.minTemp).replace('-', '−')} °C)${plants}`;
 }
 
 

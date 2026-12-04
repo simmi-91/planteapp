@@ -1,7 +1,7 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client';
 import { locations } from '../db/schema';
-import { createMeasured, measuredFrostLine } from './measuredCore';
+import { createMeasured } from './measuredCore';
 import { netatmoModules } from './netatmo';
 
 export * from './measuredCore';
@@ -18,6 +18,3 @@ const measured = createMeasured({
 });
 
 export const measuredPlaces = measured.places;
-
-/** Frostlinje fra målte verdier til det daglige varselet. Aldri en grunn til å miste varselet. */
-export const measuredFrostFor = (userId: string) => measuredPlaces(userId).then(measuredFrostLine).catch(() => null);

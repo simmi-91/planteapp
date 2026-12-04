@@ -31,10 +31,13 @@ export const useLocationClimate = (locationId: string | null | undefined, days =
     retry: false,
   });
 
+/** Målt frost i natt, bare når den er ny eller streng og noen uteplanter ikke er i dvale */
+export type MeasuredFrost = { locationIds: string[]; severe: boolean };
+
 export const useMeasured = () =>
   useQuery({
     queryKey: ['weather', 'measured'],
-    queryFn: () => api<{ places: MeasuredPlace[] }>('/weather/measured').then((r) => r.places),
+    queryFn: () => api<{ places: MeasuredPlace[]; frost: MeasuredFrost | null }>('/weather/measured'),
     staleTime: 10 * 60_000,
     retry: false,
   });

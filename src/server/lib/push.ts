@@ -9,9 +9,10 @@ import { dormancySuggestions } from './dormancy';
 import { dormancyLines } from './dormancyCore';
 import { awayNow, dueTasks } from './due';
 import { heatLine } from './heatCore';
-import { measuredFrostFor } from './measured';
+import { frostFor, measuredFrost } from './frost';
+import { measuredFrostLine } from './measuredCore';
 import { dailySummary, shouldNotify, type PushPayload } from './notify';
-import { frostFor, frostLine } from './weather';
+import { frostLine } from './weather';
 
 // Web Push: én samlet push per bruker per dag på notifyTime, med knappene «Vannet ✓» og «Utsett».
 // Knappene håndteres i public/sw.js, som kaller POST /api/push/action med sesjonscookien.
@@ -77,10 +78,12 @@ export async function pushTick(now = new Date()) {
         .where(and(eq(userSettings.userId, u.userId), or(isNull(userSettings.lastNotifiedOn), ne(userSettings.lastNotifiedOn, today))));
       if (res.affectedRows === 0) continue;
       const frost = await frostFor(u.userId).catch(() => null); // været er et tillegg, aldri en grunn til å miste varselet
-      const measured = await measuredFrostFor(u.userId); // Netatmo er også et tillegg
+      const measured = await measuredFrost(u.userId, today)
+        .then((m) => m && measuredFrostLine(m.places))
+        .catch(() => null); // Netatmo er også et tillegg
       const heat = await heatPlaces(u.userId, today).catch(() => []); // hetebølge fra Netatmo, også et tillegg
       const dormancy = await dormancySuggestions(u.userId, today).then(dormancyLines).catch(() => []); // forslag om dvale, også et tillegg
-      const frostText = [frost && frostLine(frost, frost.plantCount, frost.timezone), measured, heatLine(heat), ...dormancy].filter(Boolean).join('\n') || null;
+      const frostText = [frost && frostLine(frost, frost.plantCount, frost.timezone, frost.reason === 'streng'), measured, heatLine(heat), ...dormancy].filter(Boolean).join('\n') || null;
       const payload = dailySummary(await dueTasks(u.userId, today, today), frostText);
       if (payload) await sendToUser(u.userId, payload);
     } catch (err) {
