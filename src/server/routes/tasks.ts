@@ -9,6 +9,7 @@ import { dormancySuggestions } from '../lib/dormancy';
 import { bulkCare, completeSchedules, learnFromAnswer, ownSchedules, snoozeSchedules } from '../lib/care';
 import { addDays, dueTasks, userToday } from '../lib/due';
 import { factorText, LEARN_MAX, LEARN_MIN } from '../lib/learning';
+import { skipSuggestionsFor } from '../lib/skip';
 import { vacationInfo } from '../lib/vacation';
 import { dateSchema, idSchema, jsonBody } from '../lib/validate';
 
@@ -65,6 +66,9 @@ const unsnoozeSchema = z.object({
     .max(500),
 });
 
+// Forslaget om å slå av planer som alltid hoppes over: slå av, angre (slå på igjen) eller behold planen
+const skipPlanSchema = z.object({ scheduleIds: z.array(idSchema).min(1).max(500), action: z.enum(['disable', 'enable', 'keep']) }).strict();
+
 export const taskRoutes = new Hono<AuthEnv>()
   .get('/', async (c) => {
     const days = daysQuery.safeParse(c.req.query('days'));
@@ -72,12 +76,23 @@ export const taskRoutes = new Hono<AuthEnv>()
     const userId = c.get('user').id;
     const today = await userToday(userId);
     const tasks = await dueTasks(userId, today, addDays(today, days.data));
-    const [vacation, heat, suggestions] = await Promise.all([
+    const [vacation, heat, suggestions, skipped] = await Promise.all([
       vacationInfo(userId, today),
       heatPlaces(userId, today),
       dormancySuggestions(userId, today).catch(() => []), // forslag er et tillegg, aldri en grunn til å miste oppgavene
+      skipSuggestionsFor(userId, today).catch(() => []),
     ]);
-    return c.json({ today, tasks, ...vacation, heat, dormancySuggestions: suggestions });
+    return c.json({ today, tasks, ...vacation, heat, dormancySuggestions: suggestions, skipSuggestions: skipped });
+  })
+  .post('/skip-plans', async (c) => {
+    const parsed = skipPlanSchema.safeParse(await jsonBody(c.req));
+    if (!parsed.success) return c.json({ error: parsed.error.issues }, 400);
+    const userId = c.get('user').id;
+    const { scheduleIds, action } = parsed.data;
+    if (!(await ownSchedules(userId, scheduleIds))) return c.json({ error: 'Fant ikke alle oppgavene' }, 404);
+    const set = action === 'keep' ? { skipNoticeFrom: await userToday(userId) } : { enabled: action === 'enable' };
+    await db.update(schedules).set(set).where(and(eq(schedules.userId, userId), inArray(schedules.id, scheduleIds)));
+    return c.json({ ok: true });
   })
   .post('/done', async (c) => {
     const parsed = doneSchema.safeParse(await jsonBody(c.req));

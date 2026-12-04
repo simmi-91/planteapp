@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { HandedRow, Toast, type ToastData } from '../components';
 import { DoneSheet, taskLabel } from '../components/DoneSheet';
 import { DormancySuggestions } from '../components/DormancySuggestions';
+import { SkipSuggestions } from '../components/SkipSuggestions';
 import { GatherSuggestion } from '../components/GatherSuggestion';
 import { HeatBanner } from '../components/HeatBanner';
 import { NetatmoStaleNotice } from '../components/NetatmoStaleNotice';
@@ -77,6 +78,29 @@ function useActiveRoom(roomsKey: string) {
 
 const typeOrder = Object.keys(taskTypes) as TaskType[];
 
+const FILTER_KEY = 'planteapp.today.filter';
+
+/** Typefilteret på I dag («bare vanning»). Huskes på enheten resten av dagen. */
+function useTypeFilter(today: string) {
+  const [filter, setFilter] = useState<{ date: string; type: TaskType } | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(FILTER_KEY) ?? 'null');
+    } catch {
+      return null;
+    }
+  });
+  const choose = (type: TaskType | null) => {
+    const next = type && { date: today, type };
+    setFilter(next);
+    try {
+      localStorage.setItem(FILTER_KEY, JSON.stringify(next));
+    } catch {
+      // uten lagring gjelder filteret bare så lenge siden er åpen
+    }
+  };
+  return [filter?.date === today ? filter.type : null, choose] as const;
+}
+
 /** Én gruppe per plante, sortert etter sone og navn så rekkefølgen er fast mens man går runden */
 function byPlant(tasks: DueTask[]) {
   return groupBy(tasks, (t) => t.plantId)
@@ -112,7 +136,11 @@ export function TodayPage() {
 
   const today = tasks.data?.today ?? localToday();
   const all = tasks.data?.tasks ?? [];
-  const dueToday = all.filter((t) => t.due <= today);
+  const allToday = all.filter((t) => t.due <= today);
+  const [typeFilter, setTypeFilter] = useTypeFilter(today);
+  const dueToday = typeFilter ? allToday.filter((t) => t.taskType === typeFilter) : allToday;
+  // Typene som finnes i dag, pluss den valgte selv når alt av den er gjort
+  const filterTypes = typeOrder.filter((type) => type === typeFilter || allToday.some((t) => t.taskType === type));
   const upcoming = all.filter((t) => t.due > today).sort((a, b) => a.due.localeCompare(b.due));
   // Fast rekkefølge, så rommene ikke bytter plass når oppgaver krysses av
   const rooms = groupBy(dueToday, (t) => t.locationName ?? 'Uten rom').sort(([a], [b]) =>
@@ -194,7 +222,7 @@ export function TodayPage() {
   const donePot = (g: PotGroup) =>
     done(g.tasks.map((t) => ({ scheduleId: t.scheduleId })), g.tasks, 'utført', `Gjødsling av ${new Set(g.tasks.map((t) => t.plantId)).size} planter registrert`);
 
-  const count = dueToday.length;
+  const count = allToday.length;
 
   return (
     <section className="space-y-5">
@@ -216,6 +244,25 @@ export function TodayPage() {
               Velg flere
             </button>
           )}
+        </div>
+      )}
+      {tab === 'today' && (filterTypes.length > 1 || typeFilter) && (
+        <div role="radiogroup" aria-label="Vis oppgaver" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+          {[null, ...filterTypes].map((type) => {
+            const n = type ? allToday.filter((t) => t.taskType === type).length : allToday.length;
+            const on = type === typeFilter;
+            return (
+              <button
+                key={type ?? 'alle'}
+                role="radio"
+                aria-checked={on}
+                onClick={() => setTypeFilter(type)}
+                className={`min-h-9 shrink-0 rounded-full px-3 text-sm whitespace-nowrap ${on ? 'bg-primary font-medium text-on-primary' : 'bg-surface'}`}
+              >
+                {type ? taskTypes[type].label : 'Alle'} <span className="opacity-70">{n}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -261,6 +308,7 @@ export function TodayPage() {
 
       <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="space-y-4">
         {tasks.data && <HeatBanner heat={tasks.data.heat} />}
+        {tasks.data && <SkipSuggestions suggestions={tasks.data.skipSuggestions} showToast={showToast} />}
         {tasks.data && <DormancySuggestions suggestions={tasks.data.dormancySuggestions} today={today} showToast={showToast} />}
         {tasks.data && <VacationBanner data={tasks.data} />}
         <NetatmoStaleNotice />
@@ -279,7 +327,16 @@ export function TodayPage() {
           </div>
         ) : tab === 'today' ? (
           dueToday.length === 0 ? (
-            <p className="rounded-3xl bg-surface p-6 text-center text-subtle">Alt er gjort for i dag 🌱</p>
+            typeFilter && allToday.length > 0 ? (
+              <div className="rounded-3xl bg-surface p-6 text-center text-subtle">
+                <p>Ingen {taskTypes[typeFilter].label.toLowerCase()} igjen i dag 🌱</p>
+                <button onClick={() => setTypeFilter(null)} className="mt-3 min-h-10 rounded-full bg-muted px-4 text-sm font-medium text-primary">
+                  Vis alle ({allToday.length})
+                </button>
+              </div>
+            ) : (
+              <p className="rounded-3xl bg-surface p-6 text-center text-subtle">Alt er gjort for i dag 🌱</p>
+            )
           ) : bulk ? (
             <BulkToday tasks={dueToday} today={today} onExit={() => setBulk(false)} showToast={showToast} failed={failed} />
           ) : (

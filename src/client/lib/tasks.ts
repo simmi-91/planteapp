@@ -44,7 +44,10 @@ export type TasksResponse = {
   heat?: HeatPlace[];
   /** Forslag om dvale, arkivering og oppvåkning for planter ute (målt klima). Aldri automatisk. */
   dormancySuggestions?: DormancySuggestion[];
+  /** Planer som er hoppet over de siste gangene, per type (ikke vanning) */
+  skipSuggestions?: SkipSuggestion[];
 };
+export type SkipSuggestion = { taskType: TaskType; plants: { scheduleId: string; plantId: string; plantName: string }[] };
 export type DormancyKind = 'dvale' | 'arkiver' | 'vekk';
 export type DormancySuggestion = { plantId: string; plantName: string; locationId: string; locationName: string; kind: DormancyKind; reason: string };
 export type HeatPlace = { locationId: string; name: string; level: 'varmt' | 'hetebølge'; recent: number; normal: number; delta: number; factor: number; plants: number };
